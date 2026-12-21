@@ -2,6 +2,7 @@ import * as Phaser from 'phaser';
 import { INTOCADO, PlayerFrames, SLASH } from '../art/characterArt';
 import type { CombatAction, Controls } from '../input/Controls';
 import type { Progress } from '../systems/Progress';
+import { WEAPON_ORDER, type WeaponId } from '../systems/Weapons';
 import { WeaponSprite } from './WeaponSprite';
 
 /** Números do combate do jogador. Vida e fôlego vêm de Progress, e os golpes, de Weapons. Tempos em milissegundos. */
@@ -14,13 +15,15 @@ export const PLAYER = {
   /** Um botão apertado um pouco antes da hora ainda vale por este tempo. */
   inputBuffer: 150,
   dodge: { stamina: 25, duration: 340, speed: 190, invulnerable: 260 },
+  /** A cura só vem no fim do gole: levar um golpe antes interrompe, mas não gasta o frasco. */
+  flask: { count: 3, heal: 45, duration: 900, healAt: 620, speed: 28 },
   hurt: { duration: 260, invulnerable: 600, knockback: 130 },
 };
 
 /** Distância do centro do corpo até os pés. */
 export const PLAYER_FEET = 10;
 
-type State = 'free' | 'attack' | 'dodge' | 'hurt' | 'dead';
+type State = 'free' | 'attack' | 'dodge' | 'drink' | 'hurt' | 'dead';
 
 export class Player {
   readonly sprite: Phaser.GameObjects.Sprite;
@@ -28,6 +31,9 @@ export class Player {
   stamina: number;
   state: State = 'free';
   facing = 1;
+  flasks = PLAYER.flask.count;
+  /** Vida recuperada neste quadro por um frasco, para a cena mostrar. */
+  healed = 0;
   /** Muda a cada golpe, para cada golpe acertar o mesmo inimigo só uma vez. */
   swingId = 0;
 
@@ -35,6 +41,9 @@ export class Player {
   private invulnerable = 0;
   private regenDelay = 0;
   private airJumpUsed = false;
+  private drank = false;
+  /** Troca pedida no meio de um golpe, feita assim que ele termina. */
+  private pendingWeapon: WeaponId | null = null;
   private buffered: { action: CombatAction; left: number } | null = null;
   private animTime = 0;
   private readonly weaponSprite: WeaponSprite;
@@ -72,7 +81,9 @@ export class Player {
     this.stateTime += delta;
     this.animTime += delta;
     this.invulnerable = Math.max(0, this.invulnerable - delta);
+    this.healed = 0;
     this.updateBuffer(controls, delta);
+    this.updateWeaponChoice(controls);
     this.updateStamina(delta);
 
     switch (this.state) {
@@ -88,6 +99,9 @@ export class Player {
       case 'dodge':
         this.body.setVelocityX(this.facing * PLAYER.dodge.speed);
         if (this.stateTime >= PLAYER.dodge.duration) this.setState('free');
+        break;
+      case 'drink':
+        this.updateDrink(controls);
         break;
       case 'hurt':
         if (this.stateTime >= PLAYER.hurt.duration) this.setState('free');
@@ -121,6 +135,7 @@ export class Player {
   }
 
   rest(): void {
+    this.flasks = PLAYER.flask.count;
     this.health = this.progress.maxHealth;
     this.stamina = this.progress.maxStamina;
   }
@@ -141,10 +156,7 @@ export class Player {
   }
 
   private updateFree(controls: Controls): void {
-    if (controls.pressed.has('swap')) {
-      this.progress.nextWeapon();
-      this.refreshWeapon();
-    }
+
     if (controls.moveX !== 0) this.facing = controls.moveX;
     this.body.setVelocityX(controls.moveX * PLAYER.speed);
 
@@ -167,6 +179,40 @@ export class Player {
       this.spend(PLAYER.dodge.stamina);
       this.invulnerable = Math.max(this.invulnerable, PLAYER.dodge.invulnerable);
       this.setState('dodge');
+    } else if (action === 'flask' && onGround && this.flasks > 0 && this.health < this.progress.maxHealth) {
+      this.buffered = null;
+      this.drank = false;
+      this.setState('drink');
+    }
+  }
+
+  private updateDrink(controls: Controls): void {
+    const { heal, duration, healAt, speed } = PLAYER.flask;
+    this.body.setVelocityX(controls.moveX * speed);
+    if (!this.drank && this.stateTime >= healAt) {
+      this.drank = true;
+      this.flasks--;
+      this.healed = Math.min(heal, this.progress.maxHealth - this.health);
+      this.health += this.healed;
+    }
+    if (this.stateTime >= duration) this.setState('free');
+  }
+
+  /** Q passa para a próxima arma; 1, 2 e 3 escolhem direto. */
+  private updateWeaponChoice(controls: Controls): void {
+    const { pressed } = controls;
+    const { weapons, equipped } = this.progress;
+    if (pressed.has('swap')) {
+      const current = weapons.indexOf(this.pendingWeapon ?? equipped);
+      this.pendingWeapon = weapons[(current + 1) % weapons.length];
+    }
+    (['weapon1', 'weapon2', 'weapon3'] as const).forEach((action, i) => {
+      if (pressed.has(action) && weapons.includes(WEAPON_ORDER[i])) this.pendingWeapon = WEAPON_ORDER[i];
+    });
+    if (this.pendingWeapon && this.state !== 'attack') {
+      this.progress.equip(this.pendingWeapon);
+      this.pendingWeapon = null;
+      this.refreshWeapon();
     }
   }
 
@@ -179,7 +225,7 @@ export class Player {
 
   private updateBuffer(controls: Controls, delta: number): void {
     if (this.buffered && (this.buffered.left -= delta) <= 0) this.buffered = null;
-    for (const action of ['jump', 'attack', 'dodge'] as const) {
+    for (const action of ['jump', 'attack', 'dodge', 'flask'] as const) {
       if (controls.pressed.has(action)) this.buffered = { action, left: PLAYER.inputBuffer };
     }
   }
@@ -212,6 +258,8 @@ export class Player {
         return F.hurt;
       case 'dead':
         return F.dead;
+      case 'drink':
+        return F.drink;
       case 'attack':
         return this.stateTime < this.progress.weapon.windup ? F.windup : F.strike;
       default:
@@ -223,18 +271,28 @@ export class Player {
 
   private draw(): void {
     const { sprite, facing } = this;
-    const { equipped, weapon } = this.progress;
+    const { weapon } = this.progress;
     const rolling = this.state === 'dodge';
     sprite.setFrame(this.frame());
     sprite.setFlipX(facing < 0);
     sprite.setRotation(rolling ? facing * (this.stateTime / PLAYER.dodge.duration) * Math.PI * 2 : 0);
-    if (this.state === 'hurt') sprite.setTint(0xff7a70);
-    else sprite.clearTint();
-    sprite.setAlpha(this.invulnerable > 0 && this.state !== 'dead' ? 0.6 : 1);
+    const tint = this.state === 'hurt' ? 0xff7a70 : null;
+    const alpha = this.invulnerable > 0 && this.state !== 'dead' ? 0.6 : 1;
+    if (tint === null) sprite.clearTint();
+    else sprite.setTint(tint);
+    sprite.setAlpha(alpha);
 
     const swing = this.state === 'attack' ? this.stateTime : null;
-    this.weaponSprite.image.setVisible(!rolling && this.state !== 'dead');
-    this.weaponSprite.pose(sprite.x + facing * 4, sprite.y + 2, facing, equipped, swing);
+    const { weaponSprite } = this;
+    weaponSprite.setTone(tint, alpha);
+    weaponSprite.setVisible(!rolling && this.state !== 'dead');
+    if (this.state === 'drink' && !this.drank) weaponSprite.drink(sprite.x, sprite.y, facing);
+    else if (!rolling && this.state !== 'dead') {
+      // A mão sobe e desce junto com o corpo desenhado em cada quadro.
+      const moving = this.body.velocity.x !== 0;
+      const beat = moving ? Math.floor(this.animTime / 80) % 3 === 1 : Math.floor(this.animTime / 600) % 2 === 1;
+      weaponSprite.pose(sprite.x, sprite.y, facing, weapon, swing, beat ? (moving ? -1 : 1) : 0);
+    }
 
     const active = this.attackArea !== null && weapon.motion === 'corte';
     this.slash.setVisible(active);

@@ -1,44 +1,111 @@
 import * as Phaser from 'phaser';
-import { GRIP, weaponTexture } from '../art/weaponArt';
-import { WEAPONS, type Weapon, type WeaponId } from '../systems/Weapons';
+import { weaponFrame, weaponTexture } from '../art/weaponArt';
+import type { Weapon, WeaponId } from '../systems/Weapons';
 
-const REST_ANGLE = -1.1;
-const RAISED_ANGLE = -2.3;
-const LOW_ANGLE = 0.35;
+/** Posição da mão em relação ao centro do corpo, e ângulo da arma. */
+export interface Hold {
+  x: number;
+  y: number;
+  angle: number;
+}
 
-/** Desenho da arma, com a origem na mão de quem segura. */
+const SHOULDER = { x: 0, y: -4 };
+const RAISED: Hold = { x: -3, y: -9, angle: -2.35 };
+const LANDED: Hold = { x: 9, y: 2, angle: 0.5 };
+const DRAWN_BACK: Hold = { x: -5, y: 1, angle: 0 };
+const THRUST: Hold = { x: 14, y: 0, angle: 0 };
+const DRINKING: Hold = { x: 7, y: -7, angle: 0 };
+
+const SLEEVE = 0x5b566b;
+const SLEEVE_DARK = 0x292635;
+const GLOVE = 0x7d6a58;
+const OUTLINE = 0x040308;
+
+/** A arma e o braço que a segura, para os dois sempre andarem juntos. */
 export class WeaponSprite {
-  readonly image: Phaser.GameObjects.Image;
+  private readonly image: Phaser.GameObjects.Image;
+  private readonly arm: Phaser.GameObjects.Graphics;
 
   constructor(scene: Phaser.Scene, id: WeaponId) {
-    this.image = scene.add.image(0, 0, weaponTexture(id)).setDepth(11);
-    this.setWeapon(id);
+    this.image = scene.add.image(0, 0, weaponTexture(id), 0);
+    this.arm = scene.add.graphics().setDepth(12);
   }
 
   setWeapon(id: WeaponId): void {
-    this.image.setTexture(weaponTexture(id)).setDisplayOrigin(GRIP.x, GRIP.y);
+    this.image.setTexture(weaponTexture(id), 0);
   }
 
-  /** `time` é o tempo desde o começo do golpe, ou null com a arma em repouso. */
-  pose(x: number, y: number, facing: number, id: WeaponId, time: number | null): void {
-    const weapon: Weapon = WEAPONS[id];
-    let angle = REST_ANGLE;
-    let push = 0;
-    if (time !== null) {
-      const raise = Phaser.Math.Clamp(time / weapon.windup, 0, 1);
-      const strike = Phaser.Math.Clamp((time - weapon.windup) / (weapon.active * 0.6), 0, 1);
-      const recover = Phaser.Math.Clamp((time - weapon.windup - weapon.active) / weapon.recovery, 0, 1);
-      if (weapon.motion === 'corte') {
-        angle = mix(mix(mix(REST_ANGLE, RAISED_ANGLE, raise), LOW_ANGLE, strike), REST_ANGLE, recover);
-      } else {
-        angle = mix(mix(REST_ANGLE, 0, raise), REST_ANGLE, recover);
-        push = mix(mix(-14 * raise, weapon.reach - weapon.length, strike), 0, recover);
+  setVisible(visible: boolean): void {
+    this.image.setVisible(visible);
+    this.arm.setVisible(visible);
+  }
+
+  setTone(tint: number | null, alpha: number): void {
+    if (tint === null) this.image.clearTint();
+    else this.image.setTint(tint);
+    this.image.setAlpha(alpha);
+    this.arm.setAlpha(alpha);
+  }
+
+  /** `time` é o tempo desde o começo do golpe, ou null em repouso. `sway` acompanha o passo e a respiração. */
+  pose(x: number, y: number, facing: number, weapon: Weapon, time: number | null, sway: number): void {
+    const hold = time === null ? { ...weapon.rest, y: weapon.rest.y + sway } : swing(weapon, time);
+    this.place(x, y, facing, hold);
+    // Em repouso, a arma longa passa por trás do corpo; no golpe, sempre pela frente.
+    this.image.setVisible(true).setDepth(time === null && weapon.restBehind ? 9 : 11);
+  }
+
+  /** Só o braço, levando o frasco à altura do rosto. */
+  drink(x: number, y: number, facing: number): void {
+    this.place(x, y, facing, DRINKING);
+    this.image.setVisible(false);
+    const [hx, hy] = [Math.round(x + facing * DRINKING.x), Math.round(y + DRINKING.y)];
+    this.arm.fillStyle(0x34323e).fillRect(hx - 2, hy - 6, 5, 6);
+    this.arm.fillStyle(0xffc766).fillRect(hx - 1, hy - 5, 3, 4);
+    this.arm.fillStyle(0xfff0c0).fillRect(hx, hy - 4, 1, 2);
+  }
+
+  private place(x: number, y: number, facing: number, hold: Hold): void {
+    const hand = { x: Math.round(x + facing * hold.x), y: Math.round(y + hold.y) };
+    this.image.setPosition(hand.x, hand.y).setFlipX(facing < 0).setFrame(weaponFrame(hold.angle));
+
+    const { arm } = this;
+    const from = { x: Math.round(x + facing * SHOULDER.x), y: Math.round(y + SHOULDER.y) };
+    // O cotovelo dobra para baixo quando a mão está perto do ombro.
+    const distance = Math.hypot(hand.x - from.x, hand.y - from.y);
+    const elbow = { x: (from.x + hand.x) / 2 - facing, y: (from.y + hand.y) / 2 + Math.max(0, 9 - distance) * 0.45 };
+    arm.clear();
+    const stroke = (color: number, size: number, offset: number) => {
+      arm.fillStyle(color);
+      for (const [a, b] of [
+        [from, elbow],
+        [elbow, hand],
+      ]) {
+        const steps = Math.max(1, Math.ceil(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y))));
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          arm.fillRect(Math.round(a.x + (b.x - a.x) * t) + offset, Math.round(a.y + (b.y - a.y) * t) + offset, size, size);
+        }
       }
-    }
-    this.image.setPosition(x + facing * push, y).setScale(facing, 1).setRotation(angle * facing);
+    };
+    stroke(OUTLINE, 4, -2);
+    stroke(SLEEVE_DARK, 2, -1);
+    stroke(SLEEVE, 1, -1);
+    arm.fillStyle(OUTLINE).fillRect(hand.x - 2, hand.y - 2, 4, 4);
+    arm.fillStyle(GLOVE).fillRect(hand.x - 1, hand.y - 1, 2, 2);
   }
 }
 
-function mix(from: number, to: number, amount: number): number {
-  return from + (to - from) * amount;
+function swing(weapon: Weapon, time: number): Hold {
+  const { windup, active, recovery, rest, motion } = weapon;
+  const [back, front] = motion === 'corte' ? [RAISED, LANDED] : [DRAWN_BACK, THRUST];
+  if (time < windup) return blend(rest, back, Phaser.Math.Easing.Quadratic.Out(time / windup));
+  if (time < windup + active) return blend(back, front, Math.min(1, (time - windup) / (active * 0.6)));
+  // Segura o fim do golpe por um instante antes de voltar, para dar peso.
+  const recover = Phaser.Math.Clamp((time - windup - active) / recovery, 0, 1);
+  return blend(front, rest, Phaser.Math.Easing.Quadratic.InOut(Math.max(0, (recover - 0.3) / 0.7)));
+}
+
+function blend(a: Hold, b: Hold, t: number): Hold {
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, angle: a.angle + (b.angle - a.angle) * t };
 }

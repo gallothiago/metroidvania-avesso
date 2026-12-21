@@ -1,7 +1,13 @@
 import type { RoomId } from '../world/rooms';
-import { WEAPONS, type Weapon, type WeaponId } from './Weapons';
+import { WEAPONS, WEAPON_ORDER, type Weapon, type WeaponId } from './Weapons';
 
 export type Attribute = 'vigor' | 'folego' | 'forca' | 'destreza';
+
+/**
+ * Fase de testes: as três armas já vêm liberadas. Com `false`, o jogo volta a começar
+ * só com a espada, e as outras aparecem no mapa.
+ */
+export const TEST_ALL_WEAPONS = true;
 
 /** Mancha de Saudade deixada no lugar da morte. */
 export interface StainData {
@@ -23,7 +29,7 @@ const PER_POINT = { health: 15, stamina: 12 };
 export class Progress {
   saudade = 0;
   readonly points: Record<Attribute, number> = { vigor: 0, folego: 0, forca: 0, destreza: 0 };
-  readonly weapons: WeaponId[] = ['espada'];
+  readonly weapons: WeaponId[] = TEST_ALL_WEAPONS ? [...WEAPON_ORDER] : ['espada'];
   equipped: WeaponId = 'espada';
   /** O atalho do Sertão, que só abre pelo outro lado. */
   shortcutOpen = false;
@@ -61,16 +67,14 @@ export class Progress {
     return damage + this.points.forca * scaling.forca + this.points.destreza * scaling.destreza;
   }
 
+  equip(id: WeaponId): void {
+    if (this.weapons.includes(id)) this.equipped = id;
+  }
+
   /** Guarda a arma nova e já a equipa. */
   addWeapon(id: WeaponId): void {
     if (!this.weapons.includes(id)) this.weapons.push(id);
     this.equipped = id;
-  }
-
-  /** Passa para a próxima arma já encontrada. */
-  nextWeapon(): void {
-    const next = (this.weapons.indexOf(this.equipped) + 1) % this.weapons.length;
-    this.equipped = this.weapons[next];
   }
 
   /** Sobe um ponto no atributo. Devolve false se não houver Saudade suficiente. */

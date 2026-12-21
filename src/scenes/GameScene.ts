@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { createHostArt, createPlayerArt, createSlashArt } from '../art/characterArt';
+import { createFlaskArt, createHostArt, createPlayerArt, createSlashArt } from '../art/characterArt';
 import { createVaqueiroArt } from '../art/vaqueiroArt';
 import { createWeaponArt } from '../art/weaponArt';
 import { createWorldArt } from '../art/worldArt';
@@ -12,7 +12,7 @@ import { clearProgress, loadProgress, saveProgress } from '../systems/Save';
 import { WEAPONS } from '../systems/Weapons';
 import { Hud } from '../ui/Hud';
 import { LampMenu } from '../ui/LampMenu';
-import { Ambience } from '../world/Ambience';
+import { addLight, Ambience } from '../world/Ambience';
 import { Room, type Point } from '../world/Room';
 import { ROOMS, TILE, type RoomId, type TilePosition } from '../world/rooms';
 
@@ -55,7 +55,7 @@ export class GameScene extends Phaser.Scene {
     this.hitStop = this.deadTime = 0;
     this.progress = loadProgress();
 
-    for (const create of [createWorldArt, createPlayerArt, createHostArt, createSlashArt, createWeaponArt, createVaqueiroArt]) create(this);
+    for (const create of [createWorldArt, createPlayerArt, createHostArt, createSlashArt, createFlaskArt, createWeaponArt, createVaqueiroArt]) create(this);
     this.ambience = new Ambience(this);
     this.player = new Player(this, 0, 0, this.progress);
     this.stain = new Stain(this);
@@ -67,8 +67,8 @@ export class GameScene extends Phaser.Scene {
     const text = (x: number, y: number, size: number, color: string, family = 'monospace') =>
       this.add.text(x, y, '', { fontFamily: family, fontSize: `${size}px`, color }).setOrigin(0.5).setDepth(95);
     this.hint = text(0, 0, 10, '#ffc65c').setDepth(84);
-    this.banner = text(160, 78, 16, '#e3d3b4', 'serif').setAlign('center').setScrollFactor(0).setAlpha(0);
-    this.deathText = text(160, 70, 20, '#d9534f', 'serif').setScrollFactor(0).setText('VOCÊ FOI APAGADO').setVisible(false);
+    this.banner = text(160, 80, 16, '#e3d3b4', 'serif').setAlign('center').setScrollFactor(0).setAlpha(0);
+    this.deathText = text(160, 90, 20, '#d9534f', 'serif').setScrollFactor(0).setText('VOCÊ FOI APAGADO').setVisible(false);
 
     this.enterRoom(LAMP_ROOM, LAMP_TILE);
   }
@@ -89,6 +89,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.player.update(this.controls, delta);
+    if (this.player.healed > 0) this.showHeal(this.player.healed);
     this.updateHosts(delta);
     this.updateBoss(delta);
     this.updateGround();
@@ -130,6 +131,27 @@ export class GameScene extends Phaser.Scene {
     this.tweens.killTweensOf(this.banner);
     this.banner.setText(content).setAlpha(1);
     this.tweens.add({ targets: this.banner, alpha: 0, delay: hold, duration: 700 });
+  }
+
+  /** O frasco se quebra: clarão quente, cacos e a vida recuperada. */
+  private showHeal(amount: number): void {
+    const { x, y } = this.player.sprite;
+    this.floatText(`+${amount} vida`, 1000, '#ffc766');
+    const light = addLight(this, x, y - 4, 0xffa648, 0.4, 1);
+    this.tweens.killTweensOf(light);
+    this.tweens.add({ targets: light, scale: 1.5, alpha: 0, duration: 550, onComplete: () => light.destroy() });
+    for (let i = 0; i < 8; i++) {
+      const shard = this.add.rectangle(x, y - 8, 1, 1 + (i % 2), i % 2 ? 0xffc766 : 0x9a9ca6).setDepth(83);
+      const angle = (i / 8) * Math.PI * 2;
+      this.tweens.add({
+        targets: shard,
+        x: x + Math.cos(angle) * 18,
+        y: y - 6 + Math.sin(angle) * 14 + 8,
+        alpha: 0,
+        duration: 450,
+        onComplete: () => shard.destroy(),
+      });
+    }
   }
 
   private updateBoss(delta: number): void {
@@ -241,6 +263,8 @@ export class GameScene extends Phaser.Scene {
 
   private showHint(at: Point, text: string, above = 46): void {
     this.hint.setText(text).setPosition(Math.max(at.x, this.hint.width / 2 + 4), at.y - above).setVisible(true);
+    // O nome da sala aparece primeiro, no mesmo lugar.
+    this.hint.setAlpha(1 - this.banner.alpha);
   }
 
   /** Descansar recupera tudo e abre o menu, mas os inimigos também voltam. */
@@ -276,10 +300,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Texto que sobe a partir do jogador e some. */
-  private floatText(content: string, duration: number): void {
+  private floatText(content: string, duration: number, color = '#d9c2ff'): void {
     const { x, y } = this.player.sprite;
     const label = this.add
-      .text(x, y - 22, content, { fontFamily: 'monospace', fontSize: '11px', color: '#d9c2ff' })
+      .text(x, y - 22, content, { fontFamily: 'monospace', fontSize: '11px', color })
       .setOrigin(0.5)
       .setDepth(84);
     this.tweens.add({ targets: label, y: y - 44, alpha: 0, duration, ease: 'Quad.easeIn', onComplete: () => label.destroy() });

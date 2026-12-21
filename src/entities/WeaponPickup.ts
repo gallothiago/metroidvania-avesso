@@ -1,12 +1,12 @@
 import * as Phaser from 'phaser';
-import { WEAPONS, type WeaponId } from '../systems/Weapons';
+import { weaponFrame, weaponTexture } from '../art/weaponArt';
+import type { WeaponId } from '../systems/Weapons';
 import { addLight } from '../world/Ambience';
-import { WeaponSprite } from './WeaponSprite';
 
 /** Arma caída no cenário, que o jogador pega ao encostar. */
 export class WeaponPickup {
   private readonly glow: Phaser.GameObjects.Image;
-  private readonly sprite: WeaponSprite;
+  private readonly image: Phaser.GameObjects.Image;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -15,9 +15,7 @@ export class WeaponPickup {
     readonly id: WeaponId,
   ) {
     this.glow = addLight(scene, x, y, 0xb8c4e0, 0.5, 0.6);
-    this.sprite = new WeaponSprite(scene, id);
-    const half = WEAPONS[id].length / 2;
-    this.sprite.image.setDepth(6).setPosition(x - half * 0.7, y + half * 0.7).setRotation(-Math.PI / 4);
+    this.image = scene.add.image(x - 8, y + 8, weaponTexture(id), weaponFrame(-Math.PI / 4)).setDepth(6);
   }
 
   isTouching(x: number, y: number): boolean {
@@ -27,6 +25,6 @@ export class WeaponPickup {
   destroy(): void {
     this.scene.tweens.killTweensOf(this.glow);
     this.glow.destroy();
-    this.sprite.image.destroy();
+    this.image.destroy();
   }
 }

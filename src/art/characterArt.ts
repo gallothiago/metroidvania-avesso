@@ -4,6 +4,7 @@ import { createSheet, type Pen } from './sheet';
 export const INTOCADO = 'intocado';
 export const HOSPEDEIRO = 'hospedeiro';
 export const SLASH = 'corte';
+export const FLASK = 'frasco';
 
 export const PlayerFrames = {
   idle: [0, 1],
@@ -15,6 +16,7 @@ export const PlayerFrames = {
   roll: 12,
   hurt: 13,
   dead: 14,
+  drink: 15,
 };
 export const HostFrames = { walk: [0, 1, 2, 3], windup: [4, 5], strike: 6, recovery: 7, hurt: 8 };
 
@@ -36,7 +38,7 @@ const P = {
 
 /** O Intocado: manto gasto, capuz fundo, um pano vermelho e uma chama pequena na cintura. */
 export function createPlayerArt(scene: Phaser.Scene): void {
-  createSheet(scene, { key: INTOCADO, width: 32, height: 30, count: 15, outline: OUTLINE, draw: drawPlayer });
+  createSheet(scene, { key: INTOCADO, width: 32, height: 30, count: 16, outline: OUTLINE, draw: drawPlayer });
 }
 
 function drawPlayer({ px, line }: Pen, i: number): void {
@@ -66,7 +68,7 @@ function drawPlayer({ px, line }: Pen, i: number): void {
   const air = i === PlayerFrames.rise || i === PlayerFrames.fall;
   const legs = running ? strides[step] : i === PlayerFrames.strike ? [5, -3] : i === PlayerFrames.windup ? [2, -3] : air ? [2, -2] : [1, -2];
   const lift = running ? lifts[step] : i === PlayerFrames.rise ? [3, 0] : i === PlayerFrames.fall ? [1, 2] : [0, 0];
-  const lean = running ? 2 : i === PlayerFrames.strike ? 2 : i === PlayerFrames.windup || i === PlayerFrames.hurt ? -2 : 0;
+  const lean = running ? 2 : i === PlayerFrames.strike ? 2 : i === PlayerFrames.windup || i === PlayerFrames.hurt ? -2 : i === PlayerFrames.drink ? -1 : 0;
   const bob = running ? [0, 1, 0, 0, 1, 0][step] : i === 1 ? -1 : 0;
   const y = 7 - bob;
 
@@ -191,6 +193,25 @@ function drawHost({ px, line }: Pen, i: number): void {
   line(H.skinLight, sx + ex, sy + ey, sx + cx, sy + cy, 2);
   const claw = i === HostFrames.strike ? [5, 1] : i === 4 || i === 5 ? [3, -4] : [1, 5];
   for (let n = 0; n < 3; n++) line(H.bone, sx + cx + n, sy + cy + (claw[0] > claw[1] ? n * 2 : 0), sx + cx + claw[0] + n, sy + cy + claw[1] + n);
+}
+
+/** Frasco de Luz: uma lamparina pequena. Quadro 0 cheio, quadro 1 vazio. */
+export function createFlaskArt(scene: Phaser.Scene): void {
+  createSheet(scene, {
+    key: FLASK,
+    width: 9,
+    height: 12,
+    count: 2,
+    outline: OUTLINE,
+    draw: ({ px }, i) => {
+      px('#5e5b6b', 3, 1, 3, 1);
+      px('#34323e', 2, 2, 5, 1);
+      px(i ? '#17141c' : '#e08a34', 2, 3, 5, 6);
+      if (!i) px('#ffc766', 3, 4, 3, 4);
+      if (!i) px('#fff0c0', 4, 5, 1, 2);
+      px('#34323e', 2, 9, 5, 1);
+    },
+  });
 }
 
 /** Rastro em meia-lua do golpe, claro para ser tingido na cor de quem ataca. */

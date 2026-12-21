@@ -1,6 +1,8 @@
 import * as Phaser from 'phaser';
-import type { Player } from '../entities/Player';
+import { FLASK } from '../art/characterArt';
+import { PLAYER, type Player } from '../entities/Player';
 import type { Progress } from '../systems/Progress';
+import { WEAPONS, WEAPON_ORDER } from '../systems/Weapons';
 
 const PIXELS_PER_POINT = 0.9;
 const MAX_WIDTH = 210;
@@ -15,7 +17,8 @@ export class Hud {
   private readonly health: Bar;
   private readonly stamina: Bar;
   private readonly saudade: Phaser.GameObjects.Text;
-  private readonly weapon: Phaser.GameObjects.Text;
+  private readonly weapons: Phaser.GameObjects.Text[];
+  private readonly flasks: Phaser.GameObjects.Image[];
   private readonly bossParts: Phaser.GameObjects.GameObject[];
   private readonly bossFill: Phaser.GameObjects.Rectangle;
 
@@ -31,17 +34,18 @@ export class Hud {
       .setOrigin(1, 0.5)
       .setScrollFactor(0)
       .setDepth(91);
-    this.weapon = scene.add
-      .text(7, 30, '', { fontFamily: 'monospace', fontSize: '10px', color: '#ffffff' })
-      .setOrigin(0, 0.5)
-      .setScrollFactor(0)
-      .setDepth(91);
+    this.weapons = WEAPON_ORDER.map(() =>
+      scene.add.text(0, 44, '', { fontFamily: 'monospace', fontSize: '10px' }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(91),
+    );
+    this.flasks = Array.from({ length: PLAYER.flask.count }, (_, i) =>
+      scene.add.image(12 + i * 11, 30, FLASK).setScrollFactor(0).setDepth(91),
+    );
 
     const bossName = scene.add
-      .text(160, 42, 'Vaqueiro de Couro Vivo', { fontFamily: 'serif', fontSize: '11px', color: '#e3d3b4' })
+      .text(160, 58, 'Vaqueiro de Couro Vivo', { fontFamily: 'serif', fontSize: '11px', color: '#e3d3b4' })
       .setOrigin(0.5);
-    const bossBack = scene.add.rectangle(59, 50, 202, 6, 0x000000, 0.6).setOrigin(0);
-    this.bossFill = scene.add.rectangle(60, 51, 200, 4, 0x9c2a26).setOrigin(0);
+    const bossBack = scene.add.rectangle(59, 66, 202, 6, 0x000000, 0.6).setOrigin(0);
+    this.bossFill = scene.add.rectangle(60, 67, 200, 4, 0x9c2a26).setOrigin(0);
     this.bossParts = [bossName, bossBack, this.bossFill];
     for (const part of [bossName, bossBack, this.bossFill]) part.setScrollFactor(0).setDepth(91).setVisible(false);
   }
@@ -56,9 +60,21 @@ export class Hud {
     this.setBar(this.health, player.health, this.progress.maxHealth);
     this.setBar(this.stamina, player.stamina, this.progress.maxStamina);
     this.saudade.setText(`◆ ${this.progress.saudade}`);
-    const { weapon, weapons } = this.progress;
-    const hint = weapons.length > 1 && !this.touch ? '  Q: trocar' : '';
-    this.weapon.setText(weapon.name + hint);
+    this.flasks.forEach((image, i) => image.setFrame(i < player.flasks ? 0 : 1));
+
+    // Todas as armas à vista, com a que está na mão em destaque.
+    const { equipped, weapons } = this.progress;
+    let x = 7;
+    this.weapons.forEach((label, i) => {
+      const id = WEAPON_ORDER[i];
+      const owned = weapons.includes(id);
+      label.setVisible(owned);
+      if (!owned) return;
+      const name = WEAPONS[id].name;
+      label.setText(this.touch ? name : `${i + 1} ${name}`).setX(x);
+      label.setColor(id === equipped ? '#ffc766' : '#7d7362');
+      x += label.width + 7;
+    });
   }
 
   /** A barra cresce junto com o atributo. */

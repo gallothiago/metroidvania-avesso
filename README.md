@@ -23,7 +23,8 @@ O terminal mostra um endereço "Network": abra-o no celular, na mesma rede Wi-Fi
 | Pular   | Espaço, W ou cima     | A / X                         | Botão `^`      |
 | Atacar  | J ou clique esquerdo  | X / Quadrado                  | Botão `†`      |
 | Esquivar | K ou Shift           | B / Círculo                   | Botão `»`      |
-| Trocar de arma | Q               | RB / R1                       | Botão `⇄`      |
+| Trocar de arma | Q, ou 1, 2 e 3  | RB / R1                       | Botão `⇄`      |
+| Frasco de Luz | F                | LB / L1                       | Botão `+`      |
 | Descansar ou abrir | E, perto do Candeeiro ou da alavanca | Y / Triângulo               | Botão `☼`      |
 
 ## Combate
@@ -31,7 +32,8 @@ O terminal mostra um endereço "Network": abra-o no celular, na mesma rede Wi-Fi
 - Atacar e esquivar gastam fôlego (barra verde), que volta depois de um instante sem agir.
 - A esquiva ignora dano durante boa parte do rolamento.
 - O Hospedeiro mostra `!` antes de atacar. O tempo do aviso varia, e só o machado o interrompe nessa hora.
-- Descansar no Candeeiro recupera tudo, mas traz os inimigos de volta. Ao morrer, você renasce nele.
+- São três Frascos de Luz, que curam 45 cada. Ser atingido antes do fim do gole interrompe a cura.
+- Descansar no Candeeiro recupera tudo, inclusive os frascos, mas traz os inimigos de volta. Ao morrer, você renasce nele.
 
 ## Armas
 
@@ -41,7 +43,8 @@ O terminal mostra um endereço "Network": abra-o no celular, na mesma rede Wi-Fi
 | Machado | Lento, caro e forte; interrompe ataques  | Força            |
 | Lança   | Longo alcance, golpe estreito            | Destreza         |
 
-O jogo começa com a espada. As outras duas estão escondidas no Sertão.
+Na fase de testes, as três já vêm liberadas (`TEST_ALL_WEAPONS` em `src/systems/Progress.ts`).
+Com `false`, o jogo começa só com a espada, e as outras aparecem no Sertão.
 
 ## Saudade e níveis
 

@@ -19,9 +19,13 @@ export interface Weapon {
   hitStop: number;
   /** 'corte' gira a arma de cima para a frente; 'estocada' a empurra em linha reta. */
   motion: 'corte' | 'estocada';
-  /** Comprimento do desenho, da mão até a ponta. */
-  length: number;
+  /** Como a arma fica na mão fora do golpe: posição em relação ao corpo e ângulo em radianos. */
+  rest: { x: number; y: number; angle: number };
+  /** Em repouso, passa por trás do corpo. */
+  restBehind: boolean;
 }
+
+export const WEAPON_ORDER: WeaponId[] = ['espada', 'machado', 'lanca'];
 
 export const WEAPONS: Record<WeaponId, Weapon> = {
   // Rápida e equilibrada.
@@ -38,7 +42,9 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
     breaksPoise: false,
     hitStop: 60,
     motion: 'corte',
-    length: 26,
+    // Guarda baixa, com a ponta perto do chão.
+    rest: { x: 5, y: 3, angle: 0.28 },
+    restBehind: false,
   },
   // Lento e caro, mas forte. Alcança também quem está acima.
   machado: {
@@ -54,7 +60,9 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
     breaksPoise: true,
     hitStop: 110,
     motion: 'corte',
-    length: 27,
+    // Apoiado no ombro.
+    rest: { x: 5, y: 1, angle: -2.8 },
+    restBehind: true,
   },
   // Longa e estreita: acerta de longe, mas exige estar na mesma altura.
   lanca: {
@@ -70,6 +78,8 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
     breaksPoise: false,
     hitStop: 60,
     motion: 'estocada',
-    length: 42,
+    // Em pé ao lado do corpo, como um cajado.
+    rest: { x: 6, y: 0, angle: -1.44 },
+    restBehind: true,
   },
 };

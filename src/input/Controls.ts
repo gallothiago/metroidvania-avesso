@@ -1,12 +1,12 @@
 import * as Phaser from 'phaser';
 
-export type CombatAction = 'jump' | 'attack' | 'dodge';
-export type Action = CombatAction | 'swap' | 'interact' | 'confirm' | 'up' | 'down';
+export type CombatAction = 'jump' | 'attack' | 'dodge' | 'flask';
+export type Action = CombatAction | 'swap' | 'weapon1' | 'weapon2' | 'weapon3' | 'interact' | 'confirm' | 'up' | 'down';
 type Button = CombatAction | 'swap' | 'interact' | 'left' | 'right';
 
 const DEADZONE = 0.3;
 const BUTTON_RADIUS = 21;
-const ACTIONS: Action[] = ['jump', 'attack', 'dodge', 'swap', 'interact', 'confirm', 'up', 'down'];
+const ACTIONS: Action[] = ['jump', 'attack', 'dodge', 'flask', 'swap', 'weapon1', 'weapon2', 'weapon3', 'interact', 'confirm', 'up', 'down'];
 
 interface TouchButton {
   button: Button;
@@ -27,7 +27,7 @@ export class Controls {
   private readonly touchButtons: TouchButton[] = [];
 
   constructor(private readonly scene: Phaser.Scene) {
-    this.keys = scene.input.keyboard!.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S,SPACE,ENTER,J,K,E,Q,SHIFT') as Record<
+    this.keys = scene.input.keyboard!.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S,SPACE,ENTER,J,K,E,Q,F,SHIFT,ONE,TWO,THREE') as Record<
       string,
       Phaser.Input.Keyboard.Key
     >;
@@ -35,7 +35,8 @@ export class Controls {
     if (Controls.hasTouch(scene)) {
       this.addTouchButton('left', 26, 156, '<');
       this.addTouchButton('right', 72, 156, '>');
-      this.addTouchButton('interact', 116, 156, '☼');
+      this.addTouchButton('interact', 294, 110, '☼');
+      this.addTouchButton('flask', 116, 156, '+');
       this.addTouchButton('swap', 160, 156, '⇄');
       this.addTouchButton('dodge', 204, 156, '»');
       this.addTouchButton('jump', 249, 156, '^');
@@ -67,6 +68,10 @@ export class Controls {
       jump: k.SPACE.isDown || k.UP.isDown || k.W.isDown || !!pad?.A || this.touching('jump'),
       attack: k.J.isDown || !!pad?.X || this.touching('attack') || this.mouseAttack(),
       dodge: k.K.isDown || k.SHIFT.isDown || !!pad?.B || this.touching('dodge'),
+      flask: k.F.isDown || !!pad?.L1 || this.touching('flask'),
+      weapon1: k.ONE.isDown,
+      weapon2: k.TWO.isDown,
+      weapon3: k.THREE.isDown,
       swap: k.Q.isDown || !!pad?.R1 || this.touching('swap'),
       interact: k.E.isDown || !!pad?.Y || this.touching('interact'),
       confirm: k.SPACE.isDown || k.ENTER.isDown || k.J.isDown || !!pad?.A,
