@@ -1,9 +1,7 @@
 import * as Phaser from 'phaser';
+import { createSheet, noise, type Pen } from './sheet';
 
 export const VAQUEIRO = 'vaqueiro';
-export const FRAME = { width: 72, height: 68 };
-/** Espaço acima do desenho, para o laço girar. */
-const HEADROOM = 8;
 /** Quadros da textura, na ordem em que são desenhados. */
 export const Frames = {
   walk: [0, 1, 2, 3],
@@ -14,6 +12,9 @@ export const Frames = {
   whipOut: 12,
   stunned: 13,
 };
+
+/** Espaço acima do desenho, para o laço girar. */
+const HEADROOM = 8;
 
 interface Pose {
   /** Avanço de cada pata: trás longe, trás perto, frente longe, frente perto. */
@@ -44,184 +45,187 @@ const POSES: Pose[] = [
 ];
 
 const C = {
-  outline: '#120a10',
-  rainDark: '#34445c',
-  rain: '#5b7694',
-  rainLight: '#93b3c9',
-  drop: '#d5ecf2',
-  horn: '#efe3c4',
-  hornShade: '#b39d78',
-  eye: '#ffcf5a',
-  leatherDark: '#4e2417',
-  leather: '#8c4526',
-  leatherLight: '#c3713a',
-  flesh: '#a5483f',
-  hat: '#a65c2e',
-  hatShade: '#6d3519',
-  rope: '#e0bd85',
+  void: '#07060c',
+  hideDark: '#12141f',
+  hide: '#1f2433',
+  hideLight: '#39435a',
+  drop: '#7f97ab',
+  bone: '#c8bda2',
+  boneShade: '#7d7362',
+  boneDark: '#4a4238',
+  ember: '#ff4a2e',
+  emberDim: '#8e1f1a',
+  leatherDark: '#1d0f10',
+  leather: '#3b1c19',
+  leatherLight: '#6b3428',
+  flesh: '#7a2329',
+  fleshLight: '#a8393a',
+  hat: '#2c1816',
+  hatLight: '#583228',
+  rope: '#9a8358',
 };
 
 /** Desenha todos os quadros do chefe, ponto a ponto, olhando para a direita. */
 export function createVaqueiroArt(scene: Phaser.Scene): void {
-  if (scene.textures.exists(VAQUEIRO)) return;
-  const { width, height } = FRAME;
-  const texture = scene.textures.createCanvas(VAQUEIRO, width * POSES.length, height)!;
-  POSES.forEach((pose, i) => {
-    const frame = document.createElement('canvas');
-    frame.width = width;
-    frame.height = height;
-    const g = frame.getContext('2d')!;
-    g.translate(0, HEADROOM);
-    drawPose(g, pose, i);
-    g.resetTransform();
-    outline(g);
-    texture.context.drawImage(frame, i * width, 0);
-    texture.add(i, 0, i * width, 0, width, height);
+  createSheet(scene, {
+    key: VAQUEIRO,
+    width: 72,
+    height: 68,
+    count: POSES.length,
+    outline: '#030206',
+    draw: ({ px, line }, i) =>
+      drawPose(
+        {
+          px: (color, x, y, w, h) => px(color, x, y + HEADROOM, w, h),
+          line: (color, x0, y0, x1, y1, size) => line(color, x0, y0 + HEADROOM, x1, y1 + HEADROOM, size),
+        },
+        POSES[i],
+        i,
+      ),
   });
-  texture.refresh();
 }
 
-function drawPose(g: CanvasRenderingContext2D, pose: Pose, seed: number): void {
+function drawPose({ px, line }: Pen, pose: Pose, seed: number): void {
   const bob = pose.bob ?? 0;
   const head = pose.head ?? 0;
   const lift = pose.lift ?? [0, 0, 0, 0];
-  const px = (color: string, x: number, y: number, w = 1, h = 1) => {
-    g.fillStyle = color;
-    g.fillRect(Math.round(x), Math.round(y), w, h);
-  };
-
   const top = 29 - bob;
+
+  // Patas finas demais para o corpo: osso à mostra do joelho para baixo.
   const leg = (x: number, i: number, near: boolean) => {
-    const dark = near ? C.rain : C.rainDark;
     const swing = pose.legs[i];
     const foot = 59 - lift[i];
-    const knee = Math.round((top + 15 + foot) / 2);
-    for (let y = top + 13; y < foot; y++) {
-      const t = (y - top - 13) / (foot - top - 13);
-      const bend = y < knee ? t : t * 0.9 + 0.1;
-      const thick = y < knee ? 6 : 4;
-      px(dark, x + swing * bend, y, thick, 1);
-      if (near) px(C.rainLight, x + swing * bend + thick - 1, y);
+    const start = top + 13;
+    const knee = Math.round((start + foot) / 2);
+    for (let y = start; y < foot; y++) {
+      const t = (y - start) / (foot - start);
+      const at = x + swing * t;
+      if (y < knee) {
+        px(near ? C.hide : C.hideDark, at, y, 6, 1);
+        if (near) px(C.hideLight, at + 5, y);
+      } else {
+        px(near ? C.boneShade : C.boneDark, at + 1, y, 2, 1);
+        if (near) px(C.bone, at + 2, y);
+      }
     }
-    px(C.outline, x + swing - 1, foot - 3, 6, 3);
-    px(near ? C.hornShade : C.rainDark, x + swing, foot - 3, 5, 1);
+    px(near ? C.boneShade : C.boneDark, x + swing * 0.5, knee - 1, 5, 2);
+    px(C.void, x + swing - 1, foot - 3, 6, 3);
   };
 
   leg(17, 0, false);
   leg(41, 2, false);
 
-  // Cauda: um fio de chuva com a ponta esfiapada.
-  for (let i = 0; i < 16; i++) px(i > 11 ? C.drop : C.rain, 10 - Math.sin(i / 4 + seed) * 2, top + 4 + i, i > 11 ? 3 : 2, 1);
+  // Cauda: chuva que escorre e não chega ao chão.
+  for (let i = 0; i < 18; i++) px(i % 4 === 3 ? C.drop : C.hideLight, 10 - Math.sin(i / 4 + seed) * 2, top + 4 + i, i > 12 ? 1 : 2, 1);
 
-  // Tronco, com o cupim alto do boi de sertão.
   const rows = [
     [34, 9], [31, 15], [17, 31], [14, 35], [12, 38], [11, 40], [11, 41], [11, 41], [11, 41], [11, 40],
-    [12, 39], [12, 38], [13, 36], [14, 34], [16, 30], [19, 23],
+    [12, 39], [13, 36], [15, 32], [18, 27], [22, 20], [26, 12],
   ];
-  rows.forEach(([x, w], i) => {
-    px(i < 5 ? C.rainLight : i < 11 ? C.rain : C.rainDark, x, top + i, w, 1);
-  });
-  // Chuva seca: riscos verticais que correm dentro do corpo.
-  for (let i = 0; i < 26; i++) {
-    const x = 13 + ((i * 11 + 3) % 37);
-    const y = top + 3 + ((i * 7 + seed * 3) % 10);
-    px(i % 3 === 0 ? C.drop : i % 3 === 1 ? C.rainDark : C.rainLight, x, y, 1, 3);
+  rows.forEach(([x, w], i) => px(i < 2 ? C.hideLight : i < 9 ? C.hide : C.hideDark, x, top + i, w, 1));
+
+  // Barriga aberta: vazio por dentro, costelas por fora e uma brasa no fundo.
+  px(C.void, 17, top + 5, 13, 9);
+  px(C.void, 19, top + 14, 9, 2);
+  px(C.emberDim, 21, top + 8, 6, 3);
+  px(seed % 2 ? C.ember : C.emberDim, 23, top + 9, 2, 1);
+  for (let i = 0; i < 5; i++) {
+    px(C.boneShade, 17 + i * 3, top + 4, 1, 9);
+    px(C.bone, 17 + i * 3, top + 4, 1, 3);
+    px(C.boneDark, 18 + i * 3, top + 12, 1, 2);
   }
-  // Costelas aparentes.
-  for (let i = 0; i < 4; i++) px(C.rainDark, 20 + i * 4, top + 6, 1, 7);
+  // Espinha saltada no lombo.
+  for (let i = 0; i < 5; i++) px(C.boneShade, 14 + i * 3, top + 2 + (i < 2 ? 1 : 0), 2, 1);
+  // Chuva seca que pinga do couro.
+  for (let i = 0; i < 12; i++) {
+    const x = 32 + noise(i, 1) * 17;
+    px(i % 3 ? C.hideLight : C.drop, x, top + 4 + ((i * 5 + seed * 2) % 9), 1, 3);
+  }
+  for (let i = 0; i < 6; i++) px(C.hideLight, 15 + i * 6, top + 15 + ((i * 3 + seed * 2) % 7), 1, 2);
 
   leg(14, 1, true);
   leg(38, 3, true);
 
-  // Pescoço e cabeça.
+  // Pescoço em carne e a cabeça: só a caveira.
   const hx = 52;
   const hy = top + 3 + head;
-  for (let i = 0; i < 9; i++) px(i < 3 ? C.rainLight : C.rain, 44 + i, top + 1 + (head * i) / 9, 3, 13 - i / 2);
-  px(C.rain, hx, hy, 10, 9);
-  px(C.rainLight, hx, hy, 9, 2);
-  px(C.rain, hx + 8, hy + 3, 6, 8);
-  px(C.rainDark, hx + 1, hy + 8, 11, 2);
-  px(C.rainDark, hx + 9, hy + 9, 6, 3);
-  px(C.outline, hx + 12, hy + 7, 1, 2);
-  px(C.eye, hx + 6, hy + 3, 2, 2);
-  px(C.drop, hx + 7, hy + 3);
-  px(C.rainDark, hx - 3, hy + 1, 4, 3);
-  // Chifres longos, curvos para a frente.
-  [[0, 0], [1, -1], [2, -2], [4, -3], [6, -3], [8, -4], [9, -5], [10, -7], [10, -8]].forEach(([dx, dy], i) => {
-    px(i < 6 ? C.hornShade : C.horn, hx + 3 + dx, hy - 1 + dy, 2, 2);
-    if (i > 1) px(C.horn, hx + 3 + dx, hy - 1 + dy);
+  for (let i = 0; i < 9; i++) px(i < 3 ? C.hideLight : C.hide, 44 + i, top + 1 + (head * i) / 9, 3, 12 - i / 2);
+  for (let i = 0; i < 3; i++) line(C.flesh, 45, top + 4 + i * 3, 52, hy + 3 + i * 2);
+  px(C.bone, hx, hy, 9, 7);
+  px(C.boneShade, hx, hy + 5, 9, 2);
+  px(C.bone, hx + 8, hy + 2, 6, 5);
+  px(C.boneShade, hx + 8, hy + 6, 7, 2);
+  px(C.boneDark, hx + 2, hy + 9, 11, 2);
+  px(C.void, hx + 3, hy + 8, 11, 1);
+  for (let i = 0; i < 5; i++) px(C.bone, hx + 5 + i * 2, hy + 8, 1, 1);
+  px(C.void, hx + 12, hy + 4, 2, 2);
+  px(C.void, hx + 4, hy + 2, 4, 3);
+  px(C.ember, hx + 5, hy + 3, 2, 1);
+  line(C.boneDark, hx + 8, hy, hx + 10, hy + 3);
+  // Chifres longos, um deles partido.
+  [[0, 0], [1, -1], [2, -2], [4, -3], [6, -3], [8, -4], [9, -5], [10, -7], [10, -9], [9, -11]].forEach(([dx, dy], i) => {
+    px(i < 5 ? C.boneDark : C.boneShade, hx + 2 + dx, hy - 1 + dy, 2, 2);
+    if (i > 2) px(C.bone, hx + 2 + dx, hy - 1 + dy);
   });
+  line(C.boneDark, hx - 1, hy, hx - 4, hy - 4, 2);
 
-  // Vaqueiro: a perna e o gibão entram no lombo, costurados como raízes.
+  // Vaqueiro: não monta o boi, cresce dele. As raízes de carne descem pelo lombo.
   const limp = pose.arm === 'limp' ? 3 : 0;
   const ry = top - 14 + limp;
-  px(C.leatherDark, 29, top - 2, 7, 13);
-  px(C.leather, 31, top - 2, 5, 11);
-  px(C.leatherLight, 34, top, 1, 8);
-  px(C.leatherDark, 31, top + 10, 8, 3);
-  [[26, 1], [27, 4], [38, 2], [37, 6], [28, 9]].forEach(([x, y]) => px(C.flesh, x, top + y, 3, 1));
+  const roots = [[27, 9, -3], [30, 13, -1], [34, 14, 1], [37, 10, 4], [39, 6, 6]];
+  roots.forEach(([x, length, drift], i) => {
+    line(i % 2 ? C.flesh : C.leather, x, top - 3, x + drift, top - 3 + length, 2);
+    px(C.fleshLight, x + drift, top - 4 + length);
+  });
+  px(C.leatherDark, 27, top - 4, 12, 6);
+  px(C.leather, 31, top - 4, 7, 5);
 
-  px(C.leatherDark, 26, ry + 3, 13, 5);
-  px(C.leatherDark, 27, ry + 8, 11, 8);
-  px(C.leather, 29, ry + 3, 10, 5);
-  px(C.leather, 30, ry + 8, 8, 7);
-  px(C.leatherLight, 36, ry + 4, 2, 9);
-  px(C.flesh, 32, ry + 4, 1, 12);
-  for (let i = 0; i < 4; i++) px(C.rope, 31, ry + 5 + i * 3, 3, 1);
-  px(C.leatherDark, 28, ry + 12, 10, 1);
-  // Franjas do gibão.
-  for (let i = 0; i < 5; i++) px(C.leatherDark, 27 + i * 2, ry + 16, 1, 2 + (i % 2));
+  // Capa em farrapos, que escorre para trás.
+  for (let i = 0; i < 9; i++) {
+    const length = 15 + ((i * 7) % 6) + (seed % 2);
+    line(i % 3 ? C.leatherDark : C.hideDark, 28 - i * 0.5, ry + 4 + i * 0.6, 24 - i * 1.4, ry + 4 + length, 2);
+  }
+  // Tronco curvado, costurado na própria pele.
+  px(C.leatherDark, 27, ry + 3, 12, 5);
+  px(C.leatherDark, 28, ry + 8, 10, 8);
+  px(C.leather, 31, ry + 3, 8, 5);
+  px(C.leather, 31, ry + 8, 7, 6);
+  px(C.leatherLight, 37, ry + 4, 1, 7);
+  line(C.fleshLight, 34, ry + 4, 33, ry + 13);
+  for (let i = 0; i < 4; i++) px(C.boneShade, 32, ry + 5 + i * 2.5, 4, 1);
 
-  // Rosto sem feições, só couro repuxado, e o chapéu.
-  const fx = 30 + limp;
-  px(C.leather, fx, ry - 5, 8, 8);
-  px(C.leatherDark, fx, ry - 5, 3, 8);
-  px(C.flesh, fx + 4, ry + 1, 4, 1);
-  px(C.eye, fx + 5, ry - 2, 2, 1);
-  px(C.hatShade, fx - 4, ry - 6, 16, 2);
-  px(C.hat, fx - 3, ry - 7, 15, 1);
-  px(C.hat, fx, ry - 11, 8, 4);
-  px(C.leatherLight, fx + 1, ry - 11, 5, 1);
-  px(C.hatShade, fx, ry - 8, 8, 1);
+  // Sob o chapéu não há rosto, só o escuro e uma brasa.
+  const fx = 32 + limp;
+  px(C.leatherDark, fx, ry - 3, 7, 7);
+  px(C.void, fx + 2, ry - 3, 5, 6);
+  px(C.ember, fx + 4, ry - 1, 2, 1);
+  px(C.emberDim, fx + 3, ry, 1, 1);
+  for (let i = 0; i < 3; i++) px(C.flesh, fx + 2 + i * 2, ry + 3, 1, 1 + (i % 2) * 2);
+  line(C.hat, fx - 6, ry - 3, fx + 11, ry - 5, 2);
+  line(C.hatLight, fx - 5, ry - 4, fx + 11, ry - 6);
+  px(C.hat, fx - 1, ry - 10, 8, 6);
+  px(C.hatLight, fx, ry - 10, 6, 1);
+  px(C.void, fx - 1, ry - 6, 8, 1);
 
-  // Braço e laço.
-  const line = (x0: number, y0: number, x1: number, y1: number, color: string, size: number) => {
-    const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
-    for (let i = 0; i <= steps; i++) px(color, x0 + ((x1 - x0) * i) / steps, y0 + ((y1 - y0) * i) / steps, size, size);
-  };
   const sy = ry + 5;
   if (pose.arm === 'rein') {
-    line(33, sy, 41, sy + 6, C.leatherDark, 3);
-    px(C.flesh, 42, sy + 6, 3, 3);
-    line(45, sy + 8, hx + 4, hy + 6, C.rope, 1);
+    line(C.leatherDark, 34, sy, 41, sy + 6, 3);
+    px(C.boneShade, 42, sy + 6, 3, 3);
+    line(C.rope, 45, sy + 8, hx + 4, hy + 6);
   } else if (pose.arm === 'up') {
-    line(31, sy, 25, sy - 9, C.leatherDark, 3);
-    px(C.flesh, 24, sy - 12, 3, 3);
-    // Laço girando sobre a cabeça.
-    const tilt = seed % 2;
-    for (let a = 0; a < 40; a++) {
-      const angle = (a / 40) * Math.PI * 2;
-      px(C.rope, 20 + Math.cos(angle) * 11, sy - 15 + Math.sin(angle) * (3 + tilt));
+    line(C.leatherDark, 32, sy, 25, sy - 9, 3);
+    px(C.leatherLight, 27, sy - 7, 1, 4);
+    px(C.boneShade, 24, sy - 12, 3, 3);
+    for (let a = 0; a < 44; a++) {
+      const angle = (a / 44) * Math.PI * 2;
+      px(a % 5 ? C.rope : C.boneDark, 20 + Math.cos(angle) * 12, sy - 14 + Math.sin(angle) * (3 + (seed % 2)));
     }
   } else if (pose.arm === 'out') {
-    line(34, sy, 46, sy + 2, C.leatherDark, 3);
-    line(37, sy, 46, sy + 2, C.leatherLight, 1);
-    px(C.flesh, 47, sy + 1, 4, 3);
+    line(C.leatherDark, 35, sy, 46, sy + 5, 3);
+    line(C.leatherLight, 38, sy, 46, sy + 5);
+    px(C.boneShade, 47, sy + 5, 4, 3);
   } else {
-    line(33, sy, 37, sy + 11, C.leatherDark, 3);
-    px(C.flesh, 37, sy + 12, 3, 3);
-  }
-}
-
-/** Contorno escuro de um ponto em volta de tudo o que foi desenhado. */
-function outline(g: CanvasRenderingContext2D): void {
-  const { width, height } = FRAME;
-  const { data } = g.getImageData(0, 0, width, height);
-  const solid = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height && data[(y * width + x) * 4 + 3] > 0;
-  g.fillStyle = C.outline;
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      if (!solid(x, y) && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))) g.fillRect(x, y, 1, 1);
-    }
+    line(C.leatherDark, 35, sy, 39, sy + 11, 3);
+    px(C.boneShade, 39, sy + 12, 3, 3);
   }
 }

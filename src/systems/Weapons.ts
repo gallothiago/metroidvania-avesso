@@ -19,7 +19,8 @@ export interface Weapon {
   hitStop: number;
   /** 'corte' gira a arma de cima para a frente; 'estocada' a empurra em linha reta. */
   motion: 'corte' | 'estocada';
-  look: { length: number; shaft: number; headLength: number; headWidth: number };
+  /** Comprimento do desenho, da mão até a ponta. */
+  length: number;
 }
 
 export const WEAPONS: Record<WeaponId, Weapon> = {
@@ -37,7 +38,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
     breaksPoise: false,
     hitStop: 60,
     motion: 'corte',
-    look: { length: 24, shaft: 0xf4f0ff, headLength: 0, headWidth: 0 },
+    length: 26,
   },
   // Lento e caro, mas forte. Alcança também quem está acima.
   machado: {
@@ -53,7 +54,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
     breaksPoise: true,
     hitStop: 110,
     motion: 'corte',
-    look: { length: 26, shaft: 0x8a6a4a, headLength: 8, headWidth: 14 },
+    length: 27,
   },
   // Longa e estreita: acerta de longe, mas exige estar na mesma altura.
   lanca: {
@@ -69,6 +70,6 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
     breaksPoise: false,
     hitStop: 60,
     motion: 'estocada',
-    look: { length: 40, shaft: 0x8a6a4a, headLength: 9, headWidth: 5 },
+    length: 42,
   },
 };

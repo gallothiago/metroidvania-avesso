@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { INTOCADO, PlayerFrames, SLASH } from '../art/characterArt';
 import type { CombatAction, Controls } from '../input/Controls';
 import type { Progress } from '../systems/Progress';
 import { WeaponSprite } from './WeaponSprite';
@@ -16,12 +17,13 @@ export const PLAYER = {
   hurt: { duration: 260, invulnerable: 600, knockback: 130 },
 };
 
-const COLOR = 0xe0c38a;
+/** Distância do centro do corpo até os pés. */
+export const PLAYER_FEET = 10;
 
 type State = 'free' | 'attack' | 'dodge' | 'hurt' | 'dead';
 
 export class Player {
-  readonly sprite: Phaser.GameObjects.Rectangle;
+  readonly sprite: Phaser.GameObjects.Sprite;
   health: number;
   stamina: number;
   state: State = 'free';
@@ -34,7 +36,9 @@ export class Player {
   private regenDelay = 0;
   private airJumpUsed = false;
   private buffered: { action: CombatAction; left: number } | null = null;
+  private animTime = 0;
   private readonly weaponSprite: WeaponSprite;
+  private readonly slash: Phaser.GameObjects.Image;
 
   constructor(
     scene: Phaser.Scene,
@@ -44,9 +48,12 @@ export class Player {
   ) {
     this.health = progress.maxHealth;
     this.stamina = progress.maxStamina;
-    this.sprite = scene.add.rectangle(x, y, 12, 20, COLOR).setDepth(10);
+    // A origem fica no centro do corpo, não no centro do desenho.
+    this.sprite = scene.add.sprite(x, y, INTOCADO, 0).setDepth(10).setDisplayOrigin(16, 19);
     scene.physics.add.existing(this.sprite);
-    this.weaponSprite = new WeaponSprite(scene, progress.weapon);
+    this.body.setSize(12, 20, false).setOffset(10, 9);
+    this.slash = scene.add.image(x, y, SLASH).setDepth(12).setTint(0xd6d9e0).setVisible(false);
+    this.weaponSprite = new WeaponSprite(scene, progress.equipped);
   }
 
   get body(): Phaser.Physics.Arcade.Body {
@@ -63,6 +70,7 @@ export class Player {
 
   update(controls: Controls, delta: number): void {
     this.stateTime += delta;
+    this.animTime += delta;
     this.invulnerable = Math.max(0, this.invulnerable - delta);
     this.updateBuffer(controls, delta);
     this.updateStamina(delta);
@@ -129,7 +137,7 @@ export class Player {
 
   /** Chamado quando a arma equipada muda. */
   refreshWeapon(): void {
-    this.weaponSprite.setWeapon(this.progress.weapon);
+    this.weaponSprite.setWeapon(this.progress.equipped);
   }
 
   private updateFree(controls: Controls): void {
@@ -194,22 +202,48 @@ export class Player {
     this.stateTime = 0;
   }
 
-  private draw(): void {
-    const { sprite } = this;
-    const rolling = this.state === 'dodge';
-    sprite.setRotation(
-      rolling ? this.facing * (this.stateTime / PLAYER.dodge.duration) * Math.PI * 2 : this.state === 'dead' ? Math.PI / 2 : 0,
-    );
-    sprite.setFillStyle(this.state === 'hurt' || this.state === 'dead' ? 0xd9534f : COLOR);
-    sprite.setAlpha(this.invulnerable > 0 && this.state !== 'dead' ? 0.55 : 1);
+  private frame(): number {
+    const F = PlayerFrames;
+    const { x: vx, y: vy } = this.body.velocity;
+    switch (this.state) {
+      case 'dodge':
+        return F.roll;
+      case 'hurt':
+        return F.hurt;
+      case 'dead':
+        return F.dead;
+      case 'attack':
+        return this.stateTime < this.progress.weapon.windup ? F.windup : F.strike;
+      default:
+        if (!this.body.blocked.down && Math.abs(vy) > 20) return vy < 0 ? F.rise : F.fall;
+        if (vx !== 0) return F.run[Math.floor(this.animTime / 80) % F.run.length];
+        return F.idle[Math.floor(this.animTime / 600) % F.idle.length];
+    }
+  }
 
-    this.weaponSprite.container.setVisible(!rolling && this.state !== 'dead');
-    this.weaponSprite.pose(
-      sprite.x + this.facing * 4,
-      sprite.y + 1,
-      this.facing,
-      this.progress.weapon,
-      this.state === 'attack' ? this.stateTime : null,
-    );
+  private draw(): void {
+    const { sprite, facing } = this;
+    const { equipped, weapon } = this.progress;
+    const rolling = this.state === 'dodge';
+    sprite.setFrame(this.frame());
+    sprite.setFlipX(facing < 0);
+    sprite.setRotation(rolling ? facing * (this.stateTime / PLAYER.dodge.duration) * Math.PI * 2 : 0);
+    if (this.state === 'hurt') sprite.setTint(0xff7a70);
+    else sprite.clearTint();
+    sprite.setAlpha(this.invulnerable > 0 && this.state !== 'dead' ? 0.6 : 1);
+
+    const swing = this.state === 'attack' ? this.stateTime : null;
+    this.weaponSprite.image.setVisible(!rolling && this.state !== 'dead');
+    this.weaponSprite.pose(sprite.x + facing * 4, sprite.y + 2, facing, equipped, swing);
+
+    const active = this.attackArea !== null && weapon.motion === 'corte';
+    this.slash.setVisible(active);
+    if (active && swing !== null) {
+      const progress = (swing - weapon.windup) / weapon.active;
+      this.slash
+        .setPosition(sprite.x + facing * (weapon.reach - 13), sprite.y - 1)
+        .setScale(facing, (weapon.height + 6) / 32)
+        .setAlpha(0.85 * (1 - progress));
+    }
   }
 }

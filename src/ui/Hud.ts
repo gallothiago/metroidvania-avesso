@@ -24,8 +24,8 @@ export class Hud {
     private readonly progress: Progress,
     private readonly touch: boolean,
   ) {
-    this.health = this.addBar(8, 6, 0xb83a3a);
-    this.stamina = this.addBar(17, 4, 0x4f9d5b);
+    this.health = this.addBar(8, 6, 0x9c2a26);
+    this.stamina = this.addBar(17, 4, 0x6f7d4e);
     this.saudade = scene.add
       .text(312, 13, '', { fontFamily: 'monospace', fontSize: '12px', color: '#d9c2ff' })
       .setOrigin(1, 0.5)
@@ -41,7 +41,7 @@ export class Hud {
       .text(160, 42, 'Vaqueiro de Couro Vivo', { fontFamily: 'serif', fontSize: '11px', color: '#e3d3b4' })
       .setOrigin(0.5);
     const bossBack = scene.add.rectangle(59, 50, 202, 6, 0x000000, 0.6).setOrigin(0);
-    this.bossFill = scene.add.rectangle(60, 51, 200, 4, 0xb83a3a).setOrigin(0);
+    this.bossFill = scene.add.rectangle(60, 51, 200, 4, 0x9c2a26).setOrigin(0);
     this.bossParts = [bossName, bossBack, this.bossFill];
     for (const part of [bossName, bossBack, this.bossFill]) part.setScrollFactor(0).setDepth(91).setVisible(false);
   }

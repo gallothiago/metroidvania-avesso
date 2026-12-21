@@ -1,6 +1,9 @@
 import * as Phaser from 'phaser';
+import { createHostArt, createPlayerArt, createSlashArt } from '../art/characterArt';
 import { createVaqueiroArt } from '../art/vaqueiroArt';
-import { Player } from '../entities/Player';
+import { createWeaponArt } from '../art/weaponArt';
+import { createWorldArt } from '../art/worldArt';
+import { Player, PLAYER_FEET } from '../entities/Player';
 import { BOSS } from '../entities/Vaqueiro';
 import { Stain } from '../entities/Stain';
 import { Controls } from '../input/Controls';
@@ -9,9 +12,9 @@ import { clearProgress, loadProgress, saveProgress } from '../systems/Save';
 import { WEAPONS } from '../systems/Weapons';
 import { Hud } from '../ui/Hud';
 import { LampMenu } from '../ui/LampMenu';
+import { Ambience } from '../world/Ambience';
 import { Room, type Point } from '../world/Room';
 import { ROOMS, TILE, type RoomId, type TilePosition } from '../world/rooms';
-import { createSky, createTileset } from '../world/tiles';
 
 const LAMP_ROOM: RoomId = 'pouso';
 const LAMP_TILE: TilePosition = { col: 9, row: 8 };
@@ -28,6 +31,7 @@ export class GameScene extends Phaser.Scene {
   private room!: Room;
   private roomName = '';
   private stain!: Stain;
+  private ambience!: Ambience;
   private hud!: Hud;
   private menu!: LampMenu;
   private hint!: Phaser.GameObjects.Text;
@@ -51,9 +55,8 @@ export class GameScene extends Phaser.Scene {
     this.hitStop = this.deadTime = 0;
     this.progress = loadProgress();
 
-    createTileset(this);
-    createSky(this);
-    createVaqueiroArt(this);
+    for (const create of [createWorldArt, createPlayerArt, createHostArt, createSlashArt, createWeaponArt, createVaqueiroArt]) create(this);
+    this.ambience = new Ambience(this);
     this.player = new Player(this, 0, 0, this.progress);
     this.stain = new Stain(this);
     this.cameras.main.startFollow(this.player.sprite, true);
@@ -63,7 +66,7 @@ export class GameScene extends Phaser.Scene {
     this.menu = new LampMenu(this, this.progress);
     const text = (x: number, y: number, size: number, color: string, family = 'monospace') =>
       this.add.text(x, y, '', { fontFamily: family, fontSize: `${size}px`, color }).setOrigin(0.5).setDepth(95);
-    this.hint = text(0, 0, 10, '#ffc65c').setDepth(12);
+    this.hint = text(0, 0, 10, '#ffc65c').setDepth(84);
     this.banner = text(160, 78, 16, '#e3d3b4', 'serif').setAlign('center').setScrollFactor(0).setAlpha(0);
     this.deathText = text(160, 70, 20, '#d9534f', 'serif').setScrollFactor(0).setText('VOCÊ FOI APAGADO').setVisible(false);
 
@@ -94,6 +97,7 @@ export class GameScene extends Phaser.Scene {
     this.updateInteraction();
     this.updateDeath(delta);
     this.updateExit();
+    this.ambience.update(this.player.sprite.x, this.player.sprite.y, delta);
     this.hud.update(this.player);
   }
 
@@ -103,16 +107,17 @@ export class GameScene extends Phaser.Scene {
     const { width, height, name } = this.room;
     this.physics.world.setBounds(0, 0, width, height);
 
-    const { body, sprite } = this.player;
+    const { body } = this.player;
     const { x: vx } = body.velocity;
     const x = at.col * TILE + TILE / 2;
-    const y = (at.row + 1) * TILE - sprite.height / 2;
+    const y = (at.row + 1) * TILE - PLAYER_FEET;
     body.reset(x, y);
     body.setVelocityX(vx);
     this.safeSpot.set(x, y);
     this.showStain();
 
     this.cameras.main.setBounds(0, 0, width, height).centerOn(x, y);
+    this.ambience.setWide(this.room.boss !== null);
     this.cameras.main.fadeIn(220, 11, 6, 8);
     this.hud.showBoss(null);
     if (name !== this.roomName) {
@@ -276,7 +281,7 @@ export class GameScene extends Phaser.Scene {
     const label = this.add
       .text(x, y - 22, content, { fontFamily: 'monospace', fontSize: '11px', color: '#d9c2ff' })
       .setOrigin(0.5)
-      .setDepth(20);
+      .setDepth(84);
     this.tweens.add({ targets: label, y: y - 44, alpha: 0, duration, ease: 'Quad.easeIn', onComplete: () => label.destroy() });
   }
 

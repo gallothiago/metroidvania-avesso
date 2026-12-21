@@ -1,17 +1,17 @@
 import * as Phaser from 'phaser';
 import type { StainData } from '../systems/Progress';
+import { addLight } from '../world/Ambience';
 
 const PICKUP_DISTANCE = 14;
 
 /** Desenho da mancha de Saudade. Só existe uma por vez no mapa todo. */
 export class Stain {
-  private readonly glow: Phaser.GameObjects.Arc;
+  private readonly glow: Phaser.GameObjects.Image;
   private readonly core: Phaser.GameObjects.Rectangle;
 
   constructor(scene: Phaser.Scene) {
-    this.glow = scene.add.circle(0, 0, 11, 0xb58cff, 0.25).setDepth(6);
-    this.core = scene.add.rectangle(0, 0, 6, 6, 0xd9c2ff).setRotation(Math.PI / 4).setDepth(7);
-    scene.tweens.add({ targets: this.glow, scale: 1.35, duration: 700, yoyo: true, repeat: -1 });
+    this.glow = addLight(scene, 0, 0, 0x9a7aff, 0.6, 0.9);
+    this.core = scene.add.rectangle(0, 0, 6, 6, 0xd9c2ff).setRotation(Math.PI / 4).setDepth(83);
     this.show(null);
   }
 

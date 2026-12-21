@@ -47,7 +47,7 @@ export class LampMenu {
     this.cost = text(50, 41, 10, '#d9c2ff');
     this.rows = ROWS.map((_, i) => {
       const y = ROW_TOP + i * ROW_HEIGHT;
-      const box = scene.add.rectangle(160, y, 228, ROW_HEIGHT - 3, 0x3b3350).setInteractive();
+      const box = scene.add.rectangle(160, y, 228, ROW_HEIGHT - 3, 0x221a22).setInteractive();
       box.on('pointerdown', () => {
         if (this.isOpen) this.tapped = i;
       });
@@ -57,7 +57,7 @@ export class LampMenu {
     this.container = scene.add
       .container(0, 0, [
         scene.add.rectangle(160, 90, 320, 180, 0x0b0a12, 0.75),
-        scene.add.rectangle(160, 88, 244, 160, 0x1d1829).setStrokeStyle(1, 0xffc65c),
+        scene.add.rectangle(160, 88, 244, 160, 0x0e0a10).setStrokeStyle(1, 0x7d7362),
         this.title,
         this.cost,
         ...this.rows.flatMap((r) => [r.box, r.label, r.value]),
@@ -131,7 +131,7 @@ export class LampMenu {
       const { action, label: name } = ROWS[i];
       const isAttribute = action !== 'levantar' && action !== 'recomecar';
       const confirming = action === 'recomecar' && this.confirmingRestart;
-      box.setFillStyle(i === this.selected ? 0x6a4f9c : 0x3b3350);
+      box.setFillStyle(i === this.selected ? 0x5a1f22 : 0x221a22);
       const alpha = !isAttribute || affordable ? 1 : 0.5;
       label.setText(confirming ? 'Apagar tudo? Repita' : name).setAlpha(alpha);
       value.setText(isAttribute ? values[action] : '').setAlpha(alpha);

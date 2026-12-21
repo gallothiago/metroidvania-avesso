@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { HOSPEDEIRO, HostFrames, SLASH } from '../art/characterArt';
 import { bodyArea } from './geometry';
 import type { Player } from './Player';
 
@@ -15,13 +16,11 @@ export const HOST = {
   hurt: { duration: 220, knockback: 70 },
 };
 
-const COLOR = 0x7b5ea7;
-
 type State = 'patrol' | 'chase' | 'windup' | 'attack' | 'recovery' | 'hurt' | 'dead';
 
 /** Hospedeiro: sobrevivente já quase tomado pelo Hóspede. Inimigo básico. */
 export class Host {
-  readonly sprite: Phaser.GameObjects.Rectangle;
+  readonly sprite: Phaser.GameObjects.Sprite;
   health = HOST.maxHealth;
   state: State = 'patrol';
 
@@ -32,7 +31,7 @@ export class Host {
   private lastSwingId = 0;
   private landedHit = false;
   private readonly warning: Phaser.GameObjects.Text;
-  private readonly claw: Phaser.GameObjects.Rectangle;
+  private readonly slash: Phaser.GameObjects.Image;
   private readonly bar: Phaser.GameObjects.Rectangle;
 
   constructor(
@@ -44,16 +43,17 @@ export class Host {
     /** Diz se há chão num ponto, para o inimigo não cair nos abismos. */
     private readonly hasGround: (x: number, y: number) => boolean,
   ) {
-    this.sprite = scene.add.rectangle(homeX, homeY, 14, 24, COLOR).setDepth(8);
+    this.sprite = scene.add.sprite(homeX, homeY, HOSPEDEIRO, 0).setDepth(8).setDisplayOrigin(22, 33);
     scene.physics.add.existing(this.sprite);
+    this.body.setSize(14, 24, false).setOffset(15, 21);
     this.body.setCollideWorldBounds(true);
-    this.claw = scene.add.rectangle(homeX, homeY, HOST.attack.reach, 6, 0xff6b5e).setDepth(9).setVisible(false);
+    this.slash = scene.add.image(homeX, homeY, SLASH).setDepth(9).setTint(0xff5a3c).setVisible(false);
     this.warning = scene.add
       .text(homeX, homeY, '!', { fontFamily: 'monospace', fontSize: '14px', color: '#ff6b5e', fontStyle: 'bold' })
       .setOrigin(0.5)
-      .setDepth(12)
+      .setDepth(83)
       .setVisible(false);
-    this.bar = scene.add.rectangle(homeX, homeY, 20, 2, 0xd9534f).setOrigin(0, 0.5).setDepth(12).setVisible(false);
+    this.bar = scene.add.rectangle(homeX, homeY, 20, 2, 0xd9534f).setOrigin(0, 0.5).setDepth(83).setVisible(false);
   }
 
   get body(): Phaser.Physics.Arcade.Body {
@@ -144,7 +144,7 @@ export class Host {
   }
 
   destroy(): void {
-    for (const part of [this.sprite, this.claw, this.warning, this.bar]) part.destroy();
+    for (const part of [this.sprite, this.slash, this.warning, this.bar]) part.destroy();
   }
 
   private stopAtEdge(): void {
@@ -168,16 +168,43 @@ export class Host {
     this.stateTime = 0;
   }
 
+  private frame(): number {
+    const F = HostFrames;
+    switch (this.state) {
+      case 'windup':
+        return F.windup[Math.floor(this.stateTime / 90) % 2];
+      case 'attack':
+        return F.strike;
+      case 'recovery':
+        // Fica caído para a frente na maior parte da pausa: é a hora de bater.
+        return this.stateTime < HOST.attack.recovery * 0.75 ? F.recovery : F.walk[1];
+      case 'hurt':
+      case 'dead':
+        return F.hurt;
+      default: {
+        if (this.body.velocity.x === 0) return F.walk[1];
+        return F.walk[Math.floor(this.stateTime / (this.state === 'chase' ? 130 : 220)) % F.walk.length];
+      }
+    }
+  }
+
   private draw(): void {
-    const { x, y } = this.sprite;
+    const { sprite, facing } = this;
+    const { x, y } = sprite;
     const dead = this.state === 'dead';
-    this.sprite.setFillStyle(this.flash > 0 ? 0xffffff : this.state === 'windup' ? 0xb0527a : COLOR);
-    this.sprite.setAlpha(dead ? Math.max(0, 1 - this.stateTime / 500) : 1);
-    this.warning.setVisible(this.state === 'windup').setPosition(x, y - 26);
-    this.claw.setVisible(this.state === 'attack').setPosition(x + (this.facing * HOST.attack.reach) / 2, y);
+    sprite.setFrame(this.frame()).setFlipX(facing < 0);
+    if (this.flash > 0) sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    else sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
+    sprite.setAlpha(dead ? Math.max(0, 1 - this.stateTime / 700) : 1);
+    this.warning.setVisible(this.state === 'windup').setPosition(x, y - 40);
+    this.slash
+      .setVisible(this.state === 'attack')
+      .setPosition(x + facing * (HOST.attack.reach - 13), y - 2)
+      .setScale(facing, 0.8)
+      .setAlpha(1 - (this.stateTime / HOST.attack.active) * 0.6);
     this.bar
       .setVisible(!dead && this.health < HOST.maxHealth)
-      .setPosition(x - 10, y - 17)
+      .setPosition(x - 10, y - 33)
       .setScale(this.health / HOST.maxHealth, 1);
   }
 }

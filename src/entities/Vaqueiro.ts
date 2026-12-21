@@ -56,11 +56,11 @@ export class Vaqueiro {
     this.sprite = scene.add.sprite(x, floor - 34, VAQUEIRO, Frames.walk[0]).setDepth(8).setFlipX(true);
     scene.physics.add.existing(this.sprite);
     this.body.setSize(44, 34, false).setOffset(14, 33);
-    this.rope = scene.add.rectangle(x, floor - 10, 1, 2, 0xe0bd85).setDepth(9).setVisible(false);
+    this.rope = scene.add.rectangle(x, floor - 10, 1, 2, 0xc9ab70).setDepth(9).setVisible(false);
     this.warning = scene.add
       .text(x, floor, '!', { fontFamily: 'monospace', fontSize: '16px', color: '#ff6b5e', fontStyle: 'bold' })
       .setOrigin(0.5)
-      .setDepth(12)
+      .setDepth(83)
       .setVisible(false);
   }
 
@@ -185,8 +185,8 @@ export class Vaqueiro {
     const { waveWidth, waveHeight } = BOSS.stomp;
     for (const direction of [-1, 1]) {
       const shape = this.scene.add
-        .rectangle(this.sprite.x + direction * 24, this.floor - waveHeight / 2, waveWidth, waveHeight, 0x93b3c9)
-        .setStrokeStyle(1, 0xd5ecf2)
+        .rectangle(this.sprite.x + direction * 24, this.floor - waveHeight / 2, waveWidth, waveHeight, 0x39435a)
+        .setStrokeStyle(1, 0xa9c4d4)
         .setDepth(9);
       this.waves.push({ shape, direction });
     }
@@ -253,7 +253,7 @@ export class Vaqueiro {
     const rearing = this.state === 'windup' && this.attack === 'stomp';
     sprite.setRotation(rearing ? -this.facing * 0.3 * Math.min(1, this.stateTime / 200) : 0);
     if (this.flash > 0) sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
-    else if (this.phaseTwo && this.state !== 'dead') sprite.setTint(0xffc0b0).setTintMode(Phaser.TintModes.MULTIPLY);
+    else if (this.phaseTwo && this.state !== 'dead') sprite.setTint(0xff9a88).setTintMode(Phaser.TintModes.MULTIPLY);
     else sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
 
     this.warning.setVisible(this.state === 'windup').setPosition(x, this.floor - 74);

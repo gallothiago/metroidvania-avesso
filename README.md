@@ -3,7 +3,7 @@
 Metroidvania 2D em pixel art para navegador, no celular e no PC, com suporte a controle externo.
 Feito com [Phaser](https://phaser.io), TypeScript e Vite.
 
-Por enquanto há o começo do Sertão: quatro salas ligadas entre si e o primeiro chefe. Só o chefe já tem a arte em pixel art; o resto é provisório.
+Por enquanto há o começo do Sertão: quatro salas ligadas entre si e o primeiro chefe. A arte é pixel art sombria, toda desenhada por código em `src/art/`.
 
 ## Rodar
 
@@ -74,7 +74,7 @@ Os números ficam em `PLAYER` (`src/entities/Player.ts`), `HOST` (`src/entities/
 - `src/input/Controls.ts`: teclado, controle e toque numa única leitura
 - `src/entities/`: jogador e inimigos
 - `src/art/`: pixel art desenhada por código
-- `src/world/`: salas, blocos e cenário
+- `src/world/`: salas, céu, luz e escuridão
 - `src/systems/`: Saudade, níveis, armas e salvamento
 - `src/ui/`: barras e menu do Candeeiro
 - `src/scenes/`: cenas do jogo

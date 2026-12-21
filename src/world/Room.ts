@@ -4,7 +4,9 @@ import { Vaqueiro } from '../entities/Vaqueiro';
 import { WeaponPickup } from '../entities/WeaponPickup';
 import type { Progress } from '../systems/Progress';
 import { ROOMS, TILE, WEAPON_SYMBOLS, type Exit, type RoomId, type TilePosition } from './rooms';
-import { Tiles, TILESET } from './tiles';
+import { noise } from '../art/sheet';
+import { Props, SOLID_TILES, Tiles, TILESET } from '../art/worldArt';
+import { addLight } from './Ambience';
 
 export interface Point {
   x: number;
@@ -20,7 +22,7 @@ export class Room {
   readonly pickups: WeaponPickup[] = [];
   lamp: Point | null = null;
   lever: Point | null = null;
-  gate: Phaser.GameObjects.Rectangle | null = null;
+  gate: Phaser.GameObjects.Image | null = null;
   door: Point | null = null;
   memory: (Point & { key: string }) | null = null;
   boss: Vaqueiro | null = null;
@@ -29,13 +31,13 @@ export class Room {
   private readonly layer: Phaser.Tilemaps.TilemapLayer;
   private readonly tilemap: Phaser.Tilemaps.Tilemap;
   private readonly props: Phaser.GameObjects.GameObject[] = [];
-  private memoryParts: Phaser.GameObjects.Shape[] = [];
+  private memoryParts: (Phaser.GameObjects.Shape | Phaser.GameObjects.Image)[] = [];
   private readonly colliders: Phaser.Physics.Arcade.Collider[] = [];
 
   constructor(
     private readonly scene: Phaser.Scene,
     readonly id: RoomId,
-    player: Phaser.GameObjects.Rectangle,
+    player: Phaser.GameObjects.Sprite,
     progress: Progress,
     defeated: ReadonlySet<string>,
   ) {
@@ -47,10 +49,10 @@ export class Room {
 
     this.tilemap = scene.make.tilemap({ data: this.tileData(), tileWidth: TILE, tileHeight: TILE });
     this.layer = this.tilemap.createLayer(0, this.tilemap.addTilesetImage(TILESET)!, 0, 0) as Phaser.Tilemaps.TilemapLayer;
-    this.layer.setCollision([Tiles.earth, Tiles.surface, Tiles.platform]);
+    this.layer.setCollision([...SOLID_TILES, ...Tiles.platform]);
     this.layer.forEachTile((tile) => {
       // Plataformas finas só seguram quem cai nelas.
-      if (tile.index === Tiles.platform) tile.setCollision(false, false, true, false);
+      if ((Tiles.platform as readonly number[]).includes(tile.index)) tile.setCollision(false, false, true, false);
     });
 
     map.forEach((line, row) => [...line].forEach((symbol, col) => this.addProp(symbol, { col, row }, progress, defeated)));
@@ -108,9 +110,14 @@ export class Room {
   private tileData(): number[][] {
     return this.map.map((line, row) =>
       [...line].map((symbol, col) => {
-        if (symbol === '-') return Tiles.platform;
+        const pick = (tiles: readonly number[]) => tiles[Math.floor(noise(col, row) * tiles.length)];
+        const open = (above: number) => row >= above && this.map[row - above][col] !== '#';
+        if (symbol === '-') return pick(Tiles.platform);
         if (symbol !== '#') return -1;
-        return row > 0 && this.map[row - 1][col] !== '#' ? Tiles.surface : Tiles.earth;
+        if (open(1)) return pick(Tiles.surface);
+        // O osso enterrado é raro; as camadas de baixo somem no escuro.
+        if (!open(2)) return Tiles.deep[0];
+        return noise(col, row) > 0.96 ? Tiles.earth[2] : pick(Tiles.earth.slice(0, 2));
       }),
     );
   }
@@ -131,11 +138,13 @@ export class Room {
     const { scene } = this;
     const x = at.col * TILE + TILE / 2;
     const floor = (at.row + 1) * TILE;
-    const rect = (dx: number, dy: number, w: number, h: number, color: number) => {
-      const shape = scene.add.rectangle(x + dx, floor + dy, w, h, color).setDepth(1);
-      this.props.push(shape);
-      return shape;
+    /** Enfeite apoiado no chão, espelhado em alguns lugares para variar. */
+    const prop = (key: string, flip = false) => {
+      const image = scene.add.image(x, floor + 1, key).setOrigin(0.5, 1).setDepth(1).setFlipX(flip);
+      this.props.push(image);
+      return image;
     };
+    const mirrored = noise(at.col, at.row) > 0.5;
 
     const weapon = WEAPON_SYMBOLS[symbol];
     if (weapon && !progress.weapons.includes(weapon)) this.pickups.push(new WeaponPickup(scene, x, floor - 14, weapon));
@@ -143,11 +152,8 @@ export class Room {
     switch (symbol) {
       case 'L':
         this.lamp = { x, y: floor };
-        rect(0, -9, 3, 18, 0x8a7a5c);
-        this.props.push(
-          scene.add.circle(x, floor - 22, 14, 0xffc65c, 0.18).setDepth(1),
-          scene.add.circle(x, floor - 22, 4, 0xffc65c).setDepth(1),
-        );
+        prop(Props.lamp);
+        this.props.push(addLight(scene, x + 6, floor - 24, 0xffa648, 1.3, 0.75));
         break;
       case 'H': {
         const key = `${this.id}:${at.col},${at.row}`;
@@ -162,42 +168,39 @@ export class Room {
         if (progress.memories.includes(key)) break;
         this.memory = { x, y: floor - 8, key };
         this.memoryParts = [
-          scene.add.circle(x, floor - 8, 9, 0xb58cff, 0.25).setDepth(5),
+          addLight(scene, x, floor - 8, 0x9a7aff, 0.45, 0.8),
           scene.add.star(x, floor - 8, 4, 2, 6, 0xffffff).setDepth(6),
         ];
         this.props.push(...this.memoryParts);
         break;
       }
       case 'c':
-        rect(0, -10, 5, 20, 0x4d5a3c);
-        rect(-5, -12, 4, 3, 0x4d5a3c);
-        rect(-6, -15, 3, 7, 0x4d5a3c);
-        rect(5, -8, 4, 3, 0x4d5a3c);
-        rect(6, -11, 3, 7, 0x4d5a3c);
-        rect(0, -21, 3, 2, 0xffe08a);
+        prop(Props.cactus, mirrored);
+        this.props.push(addLight(scene, x, floor - 18, 0xff7a3c, 0.3, 0.55));
+        break;
+      case 't':
+        prop(Props.tree, mirrored).setDepth(-2);
+        break;
+      case 'x':
+        prop(Props.bones, mirrored);
+        break;
+      case 's':
+        prop(Props.shadow, mirrored).setDepth(-1).setAlpha(0.75);
         break;
       case 'A':
         this.lever = { x, y: floor };
-        rect(0, -2, 10, 4, 0x4a4450);
-        rect(3, -9, 2, 12, 0xc9b48a).setRotation(0.4);
+        prop(Props.lever);
         break;
       case 'G':
-        // O portão ocupa várias linhas, mas é uma peça só, criada na primeira.
+        // O portão ocupa três linhas, mas é uma peça só, criada na primeira.
         if (progress.shortcutOpen || this.map[at.row - 1]?.[at.col] === 'G') break;
-        {
-          let rows = 1;
-          while (this.map[at.row + rows]?.[at.col] === 'G') rows++;
-          const height = rows * TILE;
-          this.gate = rect(0, height / 2 - TILE, 8, height, 0x2a2430).setStrokeStyle(1, 0x8a7a5c);
-          this.gate.setDepth(-1);
-          scene.physics.add.existing(this.gate, true);
-        }
+        this.gate = scene.add.image(x, at.row * TILE + 24, Props.gate).setDepth(-1);
+        this.props.push(this.gate);
+        scene.physics.add.existing(this.gate, true);
         break;
       case 'B':
         this.door = { x, y: floor };
-        rect(0, -24, 38, 48, 0x4a2d26);
-        rect(0, -22, 28, 44, 0x120a0c);
-        rect(0, -48, 44, 5, 0xe3d3b4);
+        prop(Props.door);
         break;
     }
   }
