@@ -1,17 +1,16 @@
 import * as Phaser from 'phaser';
-import type { Action, Controls } from '../input/Controls';
+import type { CombatAction, Controls } from '../input/Controls';
+import type { Progress } from '../systems/Progress';
 
-/** Todos os números do combate do jogador. Tempos em milissegundos. */
+/** Números do combate do jogador. Vida, fôlego e dano vêm de Progress. Tempos em milissegundos. */
 export const PLAYER = {
-  maxHealth: 100,
-  maxStamina: 100,
   speed: 110,
   jumpSpeed: 290,
   staminaRegenPerSecond: 45,
   staminaRegenDelay: 500,
   /** Um botão apertado um pouco antes da hora ainda vale por este tempo. */
   inputBuffer: 150,
-  attack: { damage: 20, stamina: 22, windup: 90, active: 100, recovery: 150, reach: 26, height: 18 },
+  attack: { stamina: 22, windup: 90, active: 100, recovery: 150, reach: 26, height: 18 },
   dodge: { stamina: 25, duration: 340, speed: 190, invulnerable: 260 },
   hurt: { duration: 260, invulnerable: 600, knockback: 130 },
 };
@@ -22,8 +21,8 @@ type State = 'free' | 'attack' | 'dodge' | 'hurt' | 'dead';
 
 export class Player {
   readonly sprite: Phaser.GameObjects.Rectangle;
-  health = PLAYER.maxHealth;
-  stamina = PLAYER.maxStamina;
+  health: number;
+  stamina: number;
   state: State = 'free';
   facing = 1;
   /** Muda a cada golpe, para cada golpe acertar o mesmo inimigo só uma vez. */
@@ -32,10 +31,17 @@ export class Player {
   private stateTime = 0;
   private invulnerable = 0;
   private regenDelay = 0;
-  private buffered: { action: Action; left: number } | null = null;
+  private buffered: { action: CombatAction; left: number } | null = null;
   private readonly blade: Phaser.GameObjects.Rectangle;
 
-  constructor(scene: Phaser.Scene, x: number, y: number) {
+  constructor(
+    scene: Phaser.Scene,
+    x: number,
+    y: number,
+    private readonly progress: Progress,
+  ) {
+    this.health = progress.maxHealth;
+    this.stamina = progress.maxStamina;
     this.sprite = scene.add.rectangle(x, y, 12, 20, COLOR).setDepth(10);
     scene.physics.add.existing(this.sprite);
     this.body.setCollideWorldBounds(true);
@@ -97,8 +103,8 @@ export class Player {
   }
 
   rest(): void {
-    this.health = PLAYER.maxHealth;
-    this.stamina = PLAYER.maxStamina;
+    this.health = this.progress.maxHealth;
+    this.stamina = this.progress.maxStamina;
   }
 
   respawn(x: number, y: number): void {
@@ -133,13 +139,15 @@ export class Player {
 
   private updateBuffer(controls: Controls, delta: number): void {
     if (this.buffered && (this.buffered.left -= delta) <= 0) this.buffered = null;
-    for (const action of controls.pressed) this.buffered = { action, left: PLAYER.inputBuffer };
+    for (const action of ['jump', 'attack', 'dodge'] as const) {
+      if (controls.pressed.has(action)) this.buffered = { action, left: PLAYER.inputBuffer };
+    }
   }
 
   private updateStamina(delta: number): void {
     this.regenDelay -= delta;
     if (this.regenDelay > 0 || this.state === 'attack' || this.state === 'dodge') return;
-    this.stamina = Math.min(PLAYER.maxStamina, this.stamina + (PLAYER.staminaRegenPerSecond * delta) / 1000);
+    this.stamina = Math.min(this.progress.maxStamina, this.stamina + (PLAYER.staminaRegenPerSecond * delta) / 1000);
   }
 
   /** Como em Dark Souls: basta ter um resto de fôlego para agir, mas ele pode zerar. */

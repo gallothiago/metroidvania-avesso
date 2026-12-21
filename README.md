@@ -23,20 +23,29 @@ O terminal mostra um endereço "Network": abra-o no celular, na mesma rede Wi-Fi
 | Pular   | Espaço, W ou cima     | A / X                         | Botão `^`      |
 | Atacar  | J ou clique esquerdo  | X / Quadrado                  | Botão `†`      |
 | Esquivar | K ou Shift           | B / Círculo                   | Botão `»`      |
+| Descansar | E, perto do Candeeiro | Y / Triângulo               | Botão `☼`      |
 
 ## Combate
 
 - Atacar e esquivar gastam fôlego (barra verde), que volta depois de um instante sem agir.
 - A esquiva ignora dano durante boa parte do rolamento.
 - O Hospedeiro mostra `!` antes de atacar. O tempo do aviso varia, e bater nele nessa hora não o interrompe.
-- O Candeeiro recupera tudo, mas traz os inimigos de volta. Ao morrer, você renasce nele.
+- Descansar no Candeeiro recupera tudo, mas traz os inimigos de volta. Ao morrer, você renasce nele.
 
-Os números ficam em `PLAYER` (`src/entities/Player.ts`) e `HOST` (`src/entities/Host.ts`).
+## Saudade e níveis
+
+- Cada inimigo vencido deixa Saudade. No Candeeiro, ela sobe Vigor (vida), Fôlego ou Força (dano).
+- Ao morrer, toda a Saudade fica numa mancha no chão. Encoste nela para recuperar.
+- Morrer de novo antes disso apaga a mancha anterior.
+- O progresso ainda não é salvo: recarregar a página recomeça do zero.
+
+Os números ficam em `PLAYER` (`src/entities/Player.ts`), `HOST` (`src/entities/Host.ts`) e `src/systems/Progress.ts`.
 
 ## Estrutura
 
 - `src/main.ts`: configuração do jogo (resolução base de 320x180)
 - `src/input/Controls.ts`: teclado, controle e toque numa única leitura
 - `src/entities/`: jogador e inimigos
-- `src/ui/`: barras de vida e fôlego
+- `src/systems/`: Saudade, níveis e atributos
+- `src/ui/`: barras e menu do Candeeiro
 - `src/scenes/`: cenas do jogo

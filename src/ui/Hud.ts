@@ -1,25 +1,51 @@
 import * as Phaser from 'phaser';
-import { PLAYER, type Player } from '../entities/Player';
+import type { Player } from '../entities/Player';
+import type { Progress } from '../systems/Progress';
 
-const WIDTH = 90;
+const PIXELS_PER_POINT = 0.9;
+const MAX_WIDTH = 210;
 
-/** Barras de vida e de fôlego, fixas no canto da tela. */
+interface Bar {
+  back: Phaser.GameObjects.Rectangle;
+  fill: Phaser.GameObjects.Rectangle;
+}
+
+/** Vida, fôlego e Saudade, fixos no topo da tela. */
 export class Hud {
-  private readonly health: Phaser.GameObjects.Rectangle;
-  private readonly stamina: Phaser.GameObjects.Rectangle;
+  private readonly health: Bar;
+  private readonly stamina: Bar;
+  private readonly saudade: Phaser.GameObjects.Text;
 
-  constructor(private readonly scene: Phaser.Scene) {
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly progress: Progress,
+  ) {
     this.health = this.addBar(8, 6, 0xb83a3a);
     this.stamina = this.addBar(17, 4, 0x4f9d5b);
+    this.saudade = scene.add
+      .text(312, 13, '', { fontFamily: 'monospace', fontSize: '12px', color: '#d9c2ff' })
+      .setOrigin(1, 0.5)
+      .setScrollFactor(0)
+      .setDepth(91);
   }
 
   update(player: Player): void {
-    this.health.setScale(player.health / PLAYER.maxHealth, 1);
-    this.stamina.setScale(player.stamina / PLAYER.maxStamina, 1);
+    this.setBar(this.health, player.health, this.progress.maxHealth);
+    this.setBar(this.stamina, player.stamina, this.progress.maxStamina);
+    this.saudade.setText(`◆ ${this.progress.saudade}`);
   }
 
-  private addBar(y: number, height: number, color: number): Phaser.GameObjects.Rectangle {
-    this.scene.add.rectangle(7, y - 1, WIDTH + 2, height + 2, 0x000000, 0.6).setOrigin(0).setScrollFactor(0).setDepth(90);
-    return this.scene.add.rectangle(8, y, WIDTH, height, color).setOrigin(0).setScrollFactor(0).setDepth(91);
+  /** A barra cresce junto com o atributo. */
+  private setBar(bar: Bar, value: number, max: number): void {
+    const width = Math.min(MAX_WIDTH, max * PIXELS_PER_POINT);
+    bar.back.setScale(width + 2, 1);
+    bar.fill.setScale((width * value) / max, 1);
+  }
+
+  private addBar(y: number, height: number, color: number): Bar {
+    const back = this.scene.add.rectangle(7, y - 1, 1, height + 2, 0x000000, 0.6);
+    const fill = this.scene.add.rectangle(8, y, 1, height, color);
+    for (const part of [back, fill]) part.setOrigin(0).setScrollFactor(0).setDepth(part === back ? 90 : 91);
+    return { back, fill };
   }
 }

@@ -1,0 +1,117 @@
+import * as Phaser from 'phaser';
+import type { Controls } from '../input/Controls';
+import type { Attribute, Progress } from '../systems/Progress';
+
+const ROWS: { attribute: Attribute | null; label: string }[] = [
+  { attribute: 'vigor', label: 'Vigor' },
+  { attribute: 'folego', label: 'Fôlego' },
+  { attribute: 'forca', label: 'Força' },
+  { attribute: null, label: 'Levantar' },
+];
+const ROW_TOP = 66;
+const ROW_HEIGHT = 25;
+
+/** Menu do Candeeiro: gasta Saudade para subir atributos. Aceita teclado, controle, mouse e toque. */
+export class LampMenu {
+  isOpen = false;
+
+  private selected = 0;
+  /** Linha tocada, tratada só no update para o mesmo toque não virar também um golpe. */
+  private tapped: number | null = null;
+  private readonly container: Phaser.GameObjects.Container;
+  private readonly title: Phaser.GameObjects.Text;
+  private readonly cost: Phaser.GameObjects.Text;
+  private readonly rows: { box: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text; value: Phaser.GameObjects.Text }[];
+
+  constructor(
+    scene: Phaser.Scene,
+    private readonly progress: Progress,
+  ) {
+    const text = (x: number, y: number, size: number, color: string) =>
+      scene.add.text(x, y, '', { fontFamily: 'monospace', fontSize: `${size}px`, color }).setOrigin(0, 0.5);
+
+    this.title = text(50, 22, 13, '#ffc65c');
+    this.cost = text(50, 41, 10, '#d9c2ff');
+    this.rows = ROWS.map((_, i) => {
+      const y = ROW_TOP + i * ROW_HEIGHT;
+      const box = scene.add.rectangle(160, y, 228, ROW_HEIGHT - 3, 0x3b3350).setInteractive();
+      box.on('pointerdown', () => {
+        if (this.isOpen) this.tapped = i;
+      });
+      return { box, label: text(56, y, 12, '#ffffff'), value: text(120, y, 11, '#ffffff') };
+    });
+
+    this.container = scene.add
+      .container(0, 0, [
+        scene.add.rectangle(160, 90, 320, 180, 0x0b0a12, 0.75),
+        scene.add.rectangle(160, 88, 244, 160, 0x1d1829).setStrokeStyle(1, 0xffc65c),
+        this.title,
+        this.cost,
+        ...this.rows.flatMap((r) => [r.box, r.label, r.value]),
+      ])
+      .setDepth(200)
+      .setScrollFactor(0, 0, true)
+      .setVisible(false);
+  }
+
+  open(): void {
+    this.isOpen = true;
+    this.selected = 0;
+    this.tapped = null;
+    this.container.setVisible(true);
+    this.draw();
+  }
+
+  /** Devolve true se um atributo subiu neste quadro. */
+  update(controls: Controls): boolean {
+    let chosen: number | null = null;
+    if (this.tapped !== null) {
+      chosen = this.selected = this.tapped;
+      this.tapped = null;
+    } else if (controls.pressed.has('dodge') || controls.pressed.has('interact')) {
+      this.close();
+      return false;
+    } else if (controls.pressed.has('confirm')) {
+      chosen = this.selected;
+    } else {
+      const step = Number(controls.pressed.has('down')) - Number(controls.pressed.has('up'));
+      this.selected = Phaser.Math.Wrap(this.selected + step, 0, ROWS.length);
+    }
+
+    let leveled = false;
+    if (chosen !== null) {
+      const { attribute } = ROWS[chosen];
+      if (attribute === null) {
+        this.close();
+        return false;
+      }
+      leveled = this.progress.levelUp(attribute);
+    }
+    this.draw();
+    return leveled;
+  }
+
+  private close(): void {
+    this.isOpen = false;
+    this.container.setVisible(false);
+  }
+
+  private draw(): void {
+    const p = this.progress;
+    const affordable = p.saudade >= p.nextLevelCost;
+    this.title.setText(`Candeeiro · Nível ${p.level}`);
+    this.cost.setText(`Saudade: ${p.saudade}   Próximo nível: ${p.nextLevelCost}`);
+    const values: Record<Attribute, string> = {
+      vigor: `${p.points.vigor}  vida ${p.maxHealth}`,
+      folego: `${p.points.folego}  fôlego ${p.maxStamina}`,
+      forca: `${p.points.forca}  dano ${p.damage}`,
+    };
+    this.rows.forEach(({ box, label, value }, i) => {
+      const { attribute, label: name } = ROWS[i];
+      box.setFillStyle(i === this.selected ? 0x6a4f9c : 0x3b3350);
+      const alpha = attribute === null || affordable ? 1 : 0.5;
+      label.setText(name).setAlpha(alpha);
+      value.setText(attribute ? values[attribute] : '').setAlpha(alpha);
+    });
+  }
+}
