@@ -1,0 +1,266 @@
+import * as Phaser from 'phaser';
+import { Frames, VAQUEIRO } from '../art/vaqueiroArt';
+import { bodyArea } from './geometry';
+import type { Player } from './Player';
+
+/** Todos os números do chefe. Tempos em milissegundos. */
+export const BOSS = {
+  maxHealth: 340,
+  introTime: 1100,
+  walkSpeed: 38,
+  walkTime: 800,
+  /** Na segunda fase, avisos e pausas encolhem para esta fração. */
+  phaseTwoPace: 0.75,
+  charge: { damage: 34, windup: 750, speed: 230, stun: 1500, stunBetween: 450 },
+  whip: { damage: 24, windup: 600, active: 170, recovery: 750, reach: 104, height: 10 },
+  stomp: { damage: 26, windup: 600, recovery: 850, range: 46, waveSpeed: 125, waveWidth: 10, waveHeight: 14 },
+};
+
+type Attack = 'charge' | 'whip' | 'stomp';
+type State = 'intro' | 'walk' | 'windup' | 'charge' | 'stun' | 'whip' | 'recovery' | 'dead';
+
+interface Wave {
+  shape: Phaser.GameObjects.Rectangle;
+  direction: number;
+}
+
+/**
+ * Vaqueiro de Couro Vivo. Três ataques, cada um com um aviso e uma saída:
+ * investida (role através e puna quando ele bate na parede), laço (pule ou role)
+ * e pisada (pule as ondas). Com meia vida ele acelera e investe duas vezes.
+ */
+export class Vaqueiro {
+  readonly sprite: Phaser.GameObjects.Sprite;
+  health = BOSS.maxHealth;
+  state: State = 'intro';
+
+  private stateTime = 0;
+  private facing = -1;
+  private attack: Attack = 'charge';
+  private lastAttack: Attack | null = null;
+  private chargesLeft = 0;
+  private stunTime = 0;
+  private recoveryTime = 0;
+  private flash = 0;
+  private lastSwingId = 0;
+  private landedHit = false;
+  private readonly waves: Wave[] = [];
+  private readonly rope: Phaser.GameObjects.Rectangle;
+  private readonly warning: Phaser.GameObjects.Text;
+
+  constructor(
+    private readonly scene: Phaser.Scene,
+    x: number,
+    private readonly floor: number,
+  ) {
+    this.sprite = scene.add.sprite(x, floor - 34, VAQUEIRO, Frames.walk[0]).setDepth(8).setFlipX(true);
+    scene.physics.add.existing(this.sprite);
+    this.body.setSize(44, 34, false).setOffset(14, 33);
+    this.rope = scene.add.rectangle(x, floor - 10, 1, 2, 0xe0bd85).setDepth(9).setVisible(false);
+    this.warning = scene.add
+      .text(x, floor, '!', { fontFamily: 'monospace', fontSize: '16px', color: '#ff6b5e', fontStyle: 'bold' })
+      .setOrigin(0.5)
+      .setDepth(12)
+      .setVisible(false);
+  }
+
+  get body(): Phaser.Physics.Arcade.Body {
+    return this.sprite.body as Phaser.Physics.Arcade.Body;
+  }
+
+  private get phaseTwo(): boolean {
+    return this.health <= BOSS.maxHealth / 2;
+  }
+
+  private get pace(): number {
+    return this.phaseTwo ? BOSS.phaseTwoPace : 1;
+  }
+
+  update(player: Player, delta: number): void {
+    this.stateTime += delta;
+    this.flash = Math.max(0, this.flash - delta);
+    const dx = player.sprite.x - this.sprite.x;
+
+    switch (this.state) {
+      case 'intro':
+        if (this.stateTime >= BOSS.introTime) this.setState('walk');
+        break;
+      case 'walk':
+        this.facing = Math.sign(dx) || this.facing;
+        this.body.setVelocityX(Math.abs(dx) > 34 ? this.facing * BOSS.walkSpeed : 0);
+        if (this.stateTime >= BOSS.walkTime * this.pace && player.state !== 'dead') this.startAttack(Math.abs(dx));
+        break;
+      case 'windup':
+        this.body.setVelocityX(0);
+        if (this.stateTime >= BOSS[this.attack].windup * this.pace) this.strike();
+        break;
+      case 'charge':
+        this.body.setVelocityX(this.facing * BOSS.charge.speed);
+        if (this.facing > 0 ? this.body.blocked.right : this.body.blocked.left) this.hitWall();
+        break;
+      case 'stun':
+        this.body.setVelocityX(0);
+        if (this.stateTime < this.stunTime) break;
+        if (this.chargesLeft > 0) {
+          this.facing = Math.sign(dx) || this.facing;
+          this.landedHit = false;
+          this.setState('windup');
+        } else this.setState('walk');
+        break;
+      case 'whip':
+        if (this.stateTime >= BOSS.whip.active) this.recover(BOSS.whip.recovery);
+        break;
+      case 'recovery':
+        if (this.stateTime >= this.recoveryTime * this.pace) this.setState('walk');
+        break;
+      case 'dead':
+        this.body.setVelocityX(0);
+        break;
+    }
+    this.updateWaves(delta);
+    this.draw();
+  }
+
+  /** Devolve true se algum ataque tirou vida do jogador neste quadro. */
+  tryHit(player: Player): boolean {
+    const target = bodyArea(player.body);
+    const touches = (area: Phaser.Geom.Rectangle) => Phaser.Geom.Intersects.RectangleToRectangle(area, target);
+
+    for (const { shape } of this.waves) {
+      if (touches(shape.getBounds()) && player.takeHit(BOSS.stomp.damage, shape.x)) return true;
+    }
+    if (this.landedHit) return false;
+    if (this.state === 'charge' && touches(bodyArea(this.body))) {
+      this.landedHit = player.takeHit(BOSS.charge.damage, this.sprite.x);
+    } else if (this.state === 'whip') {
+      const { reach, height, damage } = BOSS.whip;
+      const x = this.facing > 0 ? this.sprite.x : this.sprite.x - reach;
+      if (touches(new Phaser.Geom.Rectangle(x, this.floor - 5 - height, reach, height))) {
+        this.landedHit = player.takeHit(damage, this.sprite.x);
+      }
+    }
+    return this.landedHit;
+  }
+
+  /** Devolve true se o golpe do jogador acertou neste quadro. O chefe nunca é interrompido. */
+  tryTakeHit(player: Player, damage: number): boolean {
+    const area = player.attackArea;
+    if (!area || this.state === 'dead' || this.state === 'intro' || this.lastSwingId === player.swingId) return false;
+    if (!Phaser.Geom.Intersects.RectangleToRectangle(area, bodyArea(this.body))) return false;
+    this.lastSwingId = player.swingId;
+    this.health = Math.max(0, this.health - damage);
+    this.flash = 90;
+    if (this.health === 0) {
+      this.setState('dead');
+      this.clearWaves();
+      this.scene.tweens.add({ targets: this.sprite, alpha: 0, delay: 500, duration: 1400 });
+    }
+    return true;
+  }
+
+  destroy(): void {
+    this.scene.tweens.killTweensOf(this.sprite);
+    this.clearWaves();
+    for (const part of [this.sprite, this.rope, this.warning]) part.destroy();
+  }
+
+  private startAttack(distance: number): void {
+    const options: Attack[] =
+      distance < BOSS.stomp.range ? ['stomp', 'stomp', 'whip'] : distance < BOSS.whip.reach ? ['whip', 'charge'] : ['charge'];
+    const fresh = options.filter((a) => a !== this.lastAttack);
+    this.attack = this.lastAttack = Phaser.Utils.Array.GetRandom(fresh.length > 0 ? fresh : options);
+    this.chargesLeft = this.attack === 'charge' ? (this.phaseTwo ? 2 : 1) : 0;
+    this.landedHit = false;
+    this.setState('windup');
+  }
+
+  private strike(): void {
+    if (this.attack === 'stomp') {
+      this.stomp();
+      this.recover(BOSS.stomp.recovery);
+    } else this.setState(this.attack);
+  }
+
+  private stomp(): void {
+    const { waveWidth, waveHeight } = BOSS.stomp;
+    for (const direction of [-1, 1]) {
+      const shape = this.scene.add
+        .rectangle(this.sprite.x + direction * 24, this.floor - waveHeight / 2, waveWidth, waveHeight, 0x93b3c9)
+        .setStrokeStyle(1, 0xd5ecf2)
+        .setDepth(9);
+      this.waves.push({ shape, direction });
+    }
+    this.scene.cameras.main.shake(160, 0.008);
+  }
+
+  private hitWall(): void {
+    this.chargesLeft--;
+    const { stun, stunBetween } = BOSS.charge;
+    this.stunTime = this.chargesLeft > 0 ? stunBetween : stun;
+    this.scene.cameras.main.shake(200, 0.012);
+    this.setState('stun');
+  }
+
+  private recover(time: number): void {
+    this.recoveryTime = time;
+    this.setState('recovery');
+  }
+
+  private updateWaves(delta: number): void {
+    const { width } = this.scene.physics.world.bounds;
+    for (let i = this.waves.length - 1; i >= 0; i--) {
+      const { shape, direction } = this.waves[i];
+      shape.x += (direction * BOSS.stomp.waveSpeed * delta) / 1000;
+      if (shape.x > 20 && shape.x < width - 20) continue;
+      shape.destroy();
+      this.waves.splice(i, 1);
+    }
+  }
+
+  private clearWaves(): void {
+    this.waves.splice(0).forEach(({ shape }) => shape.destroy());
+  }
+
+  private setState(state: State): void {
+    this.state = state;
+    this.stateTime = 0;
+  }
+
+  private frame(): number {
+    const cycle = (frames: number[], time: number) => frames[Math.floor(this.stateTime / time) % frames.length];
+    switch (this.state) {
+      case 'walk':
+        return this.body.velocity.x === 0 ? Frames.walk[0] : cycle(Frames.walk, 140);
+      case 'windup':
+        return this.attack === 'charge' ? cycle(Frames.scrape, 130) : this.attack === 'stomp' ? Frames.rear : Frames.whipUp;
+      case 'charge':
+        return cycle(Frames.gallop, 70);
+      case 'whip':
+        return Frames.whipOut;
+      case 'stun':
+      case 'dead':
+        return Frames.stunned;
+      default:
+        return Frames.walk[0];
+    }
+  }
+
+  private draw(): void {
+    const { sprite } = this;
+    const { x } = sprite;
+    sprite.setFrame(this.frame()).setFlipX(this.facing < 0);
+    // Na pisada, o boi empina antes de bater as patas no chão.
+    const rearing = this.state === 'windup' && this.attack === 'stomp';
+    sprite.setRotation(rearing ? -this.facing * 0.3 * Math.min(1, this.stateTime / 200) : 0);
+    if (this.flash > 0) sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    else if (this.phaseTwo && this.state !== 'dead') sprite.setTint(0xffc0b0).setTintMode(Phaser.TintModes.MULTIPLY);
+    else sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
+
+    this.warning.setVisible(this.state === 'windup').setPosition(x, this.floor - 74);
+    const reach = BOSS.whip.reach - 14;
+    this.rope
+      .setVisible(this.state === 'whip')
+      .setPosition(x + this.facing * (14 + reach / 2), this.floor - 10)
+      .setScale(reach, 1);
+  }
+}

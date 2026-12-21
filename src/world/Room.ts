@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { Host } from '../entities/Host';
+import { Vaqueiro } from '../entities/Vaqueiro';
 import { WeaponPickup } from '../entities/WeaponPickup';
 import type { Progress } from '../systems/Progress';
 import { ROOMS, TILE, WEAPON_SYMBOLS, type Exit, type RoomId, type TilePosition } from './rooms';
@@ -20,12 +21,15 @@ export class Room {
   lamp: Point | null = null;
   lever: Point | null = null;
   gate: Phaser.GameObjects.Rectangle | null = null;
-  bossDoor: Point | null = null;
+  door: Point | null = null;
+  memory: (Point & { key: string }) | null = null;
+  boss: Vaqueiro | null = null;
 
   private readonly map: string[];
   private readonly layer: Phaser.Tilemaps.TilemapLayer;
   private readonly tilemap: Phaser.Tilemaps.Tilemap;
   private readonly props: Phaser.GameObjects.GameObject[] = [];
+  private memoryParts: Phaser.GameObjects.Shape[] = [];
   private readonly colliders: Phaser.Physics.Arcade.Collider[] = [];
 
   constructor(
@@ -53,7 +57,8 @@ export class Room {
 
     this.darkenPits();
 
-    const bodies = [player, ...this.hosts.map((h) => h.sprite)];
+    const bodies: Phaser.GameObjects.GameObject[] = [player, ...this.hosts.map((h) => h.sprite)];
+    if (this.boss) bodies.push(this.boss.sprite);
     this.colliders.push(scene.physics.add.collider(bodies, this.layer));
     if (this.gate) this.colliders.push(scene.physics.add.collider(bodies, this.gate));
   }
@@ -76,6 +81,12 @@ export class Room {
     );
   }
 
+  /** Tira a lembrança da sala depois de recolhida. */
+  takeMemory(): void {
+    this.memory = null;
+    this.memoryParts.forEach((p) => p.setVisible(false));
+  }
+
   openGate(): void {
     const { gate } = this;
     if (!gate) return;
@@ -88,6 +99,7 @@ export class Room {
     this.colliders.forEach((c) => c.destroy());
     this.hosts.forEach((h) => h.destroy());
     this.pickups.forEach((p) => p.destroy());
+    this.boss?.destroy();
     this.scene.tweens.killTweensOf(this.props);
     this.props.forEach((p) => p.destroy());
     this.tilemap.destroy();
@@ -142,6 +154,20 @@ export class Room {
         if (!defeated.has(key)) this.hosts.push(new Host(scene, x, floor - 13, key, this.hasGround));
         break;
       }
+      case 'V':
+        if (!progress.vaqueiroDefeated) this.boss = new Vaqueiro(scene, x, floor);
+        break;
+      case 'O': {
+        const key = `${this.id}:${at.col},${at.row}`;
+        if (progress.memories.includes(key)) break;
+        this.memory = { x, y: floor - 8, key };
+        this.memoryParts = [
+          scene.add.circle(x, floor - 8, 9, 0xb58cff, 0.25).setDepth(5),
+          scene.add.star(x, floor - 8, 4, 2, 6, 0xffffff).setDepth(6),
+        ];
+        this.props.push(...this.memoryParts);
+        break;
+      }
       case 'c':
         rect(0, -10, 5, 20, 0x4d5a3c);
         rect(-5, -12, 4, 3, 0x4d5a3c);
@@ -168,7 +194,7 @@ export class Room {
         }
         break;
       case 'B':
-        this.bossDoor = { x, y: floor };
+        this.door = { x, y: floor };
         rect(0, -24, 38, 48, 0x4a2d26);
         rect(0, -22, 28, 44, 0x120a0c);
         rect(0, -48, 44, 5, 0xe3d3b4);

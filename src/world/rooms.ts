@@ -1,6 +1,6 @@
 import type { WeaponId } from '../systems/Weapons';
 
-export type RoomId = 'pouso' | 'chao' | 'garganta' | 'telhado';
+export type RoomId = 'pouso' | 'chao' | 'garganta' | 'telhado' | 'curral';
 
 export interface TilePosition {
   col: number;
@@ -16,10 +16,18 @@ export interface Exit {
   arrive: TilePosition;
 }
 
+/** Porta no meio da sala, que se abre com o botão de interagir. */
+export interface Door {
+  label: string;
+  to: RoomId;
+  arrive: TilePosition;
+}
+
 export interface RoomData {
   name: string;
   map: string[];
   exits: Exit[];
+  door?: Door;
 }
 
 export const TILE = 16;
@@ -31,18 +39,19 @@ export const WEAPON_SYMBOLS: Record<string, WeaponId> = { M: 'machado', S: 'lanc
  *
  *   #  chão ou parede        -  plataforma fina      .  vazio
  *   L  Candeeiro             H  Hospedeiro           c  cacto (enfeite)
- *   M  machado               S  lança                B  porta do chefe
- *   G  portão do atalho      A  alavanca do portão
+ *   M  machado               S  lança                B  porta
+ *   G  portão do atalho      A  alavanca do portão   V  o chefe Vaqueiro
+ *   O  lembrança (Saudade extra, uma vez só)
  *
  * As três últimas linhas são chão, porque os botões de toque ficam sobre elas.
- * O pulo alcança 3 blocos de altura e cerca de 5 de distância.
+ * O pulo alcança 3 blocos de altura e cerca de 5 de distância. Com o Salto Duplo, 6 de altura.
  */
 export const ROOMS: Record<RoomId, RoomData> = {
   pouso: {
     name: 'Pouso do Candeeiro',
     map: [
-      '######......................',
-      '######......................',
+      '######.................O....',
+      '######................---...',
       '######......................',
       '######......................',
       '######......................',
@@ -141,5 +150,25 @@ export const ROOMS: Record<RoomId, RoomData> = {
       { side: 'right', rows: [0, 10], to: 'garganta', arrive: { col: 1, row: 5 } },
       { side: 'left', rows: [0, 10], to: 'pouso', arrive: { col: 1, row: 8 } },
     ],
+    door: { label: 'entrar', to: 'curral', arrive: { col: 4, row: 8 } },
+  },
+  curral: {
+    name: 'Curral sem Chuva',
+    map: [
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#.B...............V......#',
+      '##########################',
+      '##########################',
+      '##########################',
+    ],
+    exits: [],
+    door: { label: 'sair', to: 'telhado', arrive: { col: 12, row: 10 } },
   },
 };

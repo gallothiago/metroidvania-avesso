@@ -1,14 +1,16 @@
 import * as Phaser from 'phaser';
+import { createVaqueiroArt } from '../art/vaqueiroArt';
 import { Player } from '../entities/Player';
+import { BOSS } from '../entities/Vaqueiro';
 import { Stain } from '../entities/Stain';
 import { Controls } from '../input/Controls';
-import { HOST_REWARD, type Progress } from '../systems/Progress';
+import { HOST_REWARD, MEMORY_REWARD, VAQUEIRO_REWARD, type Progress } from '../systems/Progress';
 import { clearProgress, loadProgress, saveProgress } from '../systems/Save';
 import { WEAPONS } from '../systems/Weapons';
 import { Hud } from '../ui/Hud';
 import { LampMenu } from '../ui/LampMenu';
 import { Room, type Point } from '../world/Room';
-import { TILE, type RoomId, type TilePosition } from '../world/rooms';
+import { ROOMS, TILE, type RoomId, type TilePosition } from '../world/rooms';
 import { createSky, createTileset } from '../world/tiles';
 
 const LAMP_ROOM: RoomId = 'pouso';
@@ -51,6 +53,7 @@ export class GameScene extends Phaser.Scene {
 
     createTileset(this);
     createSky(this);
+    createVaqueiroArt(this);
     this.player = new Player(this, 0, 0, this.progress);
     this.stain = new Stain(this);
     this.cameras.main.startFollow(this.player.sprite, true);
@@ -61,7 +64,7 @@ export class GameScene extends Phaser.Scene {
     const text = (x: number, y: number, size: number, color: string, family = 'monospace') =>
       this.add.text(x, y, '', { fontFamily: family, fontSize: `${size}px`, color }).setOrigin(0.5).setDepth(95);
     this.hint = text(0, 0, 10, '#ffc65c').setDepth(12);
-    this.banner = text(160, 58, 16, '#e3d3b4', 'serif').setScrollFactor(0).setAlpha(0);
+    this.banner = text(160, 78, 16, '#e3d3b4', 'serif').setAlign('center').setScrollFactor(0).setAlpha(0);
     this.deathText = text(160, 70, 20, '#d9534f', 'serif').setScrollFactor(0).setText('VOCÊ FOI APAGADO').setVisible(false);
 
     this.enterRoom(LAMP_ROOM, LAMP_TILE);
@@ -84,6 +87,7 @@ export class GameScene extends Phaser.Scene {
 
     this.player.update(this.controls, delta);
     this.updateHosts(delta);
+    this.updateBoss(delta);
     this.updateGround();
     this.updateStain();
     this.updatePickups();
@@ -110,12 +114,43 @@ export class GameScene extends Phaser.Scene {
 
     this.cameras.main.setBounds(0, 0, width, height).centerOn(x, y);
     this.cameras.main.fadeIn(220, 11, 6, 8);
+    this.hud.showBoss(null);
     if (name !== this.roomName) {
       this.roomName = name;
-      this.tweens.killTweensOf(this.banner);
-      this.banner.setText(name).setAlpha(1);
-      this.tweens.add({ targets: this.banner, alpha: 0, delay: 1300, duration: 700 });
+      this.showBanner(name, 1300);
     }
+  }
+
+  private showBanner(content: string, hold: number): void {
+    this.tweens.killTweensOf(this.banner);
+    this.banner.setText(content).setAlpha(1);
+    this.tweens.add({ targets: this.banner, alpha: 0, delay: hold, duration: 700 });
+  }
+
+  private updateBoss(delta: number): void {
+    const { boss } = this.room;
+    if (!boss) return;
+    const wasAlive = boss.state !== 'dead';
+    boss.update(this.player, delta);
+    if (!wasAlive) return;
+    const { breaksPoise, hitStop } = this.progress.weapon;
+    if (boss.tryTakeHit(this.player, this.progress.damage)) this.impact(breaksPoise ? 0.007 : 0.003, hitStop);
+    if (boss.health === 0) {
+      this.winBossFight();
+      return;
+    }
+    if (boss.tryHit(this.player)) this.impact(0.012, HURT_HIT_STOP);
+    this.hud.showBoss(boss.state === 'intro' ? null : boss.health / BOSS.maxHealth);
+  }
+
+  private winBossFight(): void {
+    this.progress.vaqueiroDefeated = true;
+    this.progress.doubleJump = true;
+    this.gainSaudade(VAQUEIRO_REWARD);
+    this.hud.showBoss(null);
+    this.impact(0.015, 350);
+    this.cameras.main.flash(500, 213, 236, 242);
+    this.showBanner('Salto Duplo\nPule de novo no ar', 4000);
   }
 
   private updateHosts(delta: number): void {
@@ -174,13 +209,16 @@ export class GameScene extends Phaser.Scene {
     const near = (point: Point | null, reach = REACH) => (ready && point && Math.abs(x - point.x) < reach ? point : null);
     const lever = this.progress.shortcutOpen ? null : near(room.lever);
     const lamp = near(room.lamp);
+    // A porta da arena só abre depois que o chefe cai.
+    const fighting = room.boss !== null && room.boss.state !== 'dead';
+    const door = fighting ? null : near(room.door);
+    const doorData = ROOMS[room.id].door;
 
-    this.controls.showTouchButton('interact', !!(lamp || lever));
+    this.controls.showTouchButton('interact', !!(lamp || lever || door));
     const key = Controls.hasTouch(this) ? '☼' : 'E';
-    const door = near(room.bossDoor);
     if (lamp) this.showHint(lamp, `${key}: descansar`);
     else if (lever) this.showHint(lever, `${key}: abrir`);
-    else if (door) this.showHint(door, 'Algo grande respira lá dentro', 60);
+    else if (door && doorData) this.showHint(door, `${key}: ${doorData.label}`, 60);
     else if (ready && room.gate && Math.abs(x - room.gate.x) < 24) {
       if (x > room.gate.x) this.showHint({ x: room.gate.x + 60, y: player.body.bottom }, 'Só abre do outro lado');
       else this.hint.setVisible(false);
@@ -193,7 +231,7 @@ export class GameScene extends Phaser.Scene {
       room.openGate();
       this.cameras.main.shake(400, 0.004);
       saveProgress(this.progress);
-    }
+    } else if (door && doorData) this.enterRoom(doorData.to, doorData.arrive);
   }
 
   private showHint(at: Point, text: string, above = 46): void {
@@ -245,6 +283,12 @@ export class GameScene extends Phaser.Scene {
   private updatePickups(): void {
     const { state, sprite } = this.player;
     this.controls.showTouchButton('swap', this.progress.weapons.length > 1);
+    const { memory } = this.room;
+    if (memory && state !== 'dead' && Phaser.Math.Distance.Between(sprite.x, sprite.y, memory.x, memory.y) < 16) {
+      this.progress.memories.push(memory.key);
+      this.room.takeMemory();
+      this.gainSaudade(MEMORY_REWARD);
+    }
     if (state !== 'free') return;
     const index = this.room.pickups.findIndex((p) => p.isTouching(sprite.x, sprite.y));
     if (index < 0) return;

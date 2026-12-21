@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { bodyArea } from './geometry';
 import type { Player } from './Player';
 
 /** Todos os números do Hospedeiro. Tempos em milissegundos. */
@@ -78,7 +79,7 @@ export class Host {
           this.facing = Math.sign(dx) || this.facing;
           this.body.setVelocityX(0);
           if (dy < 24) {
-            this.windup = Phaser.Math.RND.pick(HOST.windups);
+            this.windup = Phaser.Utils.Array.GetRandom(HOST.windups);
             this.setState('windup');
           }
         } else {
@@ -179,8 +180,4 @@ export class Host {
       .setPosition(x - 10, y - 17)
       .setScale(this.health / HOST.maxHealth, 1);
   }
-}
-
-function bodyArea(body: Phaser.Physics.Arcade.Body): Phaser.Geom.Rectangle {
-  return new Phaser.Geom.Rectangle(body.x, body.y, body.width, body.height);
 }

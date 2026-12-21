@@ -3,7 +3,7 @@
 Metroidvania 2D em pixel art para navegador, no celular e no PC, com suporte a controle externo.
 Feito com [Phaser](https://phaser.io), TypeScript e Vite.
 
-Por enquanto há o começo do Sertão: quatro salas ligadas entre si, ainda com arte provisória.
+Por enquanto há o começo do Sertão: quatro salas ligadas entre si e o primeiro chefe. Só o chefe já tem a arte em pixel art; o resto é provisório.
 
 ## Rodar
 
@@ -61,16 +61,19 @@ Alto do Sol Preto  <---  Garganta de Sal (topo)
 Pouso do Candeeiro ---> Chão Rachado ---> Garganta de Sal (base)
 ```
 
+O chefe, o Vaqueiro de Couro Vivo, fica atrás da porta no Alto do Sol Preto e dá o Salto Duplo.
+
 As salas são desenhadas em texto em `src/world/rooms.ts`, com a legenda dos símbolos no próprio arquivo.
 Cair num abismo tira 25 de vida e devolve o jogador ao último chão firme.
 
-Os números ficam em `PLAYER` (`src/entities/Player.ts`), `HOST` (`src/entities/Host.ts`), `src/systems/Weapons.ts` e `src/systems/Progress.ts`.
+Os números ficam em `PLAYER` (`src/entities/Player.ts`), `HOST` (`src/entities/Host.ts`), `BOSS` (`src/entities/Vaqueiro.ts`), `src/systems/Weapons.ts` e `src/systems/Progress.ts`.
 
 ## Estrutura
 
 - `src/main.ts`: configuração do jogo (resolução base de 320x180)
 - `src/input/Controls.ts`: teclado, controle e toque numa única leitura
 - `src/entities/`: jogador e inimigos
+- `src/art/`: pixel art desenhada por código
 - `src/world/`: salas, blocos e cenário
 - `src/systems/`: Saudade, níveis, armas e salvamento
 - `src/ui/`: barras e menu do Candeeiro

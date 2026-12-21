@@ -13,6 +13,8 @@ export interface StainData {
 
 /** Saudade que cada Hospedeiro deixa. */
 export const HOST_REWARD = 40;
+export const VAQUEIRO_REWARD = 400;
+export const MEMORY_REWARD = 150;
 
 const BASE = { health: 100, stamina: 100 };
 const PER_POINT = { health: 15, stamina: 12 };
@@ -26,6 +28,11 @@ export class Progress {
   /** O atalho do Sertão, que só abre pelo outro lado. */
   shortcutOpen = false;
   stain: StainData | null = null;
+  vaqueiroDefeated = false;
+  /** Dado pelo Vaqueiro de Couro Vivo. */
+  doubleJump = false;
+  /** Lembranças já recolhidas. */
+  readonly memories: string[] = [];
 
   get level(): number {
     const { vigor, folego, forca, destreza } = this.points;

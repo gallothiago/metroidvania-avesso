@@ -7,6 +7,7 @@ import { WeaponSprite } from './WeaponSprite';
 export const PLAYER = {
   speed: 110,
   jumpSpeed: 290,
+  airJumpSpeed: 270,
   staminaRegenPerSecond: 45,
   staminaRegenDelay: 500,
   /** Um botão apertado um pouco antes da hora ainda vale por este tempo. */
@@ -31,6 +32,7 @@ export class Player {
   private stateTime = 0;
   private invulnerable = 0;
   private regenDelay = 0;
+  private airJumpUsed = false;
   private buffered: { action: CombatAction; left: number } | null = null;
   private readonly weaponSprite: WeaponSprite;
 
@@ -139,10 +141,16 @@ export class Player {
     this.body.setVelocityX(controls.moveX * PLAYER.speed);
 
     const onGround = this.body.blocked.down;
+    if (onGround) this.airJumpUsed = false;
     const action = this.buffered?.action;
     if (action === 'jump' && onGround) {
       this.buffered = null;
       this.body.setVelocityY(-PLAYER.jumpSpeed);
+    } else if (action === 'jump' && this.progress.doubleJump && !this.airJumpUsed) {
+      this.buffered = null;
+      this.airJumpUsed = true;
+      this.body.setVelocityY(-PLAYER.airJumpSpeed);
+      this.puff();
     } else if (action === 'attack' && this.stamina > 0) {
       this.spend(this.progress.weapon.stamina);
       this.swingId++;
@@ -152,6 +160,13 @@ export class Player {
       this.invulnerable = Math.max(this.invulnerable, PLAYER.dodge.invulnerable);
       this.setState('dodge');
     }
+  }
+
+  /** Anel de poeira embaixo do segundo pulo. */
+  private puff(): void {
+    const { scene, x } = this.sprite;
+    const ring = scene.add.ellipse(x, this.body.bottom, 14, 5, 0xd5ecf2, 0.7).setDepth(9);
+    scene.tweens.add({ targets: ring, scaleX: 2, alpha: 0, duration: 260, onComplete: () => ring.destroy() });
   }
 
   private updateBuffer(controls: Controls, delta: number): void {

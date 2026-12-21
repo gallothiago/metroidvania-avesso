@@ -16,6 +16,8 @@ export class Hud {
   private readonly stamina: Bar;
   private readonly saudade: Phaser.GameObjects.Text;
   private readonly weapon: Phaser.GameObjects.Text;
+  private readonly bossParts: Phaser.GameObjects.GameObject[];
+  private readonly bossFill: Phaser.GameObjects.Rectangle;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -34,6 +36,20 @@ export class Hud {
       .setOrigin(0, 0.5)
       .setScrollFactor(0)
       .setDepth(91);
+
+    const bossName = scene.add
+      .text(160, 42, 'Vaqueiro de Couro Vivo', { fontFamily: 'serif', fontSize: '11px', color: '#e3d3b4' })
+      .setOrigin(0.5);
+    const bossBack = scene.add.rectangle(59, 50, 202, 6, 0x000000, 0.6).setOrigin(0);
+    this.bossFill = scene.add.rectangle(60, 51, 200, 4, 0xb83a3a).setOrigin(0);
+    this.bossParts = [bossName, bossBack, this.bossFill];
+    for (const part of [bossName, bossBack, this.bossFill]) part.setScrollFactor(0).setDepth(91).setVisible(false);
+  }
+
+  /** Nome e vida do chefe, ou null fora da luta. */
+  showBoss(ratio: number | null): void {
+    for (const part of this.bossParts) (part as Phaser.GameObjects.Rectangle).setVisible(ratio !== null);
+    if (ratio !== null) this.bossFill.setScale(ratio, 1);
   }
 
   update(player: Player): void {
