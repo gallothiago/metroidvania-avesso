@@ -3,7 +3,7 @@
 Metroidvania 2D em pixel art para navegador, no celular e no PC, com suporte a controle externo.
 Feito com [Phaser](https://phaser.io), TypeScript e Vite.
 
-Por enquanto há só uma sala de teste, com formas simples, para validar o combate e os controles.
+Por enquanto há o começo do Sertão: quatro salas ligadas entre si, ainda com arte provisória.
 
 ## Rodar
 
@@ -24,7 +24,7 @@ O terminal mostra um endereço "Network": abra-o no celular, na mesma rede Wi-Fi
 | Atacar  | J ou clique esquerdo  | X / Quadrado                  | Botão `†`      |
 | Esquivar | K ou Shift           | B / Círculo                   | Botão `»`      |
 | Trocar de arma | Q               | RB / R1                       | Botão `⇄`      |
-| Descansar | E, perto do Candeeiro | Y / Triângulo               | Botão `☼`      |
+| Descansar ou abrir | E, perto do Candeeiro ou da alavanca | Y / Triângulo               | Botão `☼`      |
 
 ## Combate
 
@@ -41,14 +41,28 @@ O terminal mostra um endereço "Network": abra-o no celular, na mesma rede Wi-Fi
 | Machado | Lento, caro e forte; interrompe ataques  | Força            |
 | Lança   | Longo alcance, golpe estreito            | Destreza         |
 
-O jogo começa com a espada. As outras duas estão nas plataformas da sala.
+O jogo começa com a espada. As outras duas estão escondidas no Sertão.
 
 ## Saudade e níveis
 
 - Cada inimigo vencido deixa Saudade. No Candeeiro, ela sobe Vigor (vida), Fôlego, Força ou Destreza (dano).
 - Ao morrer, toda a Saudade fica numa mancha no chão. Encoste nela para recuperar.
 - Morrer de novo antes disso apaga a mancha anterior.
-- O progresso ainda não é salvo: recarregar a página recomeça do zero.
+- O progresso fica salvo no navegador. Ao voltar, o jogo começa no Candeeiro.
+- Para apagar tudo, use "Recomeçar o jogo" no menu do Candeeiro.
+
+## Mapa
+
+```
+Alto do Sol Preto  <---  Garganta de Sal (topo)
+      |                        ^
+   (atalho)                    |
+      v                        |
+Pouso do Candeeiro ---> Chão Rachado ---> Garganta de Sal (base)
+```
+
+As salas são desenhadas em texto em `src/world/rooms.ts`, com a legenda dos símbolos no próprio arquivo.
+Cair num abismo tira 25 de vida e devolve o jogador ao último chão firme.
 
 Os números ficam em `PLAYER` (`src/entities/Player.ts`), `HOST` (`src/entities/Host.ts`), `src/systems/Weapons.ts` e `src/systems/Progress.ts`.
 
@@ -57,6 +71,7 @@ Os números ficam em `PLAYER` (`src/entities/Player.ts`), `HOST` (`src/entities/
 - `src/main.ts`: configuração do jogo (resolução base de 320x180)
 - `src/input/Controls.ts`: teclado, controle e toque numa única leitura
 - `src/entities/`: jogador e inimigos
-- `src/systems/`: Saudade, níveis e atributos
+- `src/world/`: salas, blocos e cenário
+- `src/systems/`: Saudade, níveis, armas e salvamento
 - `src/ui/`: barras e menu do Candeeiro
 - `src/scenes/`: cenas do jogo

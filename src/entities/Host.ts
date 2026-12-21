@@ -37,7 +37,11 @@ export class Host {
   constructor(
     scene: Phaser.Scene,
     private readonly homeX: number,
-    private readonly homeY: number,
+    homeY: number,
+    /** Identifica o inimigo, para ele continuar morto até o jogador descansar. */
+    readonly key: string,
+    /** Diz se há chão num ponto, para o inimigo não cair nos abismos. */
+    private readonly hasGround: (x: number, y: number) => boolean,
   ) {
     this.sprite = scene.add.rectangle(homeX, homeY, 14, 24, COLOR).setDepth(8);
     scene.physics.add.existing(this.sprite);
@@ -104,6 +108,7 @@ export class Host {
         this.body.setVelocityX(0);
         break;
     }
+    this.stopAtEdge();
     this.draw();
   }
 
@@ -137,18 +142,23 @@ export class Host {
     return true;
   }
 
-  reset(): void {
-    this.health = HOST.maxHealth;
-    this.facing = -1;
-    this.flash = 0;
-    this.body.reset(this.homeX, this.homeY);
-    this.setState('patrol');
-    this.draw();
+  destroy(): void {
+    for (const part of [this.sprite, this.claw, this.warning, this.bar]) part.destroy();
+  }
+
+  private stopAtEdge(): void {
+    const direction = Math.sign(this.body.velocity.x);
+    if (direction === 0 || !this.body.blocked.down) return;
+    if (this.hasGround(this.sprite.x + direction * 10, this.body.bottom + 4)) return;
+    this.body.setVelocityX(0);
+    if (this.state === 'patrol') this.facing = -direction;
   }
 
   private patrol(): void {
     const offset = this.sprite.x - this.homeX;
+    const blocked = this.facing > 0 ? this.body.blocked.right : this.body.blocked.left;
     if (Math.abs(offset) > 30) this.facing = -Math.sign(offset);
+    else if (blocked) this.facing = -this.facing;
     this.body.setVelocityX(this.facing * HOST.walkSpeed);
   }
 

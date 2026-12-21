@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { TestScene } from './scenes/TestScene';
+import { GameScene } from './scenes/GameScene';
 
 /** Dentro de um iframe sem permissão, ler os controles lança erro e travaria o jogo. */
 function gamepadAllowed(): boolean {
@@ -17,11 +17,11 @@ const game = new Phaser.Game({
   width: 320,
   height: 180,
   pixelArt: true,
-  backgroundColor: '#16131f',
+  backgroundColor: '#2b1c1f',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   physics: { default: 'arcade', arcade: { gravity: { x: 0, y: 700 } } },
   input: { gamepad: gamepadAllowed(), activePointers: 4 },
-  scene: [TestScene],
+  scene: [GameScene],
 });
 
 // Só no modo de desenvolvimento: permite inspecionar o jogo pelo console.

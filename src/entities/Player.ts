@@ -44,7 +44,6 @@ export class Player {
     this.stamina = progress.maxStamina;
     this.sprite = scene.add.rectangle(x, y, 12, 20, COLOR).setDepth(10);
     scene.physics.add.existing(this.sprite);
-    this.body.setCollideWorldBounds(true);
     this.weaponSprite = new WeaponSprite(scene, progress.weapon);
   }
 
@@ -100,6 +99,15 @@ export class Player {
     this.invulnerable = PLAYER.hurt.invulnerable;
     this.setState(this.health === 0 ? 'dead' : 'hurt');
     return true;
+  }
+
+  /** Cair num abismo tira vida e devolve o jogador ao último chão firme. */
+  fallIntoPit(damage: number, x: number, y: number): void {
+    this.body.reset(x, y);
+    this.health = Math.max(0, this.health - damage);
+    this.buffered = null;
+    this.invulnerable = PLAYER.hurt.invulnerable;
+    this.setState(this.health === 0 ? 'dead' : 'hurt');
   }
 
   rest(): void {

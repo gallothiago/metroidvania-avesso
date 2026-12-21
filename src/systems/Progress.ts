@@ -1,6 +1,15 @@
+import type { RoomId } from '../world/rooms';
 import { WEAPONS, type Weapon, type WeaponId } from './Weapons';
 
 export type Attribute = 'vigor' | 'folego' | 'forca' | 'destreza';
+
+/** Mancha de Saudade deixada no lugar da morte. */
+export interface StainData {
+  room: RoomId;
+  x: number;
+  y: number;
+  amount: number;
+}
 
 /** Saudade que cada Hospedeiro deixa. */
 export const HOST_REWARD = 40;
@@ -13,7 +22,10 @@ export class Progress {
   saudade = 0;
   readonly points: Record<Attribute, number> = { vigor: 0, folego: 0, forca: 0, destreza: 0 };
   readonly weapons: WeaponId[] = ['espada'];
-  private equipped: WeaponId = 'espada';
+  equipped: WeaponId = 'espada';
+  /** O atalho do Sertão, que só abre pelo outro lado. */
+  shortcutOpen = false;
+  stain: StainData | null = null;
 
   get level(): number {
     const { vigor, folego, forca, destreza } = this.points;
@@ -63,10 +75,9 @@ export class Progress {
     return true;
   }
 
-  /** Esvazia a Saudade e devolve quanto havia, para virar a mancha no chão. */
-  dropSaudade(): number {
-    const amount = this.saudade;
+  /** Deixa toda a Saudade no chão. A mancha anterior se perde para sempre. */
+  dropSaudade(room: RoomId, x: number, y: number): void {
+    this.stain = this.saudade > 0 ? { room, x, y, amount: this.saudade } : null;
     this.saudade = 0;
-    return amount;
   }
 }

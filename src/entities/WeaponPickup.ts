@@ -4,12 +4,11 @@ import { WeaponSprite } from './WeaponSprite';
 
 /** Arma caída no cenário, que o jogador pega ao encostar. */
 export class WeaponPickup {
-  private taken = false;
   private readonly glow: Phaser.GameObjects.Arc;
   private readonly sprite: WeaponSprite;
 
   constructor(
-    scene: Phaser.Scene,
+    private readonly scene: Phaser.Scene,
     private readonly x: number,
     private readonly y: number,
     readonly id: WeaponId,
@@ -21,12 +20,13 @@ export class WeaponPickup {
     scene.tweens.add({ targets: this.glow, scale: 1.3, duration: 800, yoyo: true, repeat: -1 });
   }
 
-  /** Devolve true no quadro em que o jogador pega a arma. */
-  collect(x: number, y: number): boolean {
-    if (this.taken || Phaser.Math.Distance.Between(x, y, this.x, this.y) > 18) return false;
-    this.taken = true;
-    this.glow.setVisible(false);
-    this.sprite.container.setVisible(false);
-    return true;
+  isTouching(x: number, y: number): boolean {
+    return Phaser.Math.Distance.Between(x, y, this.x, this.y) <= 18;
+  }
+
+  destroy(): void {
+    this.scene.tweens.killTweensOf(this.glow);
+    this.glow.destroy();
+    this.sprite.container.destroy();
   }
 }
