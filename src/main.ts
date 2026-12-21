@@ -1,6 +1,16 @@
 import * as Phaser from 'phaser';
 import { TestScene } from './scenes/TestScene';
 
+/** Dentro de um iframe sem permissão, ler os controles lança erro e travaria o jogo. */
+function gamepadAllowed(): boolean {
+  try {
+    navigator.getGamepads();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
@@ -10,6 +20,6 @@ new Phaser.Game({
   backgroundColor: '#16131f',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   physics: { default: 'arcade', arcade: { gravity: { x: 0, y: 700 } } },
-  input: { gamepad: true, activePointers: 3 },
+  input: { gamepad: gamepadAllowed(), activePointers: 3 },
   scene: [TestScene],
 });
