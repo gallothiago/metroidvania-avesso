@@ -1,8 +1,9 @@
 import * as Phaser from 'phaser';
 import type { CombatAction, Controls } from '../input/Controls';
 import type { Progress } from '../systems/Progress';
+import { WeaponSprite } from './WeaponSprite';
 
-/** Números do combate do jogador. Vida, fôlego e dano vêm de Progress. Tempos em milissegundos. */
+/** Números do combate do jogador. Vida e fôlego vêm de Progress, e os golpes, de Weapons. Tempos em milissegundos. */
 export const PLAYER = {
   speed: 110,
   jumpSpeed: 290,
@@ -10,7 +11,6 @@ export const PLAYER = {
   staminaRegenDelay: 500,
   /** Um botão apertado um pouco antes da hora ainda vale por este tempo. */
   inputBuffer: 150,
-  attack: { stamina: 22, windup: 90, active: 100, recovery: 150, reach: 26, height: 18 },
   dodge: { stamina: 25, duration: 340, speed: 190, invulnerable: 260 },
   hurt: { duration: 260, invulnerable: 600, knockback: 130 },
 };
@@ -32,7 +32,7 @@ export class Player {
   private invulnerable = 0;
   private regenDelay = 0;
   private buffered: { action: CombatAction; left: number } | null = null;
-  private readonly blade: Phaser.GameObjects.Rectangle;
+  private readonly weaponSprite: WeaponSprite;
 
   constructor(
     scene: Phaser.Scene,
@@ -45,7 +45,7 @@ export class Player {
     this.sprite = scene.add.rectangle(x, y, 12, 20, COLOR).setDepth(10);
     scene.physics.add.existing(this.sprite);
     this.body.setCollideWorldBounds(true);
-    this.blade = scene.add.rectangle(x, y, PLAYER.attack.reach, 3, 0xf4f0ff).setDepth(11).setVisible(false);
+    this.weaponSprite = new WeaponSprite(scene, progress.weapon);
   }
 
   get body(): Phaser.Physics.Arcade.Body {
@@ -54,7 +54,7 @@ export class Player {
 
   /** Área atingida pela arma neste quadro, ou null se o golpe não está ativo. */
   get attackArea(): Phaser.Geom.Rectangle | null {
-    const { windup, active, reach, height } = PLAYER.attack;
+    const { windup, active, reach, height } = this.progress.weapon;
     if (this.state !== 'attack' || this.stateTime < windup || this.stateTime >= windup + active) return null;
     const x = this.facing > 0 ? this.sprite.x : this.sprite.x - reach;
     return new Phaser.Geom.Rectangle(x, this.sprite.y - height / 2, reach, height);
@@ -71,7 +71,7 @@ export class Player {
         this.updateFree(controls);
         break;
       case 'attack': {
-        const { windup, active, recovery } = PLAYER.attack;
+        const { windup, active, recovery } = this.progress.weapon;
         if (this.body.blocked.down) this.body.setVelocityX(0);
         if (this.stateTime >= windup + active + recovery) this.setState('free');
         break;
@@ -117,7 +117,16 @@ export class Player {
     this.draw();
   }
 
+  /** Chamado quando a arma equipada muda. */
+  refreshWeapon(): void {
+    this.weaponSprite.setWeapon(this.progress.weapon);
+  }
+
   private updateFree(controls: Controls): void {
+    if (controls.pressed.has('swap')) {
+      this.progress.nextWeapon();
+      this.refreshWeapon();
+    }
     if (controls.moveX !== 0) this.facing = controls.moveX;
     this.body.setVelocityX(controls.moveX * PLAYER.speed);
 
@@ -127,7 +136,7 @@ export class Player {
       this.buffered = null;
       this.body.setVelocityY(-PLAYER.jumpSpeed);
     } else if (action === 'attack' && this.stamina > 0) {
-      this.spend(PLAYER.attack.stamina);
+      this.spend(this.progress.weapon.stamina);
       this.swingId++;
       this.setState('attack');
     } else if (action === 'dodge' && onGround && this.stamina > 0) {
@@ -163,7 +172,7 @@ export class Player {
   }
 
   private draw(): void {
-    const { sprite, blade } = this;
+    const { sprite } = this;
     const rolling = this.state === 'dodge';
     sprite.setRotation(
       rolling ? this.facing * (this.stateTime / PLAYER.dodge.duration) * Math.PI * 2 : this.state === 'dead' ? Math.PI / 2 : 0,
@@ -171,13 +180,13 @@ export class Player {
     sprite.setFillStyle(this.state === 'hurt' || this.state === 'dead' ? 0xd9534f : COLOR);
     sprite.setAlpha(this.invulnerable > 0 && this.state !== 'dead' ? 0.55 : 1);
 
-    // A lâmina recua na preparação, avança no golpe e some na recuperação.
-    const { windup, active, reach } = PLAYER.attack;
-    blade.setVisible(this.state === 'attack' && this.stateTime < windup + active);
-    if (blade.visible) {
-      const striking = this.stateTime >= windup;
-      blade.setPosition(sprite.x + this.facing * (striking ? reach / 2 : -4), sprite.y - (striking ? 0 : 9));
-      blade.setRotation(striking ? 0 : this.facing * 0.7);
-    }
+    this.weaponSprite.container.setVisible(!rolling && this.state !== 'dead');
+    this.weaponSprite.pose(
+      sprite.x + this.facing * 4,
+      sprite.y + 1,
+      this.facing,
+      this.progress.weapon,
+      this.state === 'attack' ? this.stateTime : null,
+    );
   }
 }

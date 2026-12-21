@@ -15,10 +15,12 @@ export class Hud {
   private readonly health: Bar;
   private readonly stamina: Bar;
   private readonly saudade: Phaser.GameObjects.Text;
+  private readonly weapon: Phaser.GameObjects.Text;
 
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly progress: Progress,
+    private readonly touch: boolean,
   ) {
     this.health = this.addBar(8, 6, 0xb83a3a);
     this.stamina = this.addBar(17, 4, 0x4f9d5b);
@@ -27,12 +29,20 @@ export class Hud {
       .setOrigin(1, 0.5)
       .setScrollFactor(0)
       .setDepth(91);
+    this.weapon = scene.add
+      .text(7, 30, '', { fontFamily: 'monospace', fontSize: '10px', color: '#ffffff' })
+      .setOrigin(0, 0.5)
+      .setScrollFactor(0)
+      .setDepth(91);
   }
 
   update(player: Player): void {
     this.setBar(this.health, player.health, this.progress.maxHealth);
     this.setBar(this.stamina, player.stamina, this.progress.maxStamina);
     this.saudade.setText(`◆ ${this.progress.saudade}`);
+    const { weapon, weapons } = this.progress;
+    const hint = weapons.length > 1 && !this.touch ? '  Q: trocar' : '';
+    this.weapon.setText(weapon.name + hint);
   }
 
   /** A barra cresce junto com o atributo. */

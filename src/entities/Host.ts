@@ -119,7 +119,7 @@ export class Host {
   }
 
   /** Devolve true se o golpe do jogador acertou neste quadro. */
-  tryTakeHit(player: Player, damage: number): boolean {
+  tryTakeHit(player: Player, damage: number, breaksPoise: boolean): boolean {
     const area = player.attackArea;
     if (!area || this.state === 'dead' || this.lastSwingId === player.swingId) return false;
     if (!Phaser.Geom.Intersects.RectangleToRectangle(area, bodyArea(this.body))) return false;
@@ -129,8 +129,8 @@ export class Host {
     this.flash = 90;
     if (this.health === 0) {
       this.setState('dead');
-    } else if (this.state !== 'windup' && this.state !== 'attack') {
-      // Quem já começou a atacar não é interrompido: o jogador precisa esquivar.
+    } else if (breaksPoise || (this.state !== 'windup' && this.state !== 'attack')) {
+      // Quem já começou a atacar só é interrompido por armas pesadas.
       this.body.setVelocityX(player.facing * HOST.hurt.knockback);
       this.setState('hurt');
     }

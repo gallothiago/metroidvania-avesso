@@ -1,15 +1,25 @@
 import * as Phaser from 'phaser';
 import type { Controls } from '../input/Controls';
 import type { Attribute, Progress } from '../systems/Progress';
+import { WEAPONS } from '../systems/Weapons';
 
 const ROWS: { attribute: Attribute | null; label: string }[] = [
   { attribute: 'vigor', label: 'Vigor' },
   { attribute: 'folego', label: 'Fôlego' },
   { attribute: 'forca', label: 'Força' },
+  { attribute: 'destreza', label: 'Destreza' },
   { attribute: null, label: 'Levantar' },
 ];
-const ROW_TOP = 66;
-const ROW_HEIGHT = 25;
+const ROW_TOP = 61;
+const ROW_HEIGHT = 23;
+
+/** Armas cujo dano cresce com o atributo. */
+function weaponsFor(attribute: 'forca' | 'destreza'): string {
+  return Object.values(WEAPONS)
+    .filter((w) => w.scaling[attribute] > 0)
+    .map((w) => w.name.toLowerCase())
+    .join(', ');
+}
 
 /** Menu do Candeeiro: gasta Saudade para subir atributos. Aceita teclado, controle, mouse e toque. */
 export class LampMenu {
@@ -38,7 +48,7 @@ export class LampMenu {
       box.on('pointerdown', () => {
         if (this.isOpen) this.tapped = i;
       });
-      return { box, label: text(56, y, 12, '#ffffff'), value: text(120, y, 11, '#ffffff') };
+      return { box, label: text(56, y, 12, '#ffffff'), value: text(126, y, 11, '#ffffff') };
     });
 
     this.container = scene.add
@@ -99,12 +109,13 @@ export class LampMenu {
   private draw(): void {
     const p = this.progress;
     const affordable = p.saudade >= p.nextLevelCost;
-    this.title.setText(`Candeeiro · Nível ${p.level}`);
+    this.title.setText(`Nível ${p.level} · ${p.weapon.name}: ${p.damage} dano`);
     this.cost.setText(`Saudade: ${p.saudade}   Próximo nível: ${p.nextLevelCost}`);
     const values: Record<Attribute, string> = {
       vigor: `${p.points.vigor}  vida ${p.maxHealth}`,
       folego: `${p.points.folego}  fôlego ${p.maxStamina}`,
-      forca: `${p.points.forca}  dano ${p.damage}`,
+      forca: `${p.points.forca}  ${weaponsFor('forca')}`,
+      destreza: `${p.points.destreza}  ${weaponsFor('destreza')}`,
     };
     this.rows.forEach(({ box, label, value }, i) => {
       const { attribute, label: name } = ROWS[i];
