@@ -11,7 +11,7 @@ function gamepadAllowed(): boolean {
   }
 }
 
-new Phaser.Game({
+const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
   width: 320,
@@ -20,6 +20,9 @@ new Phaser.Game({
   backgroundColor: '#16131f',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   physics: { default: 'arcade', arcade: { gravity: { x: 0, y: 700 } } },
-  input: { gamepad: gamepadAllowed(), activePointers: 3 },
+  input: { gamepad: gamepadAllowed(), activePointers: 4 },
   scene: [TestScene],
 });
+
+// Só no modo de desenvolvimento: permite inspecionar o jogo pelo console.
+if (import.meta.env.DEV) Object.assign(window, { game });
