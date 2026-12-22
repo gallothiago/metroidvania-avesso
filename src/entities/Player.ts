@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { INTOCADO, PlayerFrames, SLASH } from '../art/characterArt';
+import { addImage } from '../art/imagens';
 import { audio } from '../audio/engine';
 import type { CombatAction, Controls } from '../input/Controls';
 import type { Progress } from '../systems/Progress';
@@ -65,7 +66,7 @@ export class Player {
   private soundedSwing = 0;
   /** Quantos acertos este golpe já abriu, para armas que ferem duas vezes. */
   private strikes = 0;
-  private shot: { image: Phaser.GameObjects.Image; data: Shot; vx: number; vy: number; left: number } | null = null;
+  private shot: { image: Phaser.GameObjects.Image; data: Shot; vx: number; vy: number; left: number; returning: boolean } | null = null;
   /** Troca pedida no meio de um golpe, feita assim que ele termina. */
   private pendingWeapon: WeaponId | null = null;
   private buffered: { action: CombatAction; left: number } | null = null;
@@ -349,28 +350,52 @@ export class Player {
     this.refreshWeapon();
   }
 
-  /** Solta a flecha ou a pedra, uma por vez. */
+  /** Solta a flecha ou o dente, um por vez. */
   private shoot(): void {
     const { shot } = this.progress.weapon;
     if (!shot) return;
     this.endShot();
-    const image = this.scene.add.image(this.sprite.x + this.facing * 12, this.sprite.y - 3, shot.texture).setDepth(11);
-    this.shot = { image, data: shot, vx: this.facing * shot.speed, vy: 0, left: shot.life };
+    const image = addImage(this.scene, this.sprite.x + this.facing * 12, this.sprite.y - 3, shot.texture).setDepth(11);
+    this.shot = { image, data: shot, vx: this.facing * shot.speed, vy: 0, left: shot.life, returning: false };
   }
 
   private updateShot(delta: number): void {
     const { shot } = this;
     if (!shot) return;
     const seconds = delta / 1000;
-    shot.vy += shot.data.gravity * seconds;
+    if (shot.returning) {
+      const dx = this.sprite.x - shot.image.x;
+      const dy = this.sprite.y - shot.image.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance < 10) {
+        this.endShot();
+        return;
+      }
+      shot.vx = (dx / distance) * shot.data.speed;
+      shot.vy = (dy / distance) * shot.data.speed;
+    } else shot.vy += shot.data.gravity * seconds;
     shot.image.x += shot.vx * seconds;
     shot.image.y += shot.vy * seconds;
     shot.image.setRotation(Math.atan2(shot.vy, shot.vx));
     shot.left -= delta;
-    if (shot.left <= 0 || this.isWall(shot.image.x, shot.image.y)) this.endShot();
+    // Na volta, passa pelas paredes: nada segura um dente que quer voltar.
+    if (!shot.returning && (shot.left <= 0 || this.isWall(shot.image.x, shot.image.y))) this.landShot();
   }
 
-  /** A flecha acertou, bateu ou se perdeu. */
+  /** A flecha acertou, bateu ou chegou ao fim. O dente dá meia-volta e pode ferir outra vez. */
+  landShot(): void {
+    const { shot } = this;
+    if (!shot?.data.returns) {
+      this.endShot();
+      return;
+    }
+    if (shot.returning) return;
+    shot.returning = true;
+    // Conta como outro golpe, mas não atira de novo.
+    this.soundedSwing = ++this.swingId;
+  }
+
+  /** Some com o que estiver voando. */
   endShot(): void {
     this.shot?.image.destroy();
     this.shot = null;

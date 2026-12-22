@@ -66,14 +66,19 @@ export class WeaponSprite {
     if (weapon.lash && time !== null) this.lash(x, y, facing, weapon, time);
   }
 
-  /** Corda do chicote, que ondula até a ponta do alcance. */
+  /** As vértebras da Espinha, que se esticam ondulando até a ponta do alcance. */
   private lash(x: number, y: number, facing: number, { windup, active, reach }: Weapon, time: number): void {
     const t = (time - windup) / active;
     if (t < 0 || t > 1.3) return;
     const length = reach * Math.min(1, t * 2.2);
-    for (let n = 14; n < length; n++) {
-      const wave = Math.sin(n / 6 - time / 30) * 3 * (1 - Math.min(1, t)) * (n / reach);
-      this.arm.fillStyle(n > length - 4 ? 0xc8bda2 : n % 4 ? 0x6b4128 : 0xa06a3f).fillRect(Math.round(x + facing * n), Math.round(y + wave), 1, 2);
+    const { arm } = this;
+    const height = (n: number) => snap(y + Math.sin(n / 6 - time / 30) * 3 * (1 - Math.min(1, t)) * (n / reach));
+    for (let n = 14; n < length; n += STEP) arm.fillStyle(0xa3242a).fillRect(snap(x + facing * n), height(n), STEP, 1);
+    for (let n = 16; n < length; n += 4) {
+      const [left, top] = [snap(x + facing * n) - 1, height(n)];
+      arm.fillStyle(OUTLINE).fillRect(left - STEP, top - 2, 3, 4.5);
+      arm.fillStyle(0x8c7c70).fillRect(left, top - 1.5, 2, 3.5);
+      arm.fillStyle(0xfff2d2).fillRect(left, top - 1.5, 1.5, 1.5);
     }
   }
 

@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
-import { CARRANCA, CARRANCA_HEADS, CARRANCA_SIZE, CarrancaFrames } from '../art/carrancaArt';
-import { WATER_ACROSS, WATER_DEEP } from '../art/chicoArt';
+import { CARRANCA, CARRANCA_HEADS, CARRANCA_HEIGHT, CarrancaFrames, WATER_ACROSS, WATER_DEEP } from '../art/chicoArt';
+import { addStrip } from '../art/imagens';
 import { audio } from '../audio/engine';
 import type { Boss } from './Boss';
 import { PARRY, showWarning, WARNING_COLOR } from './Enemy';
@@ -77,9 +77,9 @@ export class Carranca implements Boss {
     private readonly roomWidth: number,
   ) {
     // Atrás dos blocos do chão, para ela sumir de verdade quando mergulha.
-    this.sprite = scene.add.sprite(x, floor, CARRANCA, 0).setOrigin(0.5, 1).setDepth(-0.5);
-    this.water = scene.add.tileSprite(16, floor, roomWidth - 32, SURFACE, WATER_ACROSS).setOrigin(0).setAlpha(0.7).setDepth(13);
-    this.deepWater = scene.add.tileSprite(16, floor, roomWidth - 32, 64, WATER_DEEP).setOrigin(0).setAlpha(0.7).setDepth(13);
+    this.sprite = scene.add.sprite(x, floor, CARRANCA, 0).setScale(1 / DETAIL).setOrigin(0.5, 1).setDepth(-0.5);
+    this.water = addStrip(scene, 16, floor, roomWidth - 32, SURFACE, WATER_ACROSS).setAlpha(0.7).setDepth(13);
+    this.deepWater = addStrip(scene, 16, floor, roomWidth - 32, 64, WATER_DEEP).setAlpha(0.7).setDepth(13);
     this.warning = scene.add
       .text(x, floor, '!', { resolution: DETAIL, fontFamily: 'monospace', fontSize: '16px', color: WARNING_COLOR, fontStyle: 'bold' })
       .setOrigin(0.5)
@@ -233,7 +233,7 @@ export class Carranca implements Boss {
     this.setState('dead');
     this.clearDrops();
     audio.play('morteCarranca', { vary: 0 });
-    this.scene.tweens.add({ targets: this.sprite, y: this.floor + CARRANCA_SIZE.height, delay: 700, duration: 2600, ease: 'Quad.easeIn' });
+    this.scene.tweens.add({ targets: this.sprite, y: this.floor + CARRANCA_HEIGHT, delay: 700, duration: 2600, ease: 'Quad.easeIn' });
   }
 
   private startAttack(player: Player): void {
@@ -367,12 +367,12 @@ export class Carranca implements Boss {
     const surface = Math.min(SURFACE, Math.round(level));
     this.water.setPosition(16, top).setSize(width, surface);
     this.deepWater.setPosition(16, top + surface).setSize(width, Math.max(1, this.floor - top - surface)).setVisible(level > SURFACE);
-    this.water.tilePositionX += delta * (this.state === 'tide' ? 0.16 : 0.02);
+    this.water.tilePositionX += delta * (this.state === 'tide' ? 0.32 : 0.04);
   }
 
   /** Quanto ela está afundada, em pixels. */
   private get depth(): number {
-    const { height } = CARRANCA_SIZE;
+    const height = CARRANCA_HEIGHT;
     switch (this.state) {
       case 'intro':
         return height * Math.max(0, 1 - this.stateTime / 900);

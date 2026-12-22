@@ -44,7 +44,7 @@ export class Remeiro extends Enemy<State> {
         maxHealth: REMEIRO_STATS.maxHealth,
         reward: REMEIRO_STATS.reward,
         body: { width: 14, height: 28 },
-        origin: { x: 56, y: 54 },
+        origin: { x: 112, y: 108 },
         headroom: 38,
       },
       'patrol',

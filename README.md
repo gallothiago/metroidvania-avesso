@@ -3,7 +3,7 @@
 Metroidvania 2D em pixel art para navegador, no celular e no PC, com suporte a controle externo.
 Feito com [Phaser](https://phaser.io), TypeScript e Vite.
 
-O jogo abre numa tela inicial e conta a história de abertura em cinco quadros. O refúgio é a orla de Maceió, com forja, loja e viagem de jangada. São 32 salas em quatro regiões: Maceió, o Sertão com o primeiro chefe, o Velho Chico com a segunda chefe, e a Amazônia, ainda sem chefe. São seis tipos de inimigo e 18 armas. A arte é pixel art sombria. A orla de Maceió, o personagem e as armas iniciais já usam o visual novo, com o dobro de detalhe. As outras regiões ainda usam o antigo.
+O jogo abre numa tela inicial e conta a história de abertura em cinco quadros. O refúgio é a orla de Maceió, com forja, loja e viagem de jangada. São 32 salas em quatro regiões: Maceió, o Sertão com o primeiro chefe, o Velho Chico com a segunda chefe, e a Amazônia, ainda sem chefe. São seis tipos de inimigo e 15 armas. A arte é pixel art sombria, pintada pelos programas da pasta `arte`.
 
 ## Rodar
 
@@ -51,35 +51,33 @@ O terminal mostra um endereço "Network": abra-o no celular, na mesma rede Wi-Fi
 
 ## Armas
 
-A Ferreira, em Maceió, entrega a primeira arma: Espada, Machado ou Lança. A escolha é definitiva, e as outras duas ficam com ela. Sem arma, não dá para sair da orla.
-As outras quinze estão espalhadas pelo mapa. A troca rápida alterna entre as duas últimas usadas, e o menu do personagem mostra todas.
+A Ferreira, em Maceió, entrega a primeira arma: Vigília, Carrasco ou Estaca. A escolha é definitiva, e as outras duas ficam com ela. Sem arma, não dá para sair da orla.
+As outras doze estão espalhadas pelo mapa. A troca rápida alterna entre as duas últimas usadas, e o menu do personagem mostra todas.
 
 | Arma | Estilo | Onde está |
 | ---- | ------ | --------- |
-| Espada | Sem fraqueza: rápida e certeira. | Escolha na Ferreira |
-| Machado | Interrompe ataques e abre guardas. | Escolha na Ferreira |
-| Lança | Alcance longo, golpe estreito. | Escolha na Ferreira |
-| Facão de Cana | Leve: ataca quase sem pausa. | Mercado do Jaraguá |
-| Peixeiras Gêmeas | Acerta duas vezes por golpe. | Maloca Vazia |
-| Faca de Osso | Cada acerto cura 3 de vida. | Gruta dos Ossos |
-| Foice de Roçado | Arco largo, pega quem está no alto. | Chão Rachado |
-| Enxada Velha | Abre guardas e é mais ágil que o machado. | Salina Branca |
-| Forcado | Estocada mais alta que a da lança. | Garganta de Sal |
-| Chicote de Couro Vivo | O maior alcance entre as armas de mão. | Cemitério de Bois |
-| Marreta de Obra | A mais pesada: abre qualquer guarda. | Caixa-d'Água Seca |
-| Espadão de Engenho | Longo e pesado, abre guardas. | Mina de Gesso |
-| Baladeira | Atira pedras. Fraca, mas de longe. | Ninhal das Garças |
-| Remo de Canoeiro | Varre uma área larga à frente. | Estaleiro dos Afogados |
-| Arpão do Chico | Avança junto com a estocada. | Galeria Inundada |
-| Alfaia de Guerra | A batida atinge os dois lados. | Cachoeira ao Contrário |
-| Borduna | Pesada, mas rápida para o que faz. | Clareira do Gravador |
-| Arco de Embaúba | Flechas fortes, de longe. | Copa das Vozes |
+| Vigília | Sem fraqueza: rápida e certeira. | Escolha na Ferreira |
+| Carrasco | Interrompe ataques e abre guardas. | Escolha na Ferreira |
+| Estaca | Alcance longo, golpe estreito. | Escolha na Ferreira |
+| Ceifa | Arco largo, pega quem está no alto. | Chão Rachado |
+| Cutelo de Osso | Leve, e cada acerto cura 3 de vida. | Cachoeira ao Contrário |
+| Âncora Afogada | Avança junto com a estocada. | Galeria Inundada |
+| Espinha | O maior alcance entre as armas de mão. | Cemitério de Bois |
+| Arco de Tendão | Flechas fortes, de longe. | Copa das Vozes |
+| Garfo de Três Almas | Estocada mais alta que a da Estaca. | Garganta de Sal |
+| Lápide | Longa e pesada, abre guardas. | Mina de Gesso |
+| Porrete de Pregos | Pesado, mas rápido para o que faz. | Clareira do Gravador |
+| Gêmeas Caladas | Acerta duas vezes por golpe. | Maloca Vazia |
+| Sino Rachado | O mais pesado: fere os dois lados e abre qualquer guarda. | Caixa-d'Água Seca |
+| Estilingue de Dentes | Atira um dente que volta e fere de novo. | Ninhal das Garças |
+| Remo do Barqueiro | Varre uma área larga à frente. | Estaleiro dos Afogados |
 
 ## Personagem e itens
 
 - O menu do personagem tem atributos, armas, itens, memórias e sistema (som, controles e volta à tela inicial). O jogo fica parado enquanto ele está aberto.
 - Amuletos mudam o personagem. Dá para usar dois ao mesmo tempo: três são vendidos em Maceió e dois estão escondidos no Velho Chico.
 - Inimigos às vezes deixam Fragmentos do Avesso. Com eles e Saudade, a Ferreira melhora cada arma até o nível 5, com 12% de dano a mais por nível.
+- Três salas guardam um punhado de Fragmentos: Mercado do Jaraguá, Salina Branca e Gruta dos Ossos.
 - Memórias encontradas pelo caminho ficam guardadas para reler.
 - Os números ficam em `src/systems/Items.ts`, e as falas dos moradores em `src/world/hub.ts`.
 
@@ -136,8 +134,8 @@ Os números ficam em `PLAYER` (`src/entities/Player.ts`), `HOST` (`src/entities/
 - `src/input/Controls.ts`: teclado, controle e toque numa única leitura
 - `src/entities/`: jogador e inimigos
 - `src/audio/`: efeitos e músicas originais, criados por código ao abrir o jogo
-- `arte/`: programas em Python (numpy e Pillow) que pintam o visual novo e gravam em `src/art/imagens/`. Para refazer: `cd arte && python3 maceio.py && python3 gente.py && python3 cenario.py`
-- `src/art/`: imagens prontas do visual novo e, nas regiões antigas, pixel art desenhada por código
+- `arte/`: programas em Python (numpy e Pillow) que pintam o jogo e gravam em `src/art/imagens/`. Para refazer: `cd arte && python3 maceio.py && python3 regioes.py && python3 gente.py && python3 criaturas.py && python3 cenario.py && python3 enfeites.py`
+- `src/art/`: imagens prontas e os nomes dos quadros de cada uma
 - `src/world/`: salas, moradores de Maceió, correntezas, céu, luz e escuridão
 - `src/systems/`: Saudade, níveis, armas, itens e salvamento
 - `src/ui/`: barras, menus e caixa de diálogo

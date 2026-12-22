@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
-import { ESPINHEIRO, EspinheiroFrames, ESPINHO } from '../art/sertaoEnemyArt';
+import { ESPINHEIRO, EspinheiroFrames, ESPINHO } from '../art/sertaoArt';
+import { addImage } from '../art/imagens';
 import { audio } from '../audio/engine';
 import { Enemy, type EnemySpot } from './Enemy';
 import { bodyArea } from './geometry';
@@ -46,7 +47,7 @@ export class Espinheiro extends Enemy<State> {
         maxHealth: ESPINHEIRO_STATS.maxHealth,
         reward: ESPINHEIRO_STATS.reward,
         body: { width: 16, height: 30 },
-        origin: { x: 22, y: 33 },
+        origin: { x: 44, y: 66 },
         headroom: 28,
       },
       'idle',
@@ -158,7 +159,7 @@ export class Espinheiro extends Enemy<State> {
     // Mira onde o jogador está, mas nunca para trás: quem passou por ele escapa.
     const dx = Math.max(12, (player.sprite.x - x) * this.facing) * this.facing;
     const angle = Math.atan2(player.sprite.y - y, dx);
-    const image = this.scene.add.image(x, y, ESPINHO).setRotation(angle).setDepth(83);
+    const image = addImage(this.scene, x, y, ESPINHO).setRotation(angle).setDepth(83);
     this.thorns.push({ image, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, left: life, returned: false });
     this.setState('recovery');
     audio.play('espinho', { x });
@@ -196,6 +197,6 @@ export class Espinheiro extends Enemy<State> {
 
   private breakThorn(index: number): void {
     const [{ image }] = this.thorns.splice(index, 1);
-    this.scene.tweens.add({ targets: image, alpha: 0, scale: 0.4, duration: 120, onComplete: () => image.destroy() });
+    this.scene.tweens.add({ targets: image, alpha: 0, scale: 0.2, duration: 120, onComplete: () => image.destroy() });
   }
 }

@@ -39,7 +39,6 @@ export class Host extends Enemy<State> {
         body: { width: 14, height: 24 },
         // Em pontos do desenho novo, que tem dois por unidade.
         origin: { x: 64, y: 78 },
-        detail: DETAIL,
         headroom: 36,
       },
       'patrol',

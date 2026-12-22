@@ -1,14 +1,14 @@
 import * as Phaser from 'phaser';
 import { HOSPEDEIRO, INTOCADO, PlayerFrames } from '../art/characterArt';
 import { WATER_ACROSS } from '../art/chicoArt';
-import { createArt } from '../art/createArt';
-import { addImage } from '../art/imagens';
+import { SCENERY } from '../art/scenery';
+import { addImage, addStrip } from '../art/imagens';
 import { MaceioProps } from '../art/maceioArt';
 import { Props } from '../art/worldArt';
 import { audio } from '../audio/engine';
 import { Controls } from '../input/Controls';
 import { addText, COLORS, isInside } from '../ui/theme';
-import { addLight, backdrop } from '../world/Ambience';
+import { addLight } from '../world/Ambience';
 import { setUpCamera } from '../ui/view';
 
 /** Moldura do desenho; o texto fica embaixo. */
@@ -42,7 +42,7 @@ const PAGES: Page[] = [
   {
     text: 'O país inteiro acordou no Avesso.\nAqui o sol é um buraco, e o mar sobe pelo céu.',
     draw: (scene) => {
-      const { sky, far, near } = backdrop('maceio');
+      const { sky, far, near } = SCENERY.maceio;
       return [
         addImage(scene, 0, 0, sky).setOrigin(0),
         addImage(scene, 0, -14, far).setOrigin(0),
@@ -55,7 +55,7 @@ const PAGES: Page[] = [
     draw: (scene) => {
       const parts: Phaser.GameObjects.GameObject[] = [box(scene, 20, 10, 280, 84, 0x4a3a33), box(scene, 20, 94, 280, 20, 0x241a1a)];
       for (let i = 0; i < 40; i++) parts.push(box(scene, 22 + ((i * 83) % 270), 14 + ((i * 47) % 76), 5 + (i % 9), 1, i % 2 ? 0x3d2f2b : 0x5a4840));
-      [58, 92, 128].forEach((x, i) => parts.push(scene.add.image(x, 97, Props.shadow).setOrigin(0.5, 1).setScale(i === 2 ? 0.7 : 1).setFlipX(i === 1)));
+      [58, 92, 128].forEach((x, i) => parts.push(scene.add.image(x, 97, Props.shadow).setOrigin(0.5, 1).setScale(i === 2 ? 0.35 : 0.5).setFlipX(i === 1)));
       // Fogão com a panela ainda no fogo.
       parts.push(box(scene, 214, 66, 52, 32, 0x8d8a92), box(scene, 214, 66, 52, 2, 0xb8b5bc), box(scene, 222, 76, 36, 16, 0x1b1822));
       parts.push(box(scene, 226, 52, 26, 12, 0x3a3842), box(scene, 224, 51, 30, 2, 0x6d6a76), box(scene, 231, 64, 16, 2, 0xff9a3c));
@@ -78,14 +78,14 @@ const PAGES: Page[] = [
   {
     text: 'Você acorda numa jangada, perto da orla de Maceió.\nNão lembra das últimas semanas. Por dentro, silêncio.',
     draw: (scene) => {
-      const { sky, far } = backdrop('maceio');
+      const { sky, far } = SCENERY.maceio;
       return [
         addImage(scene, -20, 0, sky).setOrigin(0),
         addImage(scene, -60, -10, far).setOrigin(0),
         scene.add.image(250, 92, MaceioProps.chair).setOrigin(0.5, 1).setScale(0.2).setAlpha(0.7),
         addImage(scene, 150, 104, MaceioProps.raft).setOrigin(0.5, 1),
         addImage(scene, 151, 97, INTOCADO, PlayerFrames.dead).setOrigin(0.5, 1),
-        scene.add.tileSprite(20, 98, 280, 16, WATER_ACROSS).setOrigin(0).setAlpha(0.92),
+        addStrip(scene, 20, 98, 280, 16, WATER_ACROSS).setAlpha(0.92),
       ];
     },
   },
@@ -109,7 +109,6 @@ export class IntroScene extends Phaser.Scene {
     setUpCamera(this);
     this.page = this.shown = 0;
     this.busy = false;
-    createArt(this);
     this.controls = new Controls(this, false);
     // Faixas em volta do quadro, por cima do que o desenho deixar passar.
     const { x, y, width, height } = VIEW;

@@ -1,5 +1,4 @@
 import * as Phaser from 'phaser';
-import { createArt } from '../art/createArt';
 import type { NpcId } from '../art/maceioArt';
 import { audio } from '../audio/engine';
 import type { TrackName } from '../audio/music';
@@ -7,7 +6,7 @@ import { Player, PLAYER_FEET } from '../entities/Player';
 import { BOSS_ORDER, BOSSES, type BossId } from '../entities/Boss';
 import { Stain } from '../entities/Stain';
 import { Controls } from '../input/Controls';
-import { MEMORY_REWARD, type Progress } from '../systems/Progress';
+import { FRAGMENTS_FOUND, MEMORY_REWARD, type Progress } from '../systems/Progress';
 import { AMULET_ORDER, AMULETS, DAMAGE_PER_WEAPON_LEVEL, forgeCost, FRAGMENT, MAX_WEAPON_LEVEL, MEMORIES } from '../systems/Items';
 import { loadProgress, saveProgress } from '../systems/Save';
 import { STARTERS, WEAPONS, type StarterId } from '../systems/Weapons';
@@ -81,7 +80,6 @@ export class GameScene extends Phaser.Scene {
     this.hitStop = this.deadTime = 0;
     this.progress = loadProgress();
 
-    createArt(this);
     this.ambience = new Ambience(this);
     this.player = new Player(this, 0, 0, this.progress);
     this.stain = new Stain(this);
@@ -246,7 +244,7 @@ export class GameScene extends Phaser.Scene {
     if (result) {
       this.showHit(result === 'critical', breaksPoise, hitStop);
       this.player.mend();
-      this.player.endShot();
+      this.player.landShot();
     }
     if (boss.phaseTwo) audio.setIntensity(1.06);
     if (boss.health === 0) {
@@ -289,7 +287,7 @@ export class GameScene extends Phaser.Scene {
     for (const enemy of this.room.enemies) {
       enemy.update(this.player, delta);
       const result = enemy.tryTakeHit(this.player, this.progress.damage, breaksPoise);
-      if (result) this.player.endShot();
+      if (result) this.player.landShot();
       if (result === 'hit' || result === 'critical') this.player.mend();
       if (result === 'hit' || result === 'critical') this.showHit(result === 'critical', breaksPoise, hitStop);
       else if (result) {
@@ -741,6 +739,11 @@ export class GameScene extends Phaser.Scene {
         this.progress.addAmulet(id);
         audio.play('nivel');
         this.showBanner(`${AMULETS[id].name}\n${AMULETS[id].effect}`, 3000);
+        saveProgress(this.progress);
+      } else if (treasure.kind === 'fragmentos') {
+        this.progress.fragments += FRAGMENTS_FOUND;
+        audio.play('nivel');
+        this.showBanner(`${FRAGMENTS_FOUND} Fragmentos do Avesso\nA Ferreira melhora armas com eles`, 3000);
         saveProgress(this.progress);
       } else {
         this.player.flasks++;

@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { Frames, VAQUEIRO } from '../art/vaqueiroArt';
+import { VAQUEIRO, VaqueiroFrames as Frames } from '../art/sertaoArt';
 import { audio } from '../audio/engine';
 import type { Boss } from './Boss';
 import { PARRY, showWarning, WARNING_COLOR } from './Enemy';
@@ -61,9 +61,9 @@ export class Vaqueiro implements Boss {
     x: number,
     private readonly floor: number,
   ) {
-    this.sprite = scene.add.sprite(x, floor - 34, VAQUEIRO, Frames.walk[0]).setDepth(8).setFlipX(true);
+    this.sprite = scene.add.sprite(x, floor - 34, VAQUEIRO, Frames.walk[0]).setScale(1 / DETAIL).setDepth(8).setFlipX(true);
     scene.physics.add.existing(this.sprite);
-    this.body.setSize(44, 34, false).setOffset(14, 33);
+    this.body.setSize(44 * DETAIL, 34 * DETAIL, false).setOffset(14 * DETAIL, 33 * DETAIL);
     this.rope = scene.add.rectangle(x, floor - 10, 1, 2, 0xc9ab70).setDepth(9).setVisible(false);
     this.warning = scene.add
       .text(x, floor, '!', { resolution: DETAIL, fontFamily: 'monospace', fontSize: '16px', color: WARNING_COLOR, fontStyle: 'bold' })

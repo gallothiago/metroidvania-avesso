@@ -14,6 +14,12 @@ PALETA = np.array(json.loads((AQUI / "paleta.json").read_text()), float)
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16
 
 
+def mais_tons(*cores):
+    """Acrescenta tons à paleta, para as regiões que pedem verdes ou azuis que ela não tem."""
+    global PALETA
+    PALETA = np.vstack([PALETA, [cor(c) for c in cores]])
+
+
 def cor(h):
     return np.array([int(h[i : i + 2], 16) for i in (1, 3, 5)], float)
 
@@ -83,6 +89,37 @@ class Tela:
             t += a
             a *= 0.5
         return out / t
+
+    def rachaduras(self, n, seed=1, sx=1.0, sy=1.0, alto=None):
+        """Placas de barro ou pedra: distância até a rachadura mais próxima e o número de cada placa.
+
+        Com `alto`, o desenho também se repete na vertical a cada tantos pontos.
+        """
+        r = np.random.default_rng(seed)
+        px, py = r.random(n) * self.w, r.random(n) * (alto or self.h)
+        d1 = np.full((self.h, self.w), 1e9)
+        d2, quem = d1.copy(), np.zeros((self.h, self.w), int)
+        torto = (self.fbm(24, 24, 3, seed + 1) - 0.5) * 10 if not alto else 0
+        for k in range(n):
+            dx = np.abs(self.X + torto - px[k])
+            dx = np.minimum(dx, self.w - dx) if self.volta else dx
+            dy = np.abs(self.Y - py[k])
+            dy = np.minimum(dy % alto, alto - dy % alto) if alto else dy
+            d = np.hypot(dx * sx, dy * sy)
+            mais = d < d1
+            d2 = np.where(mais, d1, np.minimum(d2, d))
+            quem = np.where(mais, k, quem)
+            d1 = np.where(mais, d, d1)
+        return d2 - d1, quem
+
+    def emenda(self, sobra):
+        """Corta as últimas `sobra` linhas e as mistura com as primeiras, para repetir na vertical sem emenda."""
+        h = self.h - sobra
+        m = (self.fbm(12, 12, 3, 99)[:sobra] * 0.5 + 0.25) > (self.Y[:sobra] / sobra)
+        for a in (self.C, self.A):
+            a[:sobra][m] = a[h : h + sobra][m]
+        self.C, self.A = self.C[:h], self.A[:h]
+        self.h, self.Y, self.X = h, self.Y[:h], self.X[:h]
 
     def rel(self, x0):
         """Distância horizontal até x0, dando a volta quando o quadro se repete."""

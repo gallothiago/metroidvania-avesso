@@ -58,7 +58,7 @@ export class Voador extends Enemy<State> {
   ) {
     const stats: VoadorStats = VOADORES[kind];
     const { texture, maxHealth, reward, body } = stats;
-    const origin = kind === 'arara' ? { x: 23, y: 20 } : { x: 18, y: 14 };
+    const origin = kind === 'arara' ? { x: 46, y: 40 } : { x: 36, y: 28 };
     super(scene, spot, { texture, maxHealth, reward, body, origin, headroom: 18 }, 'idle');
     this.stats = stats;
     this.body.setAllowGravity(false);

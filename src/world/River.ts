@@ -1,5 +1,7 @@
 import * as Phaser from 'phaser';
 import { WATER_ACROSS, WATER_DEEP, WATER_UP } from '../art/chicoArt';
+import { addStrip } from '../art/imagens';
+import { DETAIL } from '../ui/view';
 import { TILE, type Current } from './rooms';
 
 /** Todos os números das correntezas. Tempos em milissegundos, velocidades em pixels por segundo. */
@@ -27,11 +29,7 @@ export class River {
       const area = new Phaser.Geom.Rectangle(col * TILE, row * TILE, width * TILE, height * TILE);
       // A água rasa fica um pouco abaixo da borda, para mostrar a superfície.
       const top = kind === 'corre' ? 4 : 0;
-      const water = scene.add
-        .tileSprite(area.x, area.y + top, area.width, area.height - top, TEXTURES[kind])
-        .setOrigin(0)
-        .setAlpha(ALPHAS[kind])
-        .setDepth(13);
+      const water = addStrip(scene, area.x, area.y + top, area.width, area.height - top, TEXTURES[kind]).setAlpha(ALPHAS[kind]).setDepth(13);
       return { area, kind, water };
     });
     const deep = currents.filter((c) => c.kind === 'funda');
@@ -51,11 +49,11 @@ export class River {
 
   update(delta: number): void {
     this.time += delta;
-    const seconds = delta / 1000;
+    const step = (delta / 1000) * DETAIL;
     for (const { kind, water } of this.parts) {
-      if (kind === 'funda') water.tilePositionX += 6 * seconds;
-      else if (kind === 'sobe') water.tilePositionY += RIVER.lift * 0.8 * seconds;
-      else water.tilePositionX -= this.direction * RIVER.push * 1.3 * seconds;
+      if (kind === 'funda') water.tilePositionX += 6 * step;
+      else if (kind === 'sobe') water.tilePositionY += RIVER.lift * 0.8 * step;
+      else water.tilePositionX -= this.direction * RIVER.push * 1.3 * step;
     }
   }
 

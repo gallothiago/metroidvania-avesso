@@ -58,6 +58,8 @@ export interface RoomData {
   door?: Door;
   /** Arma escondida na sala, no lugar do T. */
   weapon?: WeaponId;
+  /** Parede do fundo das salas fechadas, e a linha onde ela começa. */
+  wall?: { art: string; from?: number };
 }
 
 export const TILE = 16;
@@ -73,6 +75,7 @@ export const TILE = 16;
  *   R  Remeiro (Velho Chico) Z  Arara Oca (voa)      X  Piranha (só dentro da água funda)
  *   O  lembrança (Saudade extra, uma vez só)
  *   F  Frasco de Luz extra (uma vez só)
+ *   D  punhado de Fragmentos do Avesso (uma vez só)
  *   t  árvore seca   x  ossada   s  sombra de alguém apagado (enfeites)
  *   I  amuleto escondido (uma vez só)
  *   Maceió: C cadeira gigante   f farol   q coqueiro torto   p piscina natural   J jangada
@@ -181,6 +184,7 @@ export const ROOMS: Record<RoomId, RoomData> = {
   garganta: {
     name: 'Garganta de Sal',
     weapon: 'forcado',
+    wall: { art: 'sertao-parede' },
     map: [
       '######################',
       '#....................#',
@@ -267,6 +271,7 @@ export const ROOMS: Record<RoomId, RoomData> = {
   },
   casa: {
     name: 'Casa de Farinha',
+    wall: { art: 'sertao-casa' },
     map: [
       '#########....##################...######',
       '#########....##################...######',
@@ -288,6 +293,7 @@ export const ROOMS: Record<RoomId, RoomData> = {
   },
   cacimba: {
     name: 'Cacimba Funda',
+    wall: { art: 'sertao-parede' },
     map: [
       '########################',
       '#......................#',
@@ -354,6 +360,7 @@ export const ROOMS: Record<RoomId, RoomData> = {
   mastros: {
     name: 'Barcos nas Árvores',
     region: 'chico',
+    wall: { art: 'chico-parede' },
     map: [
       '###---##...###############',
       '#........................#',
@@ -427,6 +434,7 @@ export const ROOMS: Record<RoomId, RoomData> = {
   igreja: {
     name: 'Igreja Afundada',
     region: 'chico',
+    wall: { art: 'chico-igreja', from: 5 },
     map: [
       '..................................',
       '..................................',
@@ -532,7 +540,7 @@ export const ROOMS: Record<RoomId, RoomData> = {
   mercado: {
     name: 'Mercado do Jaraguá',
     region: 'maceio',
-    weapon: 'facao',
+    wall: { art: 'maceio-mercado' },
     map: [
       '##############################',
       '#............................#',
@@ -542,7 +550,7 @@ export const ROOMS: Record<RoomId, RoomData> = {
       '#....................---.....#',
       '#...............----.........#',
       '#............................#',
-      '#.B...s..x......H...s..H...T.#',
+      '#.B...s..x......H...s..H...D.#',
       '##############################',
       '##############################',
       '##############################',
@@ -552,7 +560,6 @@ export const ROOMS: Record<RoomId, RoomData> = {
   },
   salina: {
     name: 'Salina Branca',
-    weapon: 'enxada',
     map: [
       '..........................................',
       '..........................................',
@@ -560,7 +567,7 @@ export const ROOMS: Record<RoomId, RoomData> = {
       '..........................................',
       '..........................................',
       '...............----.......................',
-      '...................................T......',
+      '...................................D......',
       '.................................-----....',
       '..s..x.....E......x........H.........c.s..',
       '############....######....################',
@@ -639,7 +646,7 @@ export const ROOMS: Record<RoomId, RoomData> = {
   },
   gruta: {
     name: 'Gruta dos Ossos',
-    weapon: 'faca',
+    wall: { art: 'sertao-parede' },
     map: [
       '########################################',
       '########################################',
@@ -649,7 +656,7 @@ export const ROOMS: Record<RoomId, RoomData> = {
       '...................----.................',
       '..............O.........................',
       '...........------.......................',
-      '....x...s.........P..x....T.......H...x.',
+      '....x...s.........P..x....D.......H...x.',
       '########################################',
       '########################################',
       '########################################',
@@ -662,6 +669,7 @@ export const ROOMS: Record<RoomId, RoomData> = {
   mina: {
     name: 'Mina de Gesso',
     weapon: 'espadao',
+    wall: { art: 'sertao-parede' },
     map: [
       '##############################################',
       '##############################################',
@@ -712,6 +720,7 @@ export const ROOMS: Record<RoomId, RoomData> = {
     name: 'Galeria Inundada',
     region: 'chico',
     weapon: 'arpao',
+    wall: { art: 'chico-parede' },
     map: [
       '############################################',
       '#..........##..............##..............#',
@@ -739,7 +748,8 @@ export const ROOMS: Record<RoomId, RoomData> = {
   cachoeira: {
     name: 'Cachoeira ao Contrário',
     region: 'chico',
-    weapon: 'alfaia',
+    weapon: 'faca',
+    wall: { art: 'chico-parede' },
     map: [
       '###---##...###############',
       '#........................#',
@@ -863,6 +873,7 @@ export const ROOMS: Record<RoomId, RoomData> = {
     name: 'Maloca Vazia',
     region: 'amazonia',
     weapon: 'peixeiras',
+    wall: { art: 'amazonia-maloca' },
     map: [
       '###########......###########',
       '######................######',
@@ -883,6 +894,7 @@ export const ROOMS: Record<RoomId, RoomData> = {
   igarape: {
     name: 'Igarapé Suspenso',
     region: 'amazonia',
+    wall: { art: 'amazonia-parede' },
     map: [
       '############################################',
       '#..........................................#',
@@ -921,6 +933,7 @@ export const ROOMS: Record<RoomId, RoomData> = {
     name: 'Copa das Vozes',
     region: 'amazonia',
     weapon: 'arco',
+    wall: { art: 'amazonia-parede' },
     map: [
       '############################',
       '#..........................#',

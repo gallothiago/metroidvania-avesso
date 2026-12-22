@@ -11,6 +11,13 @@ const FRAMES: Record<string, { frameWidth: number; frameHeight: number }> = {
   hospedeiro: { frameWidth: 128, frameHeight: 108 },
   moradores: { frameWidth: 88, frameHeight: 88 },
   frasco: { frameWidth: 20, frameHeight: 26 },
+  espinheiro: { frameWidth: 88, frameHeight: 100 },
+  porteiro: { frameWidth: 200, frameHeight: 128 },
+  vaqueiro: { frameWidth: 144, frameHeight: 136 },
+  remeiro: { frameWidth: 224, frameHeight: 144 },
+  'carranca-viva': { frameWidth: 384, frameHeight: 248 },
+  'arara-oca': { frameWidth: 96, frameHeight: 80 },
+  piranha: { frameWidth: 72, frameHeight: 56 },
 };
 
 export function loadImages(scene: Phaser.Scene): void {

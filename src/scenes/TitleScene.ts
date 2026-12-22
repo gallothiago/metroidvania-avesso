@@ -1,8 +1,8 @@
 import * as Phaser from 'phaser';
 import { INTOCADO } from '../art/characterArt';
-import { createArt } from '../art/createArt';
+import { SCENERY } from '../art/scenery';
 import { addImage, addStrip } from '../art/imagens';
-import { MACEIO, MaceioProps } from '../art/maceioArt';
+import { MaceioProps } from '../art/maceioArt';
 import { LANTERN, Props } from '../art/worldArt';
 import { audio } from '../audio/engine';
 import { Controls } from '../input/Controls';
@@ -40,7 +40,6 @@ export class TitleScene extends Phaser.Scene {
     setUpCamera(this);
     this.selected = 0;
     this.confirmingNew = this.leaving = false;
-    createArt(this);
     this.ambience = new Ambience(this);
     this.ambience.setRegion('maceio');
     this.ambience.setWide(true);
@@ -124,8 +123,8 @@ export class TitleScene extends Phaser.Scene {
   private drawShore(): void {
     // O chão desce um pouco mais que no jogo, para a cadeira caber inteira.
     const floor = 160;
-    addStrip(this, 0, floor - 30, 320, 32, MACEIO.railing).setDepth(-2);
-    addStrip(this, 0, floor, 320, 20, MACEIO.ground);
+    addStrip(this, 0, floor - 30, 320, 32, 'maceio-balaustrada').setDepth(-2);
+    addStrip(this, 0, floor, 320, 20, SCENERY.maceio.ground);
     const chair = { x: 238, y: floor + 3 };
     addImage(this, chair.x, chair.y, MaceioProps.chair).setOrigin(0.5, 1).setDepth(1);
     const seat = chair.y - 52;

@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { loadImages } from '../art/imagens';
+import { createBlocks } from '../art/worldArt';
 
 /** Carrega as imagens, que já vêm dentro do próprio jogo, e passa para a primeira tela. */
 export class BootScene extends Phaser.Scene {
@@ -12,6 +13,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
+    createBlocks(this);
     this.scene.start(this.first);
   }
 }

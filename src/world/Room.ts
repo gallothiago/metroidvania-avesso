@@ -12,15 +12,16 @@ import { Voador } from '../entities/Voador';
 import { WeaponPickup } from '../entities/WeaponPickup';
 import { FLASK } from '../art/characterArt';
 import type { AmuletId } from '../systems/Items';
-import { FLASK_KEY, type Progress } from '../systems/Progress';
+import { FLASK_KEY, FRAGMENTS_KEY, type Progress } from '../systems/Progress';
 import { River } from './River';
 import { ROOMS, TILE, type Exit, type Region, type RoomId, type TilePosition } from './rooms';
 import { addImage, addStrip } from '../art/imagens';
 import { noise } from '../art/sheet';
-import { GROUND, MACEIO, MaceioProps, NPC, NpcFrames, type NpcId } from '../art/maceioArt';
+import { MaceioProps, NPC, NpcFrames, type NpcId } from '../art/maceioArt';
+import { GROUND_COLUMNS, SCENERY, SHALLOW_ROWS } from '../art/scenery';
 import { AmazoniaProps } from '../art/amazoniaArt';
 import { ChicoProps } from '../art/chicoArt';
-import { LANTERN, Props, SOLID_TILES, Tiles, TILESETS } from '../art/worldArt';
+import { BLOCKS, LANTERN, Props } from '../art/worldArt';
 import { DETAIL } from '../ui/view';
 import { addLight } from './Ambience';
 
@@ -32,7 +33,7 @@ export interface Point {
 /** Algo que se recolhe uma vez só: lembrança ou Frasco de Luz extra. */
 export interface Treasure extends Point {
   key: string;
-  kind: 'lembranca' | 'frasco' | 'amuleto';
+  kind: 'lembranca' | 'frasco' | 'amuleto' | 'fragmentos';
   /** Qual amuleto, quando é um. */
   amulet?: AmuletId;
   parts: (Phaser.GameObjects.Shape | Phaser.GameObjects.Image)[];
@@ -43,8 +44,11 @@ const NPC_SYMBOLS: Record<string, NpcId> = { 1: 'ferreira', 2: 'mercador', 3: 'c
 /** Cor do fundo dos abismos. */
 const PIT_SHADES: Record<Region, number> = { maceio: 0x0b0608, sertao: 0x0b0608, chico: 0x03181e, amazonia: 0x040a05 };
 
-/** O calçadão tem espessura: quem pisa nele fica um pouco para dentro do desenho. */
+/** O chão tem espessura: quem pisa nele fica um pouco para dentro do desenho. */
 const PAVEMENT = 2;
+/** Blocos do mapa que segura os corpos. */
+const SOLID = 0;
+const PLATFORM = 1;
 /** Pontos por segundo que a névoa rasteira anda. */
 const MIST_SPEED = 9;
 
@@ -74,8 +78,8 @@ export class Room {
   private readonly map: string[];
   private readonly layer: Phaser.Tilemaps.TilemapLayer;
   private readonly tilemap: Phaser.Tilemaps.Tilemap;
-  /** Desenho novo do chão, por cima do mapa que segura os corpos. */
-  private groundMap: Phaser.Tilemaps.Tilemap | null = null;
+  /** Desenho do chão e do que pende ou brota dele. O mapa de cima só segura os corpos. */
+  private readonly drawnMaps: Phaser.Tilemaps.Tilemap[] = [];
   private readonly props: Phaser.GameObjects.GameObject[] = [];
   private readonly colliders: Phaser.Physics.Arcade.Collider[] = [];
 
@@ -94,14 +98,14 @@ export class Room {
     this.height = map.length * TILE;
 
     this.tilemap = scene.make.tilemap({ data: this.tileData(), tileWidth: TILE, tileHeight: TILE });
-    this.layer = this.tilemap.createLayer(0, this.tilemap.addTilesetImage(TILESETS[region])!, 0, 0) as Phaser.Tilemaps.TilemapLayer;
-    this.layer.setCollision([...SOLID_TILES, ...Tiles.platform]);
+    this.layer = this.tilemap.createLayer(0, this.tilemap.addTilesetImage(BLOCKS)!, 0, 0) as Phaser.Tilemaps.TilemapLayer;
+    this.layer.setVisible(false).setCollision([SOLID, PLATFORM]);
     this.layer.forEachTile((tile) => {
       // Plataformas finas só seguram quem cai nelas.
-      if ((Tiles.platform as readonly number[]).includes(tile.index)) tile.setCollision(false, false, true, false);
+      if (tile.index === PLATFORM) tile.setCollision(false, false, true, false);
     });
 
-    if (region === 'maceio') this.dressShore();
+    this.dress();
     map.forEach((line, row) => [...line].forEach((symbol, col) => this.addProp(symbol, { col, row }, progress, defeated)));
 
     this.darkenPits();
@@ -172,7 +176,7 @@ export class Room {
     if (!gate) return;
     this.gate = null;
     this.scene.physics.world.disable(gate);
-    this.scene.tweens.add({ targets: gate, y: gate.y - gate.height, duration: 700, ease: 'Quad.easeIn' });
+    this.scene.tweens.add({ targets: gate, y: gate.y - gate.displayHeight, duration: 700, ease: 'Quad.easeIn' });
   }
 
   destroy(): void {
@@ -184,43 +188,42 @@ export class Room {
     this.scene.tweens.killTweensOf(this.props);
     this.props.forEach((p) => p.destroy());
     this.tilemap.destroy();
-    this.groundMap?.destroy();
+    this.drawnMaps.forEach((m) => m.destroy());
   }
 
   private tileData(): number[][] {
-    return this.map.map((line, row) =>
-      [...line].map((symbol, col) => {
-        const pick = (tiles: readonly number[]) => tiles[Math.floor(noise(col, row) * tiles.length)];
-        if (symbol === '-') return pick(Tiles.platform);
-        if (symbol !== '#') return -1;
-        if (row >= 1 && this.map[row - 1][col] !== '#') return pick(Tiles.surface);
-        // O osso enterrado é raro; as camadas de baixo somem no escuro.
-        // Debaixo de um degrau, vale a altura do chão ao lado.
-        const shallow = [-1, 0, 1].some((side) => row >= 2 && (this.map[row - 2][col + side] ?? '#') !== '#');
-        if (!shallow) return Tiles.deep[0];
-        return noise(col, row) > 0.96 ? Tiles.earth[2] : pick(Tiles.earth.slice(0, 2));
-      }),
-    );
+    return this.map.map((line) => [...line].map((symbol) => (symbol === '#' ? SOLID : symbol === '-' ? PLATFORM : -1)));
   }
 
-  /** Troca o chão de blocos pelo desenho novo, e põe balaustrada e névoa, ou a parede do mercado. */
-  private dressShore(): void {
+  /** Desenha o chão, o que pende e brota dele, a parede das salas fechadas e a névoa. */
+  private dress(): void {
     const { scene, map, width, height } = this;
+    const { ground, edge, mist, railing, rows } = SCENERY[this.region];
+    const { wall } = ROOMS[this.id];
     const solid = (row: number, col: number) => (map[row]?.[col] ?? '#') === '#';
-    const tiles = map.map((line, row) =>
-      [...line].map((symbol, col) => {
-        const column = col % GROUND.columns;
-        if (symbol === '-') return GROUND.platform * GROUND.columns + column;
-        if (symbol !== '#') return -1;
-        let depth = 0;
-        while (depth < GROUND.deepest && solid(row - depth - 1, col)) depth++;
-        return depth * GROUND.columns + column;
-      }),
-    );
-    this.layer.setVisible(false);
+    const empty = (row: number, col: number) => !solid(row, col) && map[row][col] !== '-';
     const size = TILE * DETAIL;
-    this.groundMap = scene.make.tilemap({ data: tiles, tileWidth: size, tileHeight: size });
-    this.groundMap.createLayer(0, this.groundMap.addTilesetImage(MACEIO.ground)!, 0, -PAVEMENT)!.setScale(1 / DETAIL);
+    /** Uma camada de desenho, com a linha da imagem que vai em cada bloco. */
+    const draw = (pick: (row: number, col: number) => number | undefined, depth = 0) => {
+      const data = map.map((line, row) =>
+        [...line].map((_, col) => {
+          const picked = pick(row, col);
+          return picked === undefined ? -1 : picked * GROUND_COLUMNS + (col % GROUND_COLUMNS);
+        }),
+      );
+      const drawn = scene.make.tilemap({ data, tileWidth: size, tileHeight: size });
+      drawn.createLayer(0, drawn.addTilesetImage(ground)!, 0, -PAVEMENT)!.setScale(1 / DETAIL).setDepth(depth);
+      this.drawnMaps.push(drawn);
+    };
+    draw((row, col) => {
+      if (map[row][col] === '-') return rows.platform;
+      if (!solid(row, col)) return undefined;
+      let depth = 0;
+      while (depth < SHALLOW_ROWS && solid(row - depth - 1, col)) depth++;
+      return depth < SHALLOW_ROWS ? depth : rows.deep[row % rows.deep.length];
+    });
+    if (rows.hanging !== undefined) draw((row, col) => (row > 0 && solid(row - 1, col) && empty(row, col) ? rows.hanging : undefined));
+    if (rows.sprouts !== undefined) draw((row, col) => (row < map.length - 1 && solid(row + 1, col) && empty(row, col) ? rows.sprouts : undefined), 2);
     // Fecha a fresta que sobra embaixo quando o desenho sobe.
     this.props.push(scene.add.rectangle(0, height - PAVEMENT, width, PAVEMENT, 0x07060d).setOrigin(0).setDepth(-1));
 
@@ -229,17 +232,19 @@ export class Room {
         if (symbol !== '#') return;
         for (const side of [-1, 1]) {
           if (solid(row, col + side)) continue;
-          const edge = addImage(scene, (col + (side > 0 ? 1 : 0)) * TILE, row * TILE - PAVEMENT, MACEIO.edge);
-          this.props.push(edge.setOrigin(side > 0 ? 1 : 0, 0).setFlipX(side > 0));
+          const image = addImage(scene, (col + (side > 0 ? 1 : 0)) * TILE, row * TILE - PAVEMENT, edge);
+          this.props.push(image.setOrigin(side > 0 ? 1 : 0, 0).setFlipX(side > 0));
         }
       }),
     );
 
-    const floor = (map.findIndex((line, row) => row > 0 && line.startsWith('##'))) * TILE;
-    const indoors = map[0][0] === '#';
-    if (indoors) this.props.push(addStrip(scene, 0, 0, width, 9 * TILE, MACEIO.market).setDepth(-7));
-    else this.props.push(addStrip(scene, 0, floor - PAVEMENT - 30, width, 32, MACEIO.railing).setDepth(-7));
-    this.mist = addStrip(scene, 0, floor - 25, width, 36, MACEIO.mist).setDepth(14);
+    const firm = map.map((line, row) => row > 0 && line.startsWith('##'));
+    const floor = (firm.lastIndexOf(false) + 1) * TILE;
+    if (wall) {
+      const top = (wall.from ?? 0) * TILE;
+      this.props.push(addStrip(scene, 0, top, width, floor - top, wall.art).setDepth(-7));
+    } else if (railing) this.props.push(addStrip(scene, 0, floor - PAVEMENT - 30, width, 32, railing).setDepth(-7));
+    this.mist = addStrip(scene, 0, floor - 25, width, 36, mist).setDepth(14);
     this.props.push(this.mist);
   }
 
@@ -336,6 +341,13 @@ export class Room {
         this.addTreasure({ x, y: floor - 10, key, kind: 'frasco' }, 0xffa648, addImage(scene, x, floor - 10, FLASK));
         break;
       }
+      case 'D': {
+        const key = `${FRAGMENTS_KEY}${this.id}`;
+        if (progress.memories.includes(key)) break;
+        const shard = scene.add.star(x, floor - 10, 5, 2, 7, 0xb8c4e0).setAngle(20);
+        this.addTreasure({ x, y: floor - 10, key, kind: 'fragmentos' }, 0xb8c4e0, shard);
+        break;
+      }
       case 'c':
         prop(Props.cactus, mirrored);
         this.props.push(addLight(scene, x, floor - 18, 0xff7a3c, 0.3, 0.55));
@@ -409,7 +421,7 @@ export class Room {
       case 'G':
         // O portão ocupa três linhas, mas é uma peça só, criada na primeira.
         if (progress.shortcutOpen || this.map[at.row - 1]?.[at.col] === 'G') break;
-        this.gate = scene.add.image(x, at.row * TILE + 24, Props.gate).setDepth(-1);
+        this.gate = addImage(scene, x, at.row * TILE + 24, Props.gate).setDepth(-1);
         this.props.push(this.gate);
         scene.physics.add.existing(this.gate, true);
         break;

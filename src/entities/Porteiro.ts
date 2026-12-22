@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { PORTEIRO, PorteiroFrames } from '../art/sertaoEnemyArt';
+import { PORTEIRO, PorteiroFrames } from '../art/sertaoArt';
 import { audio } from '../audio/engine';
 import { Enemy, type EnemySpot } from './Enemy';
 import { bodyArea } from './geometry';
@@ -40,7 +40,7 @@ export class Porteiro extends Enemy<State> {
         maxHealth: PORTEIRO_STATS.maxHealth,
         reward: PORTEIRO_STATS.reward,
         body: { width: 20, height: 34 },
-        origin: { x: 50, y: 45 },
+        origin: { x: 100, y: 89 },
         headroom: 43,
       },
       'patrol',

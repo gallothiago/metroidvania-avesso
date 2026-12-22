@@ -19,6 +19,9 @@ export const MEMORY_REWARD = 150;
 const BASE = { health: 100, stamina: 100, flasks: 3 };
 /** Começo da chave dos frascos extras em `memories`. */
 export const FLASK_KEY = 'frasco:';
+/** Começo da chave dos punhados de fragmentos em `memories`, e quantos vêm em cada um. */
+export const FRAGMENTS_KEY = 'fragmentos:';
+export const FRAGMENTS_FOUND = 3;
 const FLASK_HEAL = 45;
 const PER_POINT = { health: 15, stamina: 12 };
 

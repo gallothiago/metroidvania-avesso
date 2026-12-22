@@ -5,7 +5,7 @@ import { audio } from '../audio/engine';
 import type { Controls } from '../input/Controls';
 import { AMULET_ORDER, AMULET_SLOTS, AMULETS, FRAGMENT, MEMORIES } from '../systems/Items';
 import type { Progress } from '../systems/Progress';
-import { FLASK_KEY } from '../systems/Progress';
+import { FRAGMENTS_KEY, FLASK_KEY } from '../systems/Progress';
 import { WEAPON_ORDER, WEAPONS, type WeaponId } from '../systems/Weapons';
 import { controlsHelp } from './help';
 import { addLayer, addPanel, addText, COLORS, isInside } from './theme';
@@ -235,7 +235,7 @@ export class CharacterMenu {
         return rows;
       }
       case 'Memórias': {
-        const found = p.memories.filter((key) => !key.startsWith(FLASK_KEY));
+        const found = p.memories.filter((key) => ![FLASK_KEY, FRAGMENTS_KEY].some((start) => key.startsWith(start)));
         const total = Object.keys(MEMORIES).length;
         if (found.length === 0) {
           return [{ label: 'Nenhuma ainda', title: `Memórias: 0 de ${total}`, text: 'Quem foi apagado deixou lembranças pelo caminho. Elas brilham em roxo.' }];

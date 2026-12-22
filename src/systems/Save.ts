@@ -1,8 +1,13 @@
 import type { RoomId } from '../world/rooms';
 import { Progress } from './Progress';
+import type { WeaponId } from './Weapons';
 
 const KEY = 'metroidvania-avesso:save';
 const VERSION = 1;
+
+/** Armas que se juntaram a outras quando passaram de dezoito para quinze. */
+const MERGED: Record<string, WeaponId> = { facao: 'faca', alfaia: 'marreta', enxada: 'borduna' };
+const currentWeapon = (id: string): WeaponId => MERGED[id] ?? (id as WeaponId);
 
 /** Grava o progresso neste navegador. Se ele bloquear o armazenamento, o jogo segue sem salvar. */
 export function saveProgress(p: Progress): void {
@@ -37,9 +42,10 @@ export function loadProgress(): Progress {
     progress.lampRoom = data.lampRoom ?? 'pouso';
     if (data.starter) {
       progress.starter = data.starter;
-      progress.weapons.push(...data.weapons);
-      progress.equipped = data.equipped;
-      progress.spare = data.spare ?? null;
+      progress.weapons.push(...new Set<WeaponId>(data.weapons.map(currentWeapon)));
+      progress.equipped = currentWeapon(data.equipped);
+      const spare = data.spare ? currentWeapon(data.spare) : null;
+      progress.spare = spare === progress.equipped ? (progress.weapons.find((id) => id !== spare) ?? null) : spare;
     }
     progress.memories.push(...(data.memories ?? []));
     progress.lamps.push(...(data.lamps ?? [progress.lampRoom]).filter((room: RoomId) => !progress.lamps.includes(room)));
@@ -48,7 +54,10 @@ export function loadProgress(): Progress {
     progress.maps.push(...(data.maps ?? []));
     progress.visited.push(...(data.visited ?? progress.lamps));
     progress.fragments = data.fragments ?? 0;
-    Object.assign(progress.weaponLevels, data.weaponLevels);
+    for (const [old, level] of Object.entries<number>(data.weaponLevels ?? {})) {
+      const id = currentWeapon(old);
+      progress.weaponLevels[id] = Math.max(progress.weaponLevels[id], level);
+    }
     progress.amulets.push(...(data.amulets ?? []));
     progress.wornAmulets.push(...(data.wornAmulets ?? []));
     // Jogos da fase de testes, com as três armas liberadas, voltam à Ferreira para escolher uma.
