@@ -1,0 +1,60 @@
+import type { NpcId } from '../art/maceioArt';
+
+/** Quem mora no refúgio, o que diz e que serviço oferece. */
+export interface Resident {
+  name: string;
+  /** Conversas em ordem; a última se repete. */
+  talks: string[][];
+  service?: 'forja' | 'loja';
+}
+
+export const RESIDENTS: Record<NpcId, Resident> = {
+  ferreira: {
+    name: 'A Ferreira',
+    service: 'forja',
+    talks: [
+      [
+        'Você passou pela areia sem escutar nada por dentro, né? Então é Intocado. Faz tempo que não chega um.',
+        'Vim de Minas atrás de emprego e acabei com um forno num quiosque. O ferro daqui já não obedece, mas eu insisto.',
+        'Me traga Fragmentos do Avesso e um pouco de Saudade. Eu deixo sua arma mais afiada do que ela tem direito de ser.',
+      ],
+      ['Bora ver essa arma.'],
+    ],
+  },
+  mercador: {
+    name: 'O Mercador',
+    service: 'loja',
+    talks: [
+      [
+        'Freguês! Chegue, chegue. Tudo aqui já foi de alguém, e ninguém voltou para reclamar.',
+        'Aceito Saudade. É a única moeda que ainda pesa no bolso.',
+      ],
+      ['Olhar não custa nada. Lembrar, sim.'],
+    ],
+  },
+  cartografa: {
+    name: 'A Cartógrafa',
+    talks: [
+      [
+        'O Avesso dobrou o país feito papel. Pela saída da direita, você pisa no Sertão em dois minutos. Antes eram horas de estrada.',
+        'Depois do Chão Rachado, siga pela Garganta de Sal. No alto dela mora o Vaqueiro. No fundo, o caminho desce até o Velho Chico.',
+        'E acenda todo Candeeiro que achar. As jangadas só sabem voltar para onde há luz.',
+      ],
+      ['Risquei três mapas hoje. Os três já estão errados.'],
+    ],
+  },
+  radio: {
+    name: 'A Voz da Rádio',
+    talks: [
+      [
+        '“...boa noite, Maceió, se ainda for noite. Aqui é a sua rádio, falando de lugar nenhum.”',
+        '“No Alto do Sol Preto, um vaqueiro continua tocando um boi feito de chuva seca. Quem ouvir o aboio, não responda.”',
+      ],
+      [
+        '“Trânsito: o Rio São Francisco segue correndo ao contrário. Motoristas, deem preferência aos barcos.”',
+        '“A carranca de uma barqueira foi vista de olhos fechados. Os ouvintes pedem silêncio na região.”',
+      ],
+      ['“Previsão do tempo: não há previsão. Não há tempo. Fiquem perto da luz.”'],
+    ],
+  },
+};

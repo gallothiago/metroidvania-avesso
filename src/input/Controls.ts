@@ -1,20 +1,28 @@
 import * as Phaser from 'phaser';
 
 export type CombatAction = 'jump' | 'attack' | 'dodge' | 'flask' | 'parry' | 'drop';
-export type Action = CombatAction | 'swap' | 'weapon1' | 'weapon2' | 'weapon3' | 'mute' | 'interact' | 'confirm' | 'up' | 'down';
+export type Action = CombatAction | 'swap' | 'weapon1' | 'weapon2' | 'weapon3' | 'mute' | 'menu' | 'interact' | 'confirm' | 'up' | 'down' | 'left' | 'right';
 type Button = CombatAction | 'swap' | 'interact' | 'left' | 'right';
 
 const DEADZONE = 0.3;
 /** Para descer, o analógico precisa ir bem para baixo, e não só um pouco torto. */
 const STICK_DOWN = 0.6;
 const BUTTON_RADIUS = 21;
-const ACTIONS: Action[] = ['jump', 'attack', 'dodge', 'flask', 'parry', 'drop', 'swap', 'weapon1', 'weapon2', 'weapon3', 'mute', 'interact', 'confirm', 'up', 'down'];
+const ACTIONS: Action[] = ['jump', 'attack', 'dodge', 'flask', 'parry', 'drop', 'swap', 'weapon1', 'weapon2', 'weapon3', 'mute', 'menu', 'interact', 'confirm', 'up', 'down', 'left', 'right'];
 
 /** Canto do ícone de som, no alto à direita. */
-export const SOUND_ICON = { x: 306, y: 32, reach: 13 };
+export const SOUND_ICON = { x: 306, y: 32 };
+/** Ícone que abre a ficha do personagem, ao lado do som. */
+export const MENU_ICON = { x: 281, y: 32 };
+const ICON_REACH = 12;
 
-function isOverSoundIcon({ x, y }: { x: number; y: number }): boolean {
-  return Math.abs(x - SOUND_ICON.x) <= SOUND_ICON.reach && Math.abs(y - SOUND_ICON.y) <= SOUND_ICON.reach;
+interface Point {
+  x: number;
+  y: number;
+}
+
+function isOverIcon(icon: Point, { x, y }: Point): boolean {
+  return Math.abs(x - icon.x) <= ICON_REACH && Math.abs(y - icon.y) <= ICON_REACH;
 }
 
 interface TouchButton {
@@ -30,18 +38,28 @@ export class Controls {
   moveX = 0;
   /** Ações apertadas exatamente neste quadro. */
   readonly pressed = new Set<Action>();
+  /** Onde o dedo ou o mouse encostou exatamente neste quadro, ou null. Usado pelos menus. */
+  tap: Point | null = null;
 
+  /** Guardado por evento, porque uma batida rápida pode começar e acabar entre dois quadros. */
+  private nextTap: Point | null = null;
   private readonly held = new Set<Action>();
   private readonly keys: Record<string, Phaser.Input.Keyboard.Key>;
   private readonly touchButtons: TouchButton[] = [];
 
-  constructor(private readonly scene: Phaser.Scene) {
-    this.keys = scene.input.keyboard!.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S,SPACE,ENTER,J,K,L,E,Q,F,M,SHIFT,ONE,TWO,THREE') as Record<
+  constructor(
+    private readonly scene: Phaser.Scene,
+    /** Fora do jogo em si, os botões de toque só atrapalham. */
+    withTouchButtons = true,
+  ) {
+    this.keys = scene.input.keyboard!.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S,SPACE,ENTER,J,K,L,E,Q,F,M,I,TAB,ESC,SHIFT,ONE,TWO,THREE') as Record<
       string,
       Phaser.Input.Keyboard.Key
     >;
 
-    if (Controls.hasTouch(scene)) {
+    scene.input.on('pointerdown', ({ x, y }: Phaser.Input.Pointer) => (this.nextTap = { x, y }));
+
+    if (withTouchButtons && Controls.hasTouch(scene)) {
       this.addTouchButton('left', 26, 156, '<');
       this.addTouchButton('right', 72, 156, '>');
       this.addTouchButton('interact', 294, 110, '☼');
@@ -66,6 +84,8 @@ export class Controls {
   }
 
   update(): void {
+    this.tap = this.nextTap;
+    this.nextTap = null;
     const k = this.keys;
     const pad = this.scene.input.gamepad?.getAll().find((p) => p?.connected);
     const stickX = pad?.leftStick.x ?? 0;
@@ -74,6 +94,8 @@ export class Controls {
     const left = k.LEFT.isDown || k.A.isDown || !!pad?.left || stickX < -DEADZONE || this.touching('left');
     const right = k.RIGHT.isDown || k.D.isDown || !!pad?.right || stickX > DEADZONE || this.touching('right');
     this.moveX = Number(right) - Number(left);
+
+    const onIcon = (icon: Point) => this.tap !== null && isOverIcon(icon, this.tap);
 
     const jump = k.SPACE.isDown || k.UP.isDown || k.W.isDown || !!pad?.A || this.touching('jump');
     const aimingDown = k.DOWN.isDown || k.S.isDown || !!pad?.down || stickY > STICK_DOWN;
@@ -88,11 +110,15 @@ export class Controls {
       weapon1: k.ONE.isDown,
       weapon2: k.TWO.isDown,
       weapon3: k.THREE.isDown,
-      mute: k.M.isDown || this.scene.input.manager.pointers.some((p) => p.isDown && isOverSoundIcon(p)),
+      mute: k.M.isDown || onIcon(SOUND_ICON),
+      // O 9 é o botão Start ou Options.
+      menu: k.TAB.isDown || k.I.isDown || k.ESC.isDown || !!pad?.buttons[9]?.pressed || onIcon(MENU_ICON),
       swap: k.Q.isDown || !!pad?.R1 || this.touching('swap'),
       interact: k.E.isDown || !!pad?.Y || this.touching('interact'),
       confirm: k.SPACE.isDown || k.ENTER.isDown || k.J.isDown || !!pad?.A,
       up: k.UP.isDown || k.W.isDown || !!pad?.up || stickY < -DEADZONE,
+      left,
+      right,
       down: k.DOWN.isDown || k.S.isDown || !!pad?.down || stickY > DEADZONE,
     };
 
@@ -106,7 +132,7 @@ export class Controls {
 
   private mouseAttack(): boolean {
     const mouse = this.scene.input.mousePointer;
-    return mouse.leftButtonDown() && !mouse.wasTouch && !isOverSoundIcon(mouse) && !this.touchButtons.some((b) => this.isOver(mouse, b));
+    return mouse.leftButtonDown() && !mouse.wasTouch && ![SOUND_ICON, MENU_ICON].some((icon) => isOverIcon(icon, mouse)) && !this.touchButtons.some((b) => this.isOver(mouse, b));
   }
 
   private mouseParry(): boolean {
@@ -128,11 +154,13 @@ export class Controls {
   /** Lê a posição de cada dedo, para dar para deslizar de um botão ao outro. */
   private touching(button: Button): boolean {
     return this.touchButtons.some(
-      (b) => b.button === button && this.scene.input.manager.pointers.some((p) => p.isDown && this.isOver(p, b)),
+      (b) =>
+        b.button === button &&
+        ((this.tap !== null && this.isOver(this.tap, b)) || this.scene.input.manager.pointers.some((p) => p.isDown && this.isOver(p, b))),
     );
   }
 
-  private isOver(pointer: Phaser.Input.Pointer, button: TouchButton): boolean {
+  private isOver(pointer: Point, button: TouchButton): boolean {
     if (!button.parts[0].visible) return false;
     return Phaser.Math.Distance.Between(pointer.x, pointer.y, button.x, button.y) <= BUTTON_RADIUS;
   }

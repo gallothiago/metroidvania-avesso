@@ -3,7 +3,7 @@
 Metroidvania 2D em pixel art para navegador, no celular e no PC, com suporte a controle externo.
 Feito com [Phaser](https://phaser.io), TypeScript e Vite.
 
-Por enquanto há o Sertão, com sete salas e o primeiro chefe, e o começo do Velho Chico, com três salas. São quatro tipos de inimigo. A arte é pixel art sombria, toda desenhada por código em `src/art/`.
+O jogo abre numa tela inicial e conta a história de abertura em cinco quadros. O refúgio é a orla de Maceió, com forja, loja e viagem de jangada. Além dela há o Sertão, com sete salas e o primeiro chefe, e o começo do Velho Chico, com três salas. São quatro tipos de inimigo. A arte é pixel art sombria, toda desenhada por código em `src/art/`.
 
 ## Rodar
 
@@ -28,7 +28,8 @@ O terminal mostra um endereço "Network": abra-o no celular, na mesma rede Wi-Fi
 | Trocar de arma | Q, ou 1, 2 e 3  | RB / R1                       | Botão `⇄`      |
 | Frasco de Luz | F                | LB / L1                       | Botão `+`      |
 | Som ligado ou mudo | M ou clique no ícone  | Não tem                       | Ícone no alto  |
-| Descansar ou abrir | E, perto do Candeeiro ou da alavanca | Y / Triângulo               | Botão `☼`      |
+| Menu do personagem | Tab, I, Esc ou clique no ícone `≡` | Start | Ícone `≡` no alto |
+| Interagir (descansar, falar, abrir, viajar) | E | Y / Triângulo               | Botão `☼`      |
 
 ## Combate
 
@@ -55,18 +56,29 @@ O terminal mostra um endereço "Network": abra-o no celular, na mesma rede Wi-Fi
 Na fase de testes, as três já vêm liberadas (`TEST_ALL_WEAPONS` em `src/systems/Progress.ts`).
 Com `false`, o jogo começa só com a espada, e as outras aparecem no Sertão.
 
+## Personagem e itens
+
+- O menu do personagem tem atributos, armas, itens, memórias e sistema (som, controles e volta à tela inicial). O jogo fica parado enquanto ele está aberto.
+- Amuletos mudam o personagem. Dá para usar dois ao mesmo tempo: três são vendidos em Maceió e um está escondido no Velho Chico.
+- Inimigos às vezes deixam Fragmentos do Avesso. Com eles e Saudade, a Ferreira melhora cada arma até o nível 5, com 12% de dano a mais por nível.
+- Memórias encontradas pelo caminho ficam guardadas para reler.
+- Os números ficam em `src/systems/Items.ts`, e as falas dos moradores em `src/world/hub.ts`.
+
 ## Saudade e níveis
 
 - Cada inimigo vencido deixa Saudade. No Candeeiro, ela sobe Vigor (vida), Fôlego, Força ou Destreza (dano).
 - Ao morrer, toda a Saudade fica numa mancha no chão. Encoste nela para recuperar.
 - Morrer de novo antes disso apaga a mancha anterior.
-- O progresso fica salvo no navegador. Ao voltar, o jogo começa no último Candeeiro.
+- O progresso fica salvo no navegador. "Continuar", na tela inicial, volta ao último Candeeiro.
 - Depois de vencer o Vaqueiro, o menu do Candeeiro deixa enfrentá-lo de novo, sem perder o progresso e sem repetir a recompensa.
-- Para apagar tudo, use "Recomeçar o jogo" no menu do Candeeiro.
+- Para apagar tudo, escolha "Novo jogo" na tela inicial e confirme.
+- As jangadas da orla, e a opção "Viajar" de qualquer Candeeiro, levam aos Candeeiros já acesos.
 
 ## Mapa
 
 ```
+Praia da Pajuçara (começo) ---> Orla de Maceió (Candeeiro) ---> Pouso do Candeeiro
+
 Alto do Sol Preto  <---  Garganta de Sal (topo)
       |                        ^
    (atalho)                    |
@@ -96,7 +108,9 @@ Os números ficam em `PLAYER` (`src/entities/Player.ts`), `HOST` (`src/entities/
 - `src/entities/`: jogador e inimigos
 - `src/audio/`: efeitos e músicas originais, criados por código ao abrir o jogo
 - `src/art/`: pixel art desenhada por código
-- `src/world/`: salas, correntezas, céu, luz e escuridão
-- `src/systems/`: Saudade, níveis, armas e salvamento
-- `src/ui/`: barras e menu do Candeeiro
-- `src/scenes/`: cenas do jogo
+- `src/world/`: salas, moradores de Maceió, correntezas, céu, luz e escuridão
+- `src/systems/`: Saudade, níveis, armas, itens e salvamento
+- `src/ui/`: barras, menus e caixa de diálogo
+- `src/scenes/`: tela inicial, história de abertura e jogo
+
+Em desenvolvimento, abrir o endereço com `#jogo` no fim pula a tela inicial.

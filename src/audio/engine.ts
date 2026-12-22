@@ -3,7 +3,7 @@ import { TRACKS, type TrackName } from './music';
 import { render } from './synth';
 
 const MUTE_KEY = 'metroidvania-avesso:mudo';
-const VOLUME = { effects: 0.9, ambiente: 0.4, rio: 0.42, candeeiro: 0.42, chefe: 0.5 };
+const VOLUME = { effects: 0.9, ambiente: 0.4, rio: 0.42, orla: 0.42, candeeiro: 0.42, chefe: 0.5 };
 /** Distância, em pixels, em que um som do cenário já quase não se ouve. */
 const HEARING = 260;
 

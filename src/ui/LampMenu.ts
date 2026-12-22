@@ -4,7 +4,7 @@ import type { Controls } from '../input/Controls';
 import type { Attribute, Progress } from '../systems/Progress';
 import { WEAPONS } from '../systems/Weapons';
 
-type Action = Attribute | 'levantar' | 'chefe' | 'recomecar';
+type Action = Attribute | 'levantar' | 'viajar' | 'chefe';
 
 const ROWS: { action: Action; label: string }[] = [
   { action: 'vigor', label: 'Vigor' },
@@ -12,8 +12,8 @@ const ROWS: { action: Action; label: string }[] = [
   { action: 'forca', label: 'Força' },
   { action: 'destreza', label: 'Destreza' },
   { action: 'levantar', label: 'Levantar' },
+  { action: 'viajar', label: 'Viajar' },
   { action: 'chefe', label: 'Enfrentar o Vaqueiro de novo' },
-  { action: 'recomecar', label: 'Recomeçar o jogo' },
 ];
 const ROW_TOP = 57;
 const ROW_HEIGHT = 20;
@@ -32,8 +32,6 @@ function weaponsFor(attribute: 'forca' | 'destreza'): string {
 export class LampMenu {
   isOpen = false;
 
-  /** Recomeçar apaga tudo, então pede um segundo toque. */
-  private confirmingRestart = false;
   private selected = 0;
   /** Linha tocada, tratada só no update para o mesmo toque não virar também um golpe. */
   private tapped: number | null = null;
@@ -79,19 +77,18 @@ export class LampMenu {
     this.isOpen = true;
     this.selected = 0;
     this.tapped = null;
-    this.confirmingRestart = false;
     this.container.setVisible(true);
     this.layout();
     this.draw();
   }
 
   /** Diz o que aconteceu neste quadro, ou null. */
-  update(controls: Controls): 'nivel' | 'chefe' | 'recomecar' | null {
+  update(controls: Controls): 'nivel' | 'viajar' | 'chefe' | null {
     let chosen: number | null = null;
     if (this.tapped !== null) {
       chosen = this.selected = this.tapped;
       this.tapped = null;
-    } else if (controls.pressed.has('dodge') || controls.pressed.has('interact')) {
+    } else if (controls.pressed.has('dodge') || controls.pressed.has('interact') || controls.pressed.has('menu')) {
       this.close();
       return null;
     } else if (controls.pressed.has('confirm')) {
@@ -105,19 +102,13 @@ export class LampMenu {
 
     let leveled = false;
     const { action } = ROWS[this.selected];
-    if (action !== 'recomecar') this.confirmingRestart = false;
     if (chosen !== null) {
-      if (action === 'levantar' || action === 'chefe') {
+      if (action === 'levantar' || action === 'viajar' || action === 'chefe') {
         this.close();
-        return action === 'chefe' ? 'chefe' : null;
+        return action === 'levantar' ? null : action;
       }
-      if (action === 'recomecar') {
-        if (this.confirmingRestart) return 'recomecar';
-        this.confirmingRestart = true;
-      } else {
-        leveled = this.progress.levelUp(action);
-        audio.play(leveled ? 'nivel' : 'negado');
-      }
+      leveled = this.progress.levelUp(action);
+      audio.play(leveled ? 'nivel' : 'negado');
     }
     this.draw();
     return leveled ? 'nivel' : null;
@@ -157,11 +148,10 @@ export class LampMenu {
     };
     this.rows.forEach(({ box, label, value }, i) => {
       const { action, label: name } = ROWS[i];
-      const isAttribute = action !== 'levantar' && action !== 'chefe' && action !== 'recomecar';
-      const confirming = action === 'recomecar' && this.confirmingRestart;
+      const isAttribute = action !== 'levantar' && action !== 'viajar' && action !== 'chefe';
       box.setFillStyle(i === this.selected ? 0x5a1f22 : 0x221a22);
       const alpha = !isAttribute || affordable ? 1 : 0.5;
-      label.setText(confirming ? 'Apagar tudo? Repita' : name).setAlpha(alpha);
+      label.setText(name).setAlpha(alpha);
       value.setText(isAttribute ? values[action] : '').setAlpha(alpha);
     });
   }

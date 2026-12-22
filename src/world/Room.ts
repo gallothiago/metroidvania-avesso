@@ -12,6 +12,7 @@ import { FLASK_KEY, type Progress } from '../systems/Progress';
 import { River } from './River';
 import { ROOMS, TILE, WEAPON_SYMBOLS, type Exit, type Region, type RoomId, type TilePosition } from './rooms';
 import { noise } from '../art/sheet';
+import { MaceioProps, NPC, NpcFrames, type NpcId } from '../art/maceioArt';
 import { ChicoProps } from '../art/chicoArt';
 import { Props, SOLID_TILES, Tiles, TILESETS } from '../art/worldArt';
 import { addLight } from './Ambience';
@@ -24,9 +25,11 @@ export interface Point {
 /** Algo que se recolhe uma vez só: lembrança ou Frasco de Luz extra. */
 export interface Treasure extends Point {
   key: string;
-  kind: 'lembranca' | 'frasco';
+  kind: 'lembranca' | 'frasco' | 'amuleto';
   parts: (Phaser.GameObjects.Shape | Phaser.GameObjects.Image)[];
 }
+
+const NPC_SYMBOLS: Record<string, NpcId> = { 1: 'ferreira', 2: 'mercador', 3: 'cartografa', 4: 'radio' };
 
 /** Uma sala montada a partir do desenho em rooms.ts. */
 export class Room {
@@ -43,6 +46,12 @@ export class Room {
   boss: Vaqueiro | null = null;
   /** A proa da próxima chefe, que por enquanto só dorme. */
   omen: Point | null = null;
+  readonly residents: (Point & { id: NpcId; image: Phaser.GameObjects.Image })[] = [];
+  readonly notes: (Point & { keys: string; touch: string })[] = [];
+  /** Jangada que leva a outros Candeeiros. */
+  raft: Point | null = null;
+  private beam: Phaser.GameObjects.Triangle | null = null;
+  private time = 0;
   readonly region: Region;
   readonly river: River;
 
@@ -101,6 +110,17 @@ export class Room {
   }
 
   readonly isWall = (x: number, y: number): boolean => this.map[Math.floor(y / TILE)]?.[Math.floor(x / TILE)] === '#';
+
+  /** Moradores respiram e a luz preta do farol gira. */
+  update(delta: number, playerX: number): void {
+    this.time += delta;
+    this.river.update(delta);
+    for (const { id, image, x } of this.residents) {
+      image.setFrame(NpcFrames[id][Math.floor(this.time / 700 + x) % 2]);
+      if (id !== 'radio') image.setFlipX(playerX < x);
+    }
+    if (this.beam) this.beam.setScale(Math.cos(this.time / 2600), 1).setAlpha(0.35 + Math.abs(Math.sin(this.time / 2600)) * 0.2);
+  }
 
   /** Saída por onde o jogador acabou de passar, ou null. */
   exitAt(x: number, y: number): Exit | null {
@@ -179,6 +199,13 @@ export class Room {
     };
     const mirrored = noise(at.col, at.row) > 0.5;
 
+    const resident = NPC_SYMBOLS[symbol];
+    if (resident) {
+      const image = prop(NPC).setFrame(NpcFrames[resident][0]).setDepth(5);
+      this.residents.push({ x, y: floor, id: resident, image });
+      if (resident === 'radio') this.props.push(addLight(scene, x + 4, floor - 22, 0xffc066, 0.35, 0.5));
+    }
+
     const weapon = WEAPON_SYMBOLS[symbol];
     if (weapon && !progress.weapons.includes(weapon)) this.pickups.push(new WeaponPickup(scene, x, floor - 14, weapon));
 
@@ -238,6 +265,41 @@ export class Room {
         prop(ChicoProps.carranca).setDepth(-1);
         this.props.push(addLight(scene, x - 20, floor - 82, 0x58e0c8, 0.5, 0.45));
         break;
+      case 'I': {
+        if (progress.amulets.includes('patua')) break;
+        const shape = scene.add.image(x, floor - 10, MaceioProps.amulet);
+        this.addTreasure({ x, y: floor - 10, key: 'patua', kind: 'amuleto' }, 0xffa648, shape);
+        break;
+      }
+      case 'C':
+        // O assento desenhado encosta na plataforma, três blocos acima do chão.
+        prop(MaceioProps.chair).setDepth(-3);
+        break;
+      case 'f':
+        prop(MaceioProps.lighthouse).setDepth(-3);
+        this.beam = scene.add.triangle(x, floor - 113, 0, 0, 190, -34, 190, 34, 0x000000, 0.45).setOrigin(0).setDepth(-4);
+        this.props.push(this.beam);
+        break;
+      case 'q':
+        prop(MaceioProps.palm).setDepth(-2);
+        break;
+      case 'p':
+        prop(MaceioProps.pool).setY(floor + 5).setDepth(1);
+        break;
+      case 'J':
+        this.raft = { x, y: floor };
+        prop(MaceioProps.raft).setY(floor + 3).setDepth(-2);
+        break;
+      case 'k':
+        prop(MaceioProps.forge).setDepth(-2);
+        this.props.push(addLight(scene, x + 18, floor - 12, 0xff7a3c, 0.6, 0.7));
+        break;
+      case 'n': {
+        const note = ROOMS[this.id].notes?.[at.col];
+        if (note) this.notes.push({ x, y: floor, ...note });
+        prop(MaceioProps.sign);
+        break;
+      }
       case 'A':
         this.lever = { x, y: floor };
         prop(Props.lever);

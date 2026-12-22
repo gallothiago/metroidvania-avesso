@@ -17,7 +17,7 @@ export const PLAYER = {
   inputBuffer: 150,
   dodge: { stamina: 25, duration: 340, speed: 190, invulnerable: 260 },
   /** A cura só vem no fim do gole: levar um golpe antes interrompe, mas não gasta o frasco. */
-  flask: { heal: 45, duration: 900, healAt: 620, speed: 28 },
+  flask: { duration: 900, healAt: 620, speed: 28 },
   /** Aparar só vale no começo do gesto. Errar a hora deixa o jogador exposto até o fim dele. */
   parry: { stamina: 18, window: 200, duration: 480, invulnerable: 450, refund: 30 },
   /** Por quanto tempo a plataforma de onde se desce deixa de segurar. */
@@ -164,7 +164,7 @@ export class Player {
       onParry?.();
       return false;
     }
-    this.health = Math.max(0, this.health - damage);
+    this.health = Math.max(0, this.health - Math.round(damage * this.progress.damageTaken));
     this.buffered = null;
     const away = this.sprite.x < fromX ? -1 : 1;
     this.body.setVelocity(away * PLAYER.hurt.knockback, -90);
@@ -249,7 +249,7 @@ export class Player {
       this.swingId++;
       this.setState('attack');
     } else if (action === 'dodge' && onGround && this.stamina > 0) {
-      this.spend(PLAYER.dodge.stamina);
+      this.spend(PLAYER.dodge.stamina * this.progress.dodgeCost);
       this.invulnerable = Math.max(this.invulnerable, PLAYER.dodge.invulnerable);
       this.setState('dodge');
       audio.play('esquiva');
@@ -266,12 +266,12 @@ export class Player {
   }
 
   private updateDrink(controls: Controls): void {
-    const { heal, duration, healAt, speed } = PLAYER.flask;
+    const { duration, healAt, speed } = PLAYER.flask;
     this.body.setVelocityX(controls.moveX * speed);
     if (!this.drank && this.stateTime >= healAt) {
       this.drank = true;
       this.flasks--;
-      this.healed = Math.min(heal, this.progress.maxHealth - this.health);
+      this.healed = Math.min(this.progress.flaskHeal, this.progress.maxHealth - this.health);
       this.health += this.healed;
       audio.play('cura');
     }

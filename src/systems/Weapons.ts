@@ -4,6 +4,8 @@ export type WeaponId = 'espada' | 'machado' | 'lanca';
 
 export interface Weapon {
   name: string;
+  /** De onde ela veio, para a ficha do personagem. */
+  story: string;
   /** Tempos do golpe, em milissegundos: preparação, golpe ativo e recuperação. */
   windup: number;
   active: number;
@@ -34,6 +36,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
   // Rápida e equilibrada.
   espada: {
     name: 'Espada',
+    story: 'Veio da parede de um museu. Rápida e equilibrada.',
     windup: 90,
     active: 100,
     recovery: 150,
@@ -53,6 +56,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
   // Lento e caro, mas forte. Alcança também quem está acima.
   machado: {
     name: 'Machado',
+    story: 'De cortar lenha. Lento, mas abre qualquer guarda.',
     windup: 320,
     active: 120,
     recovery: 330,
@@ -72,6 +76,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
   // Longa e estreita: acerta de longe, mas exige estar na mesma altura.
   lanca: {
     name: 'Lança',
+    story: 'Um arpão de pesca. Fere de longe.',
     windup: 170,
     active: 110,
     recovery: 220,

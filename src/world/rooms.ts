@@ -1,8 +1,8 @@
 import type { WeaponId } from '../systems/Weapons';
 
-export type RoomId = 'pouso' | 'chao' | 'garganta' | 'telhado' | 'vereda' | 'casa' | 'cacimba' | 'margem' | 'mastros' | 'leito' | 'curral';
+export type RoomId = 'praia' | 'orla' | 'pouso' | 'chao' | 'garganta' | 'telhado' | 'vereda' | 'casa' | 'cacimba' | 'margem' | 'mastros' | 'leito' | 'curral';
 
-export type Region = 'sertao' | 'chico';
+export type Region = 'maceio' | 'sertao' | 'chico';
 
 export interface TilePosition {
   col: number;
@@ -40,6 +40,8 @@ export interface RoomData {
   region?: Region;
   map: string[];
   currents?: Current[];
+  /** Recados nas placas, pela coluna. Ensinam os controles de quem está jogando. */
+  notes?: Record<number, { keys: string; touch: string }>;
   exits: Exit[];
   door?: Door;
 }
@@ -60,12 +62,64 @@ export const WEAPON_SYMBOLS: Record<string, WeaponId> = { M: 'machado', S: 'lanc
  *   O  lembrança (Saudade extra, uma vez só)
  *   F  Frasco de Luz extra (uma vez só)
  *   t  árvore seca   x  ossada   s  sombra de alguém apagado (enfeites)
+ *   I  amuleto escondido (uma vez só)
+ *   Maceió: C cadeira gigante   f farol   q coqueiro torto   p piscina natural   J jangada
+ *           k forja   n placa com recado   1 Ferreira   2 Mercador   3 Cartógrafa   4 rádio
  *   b  barco na árvore   j  junco   K  proa da Carranca adormecida (Velho Chico)
  *
  * As três últimas linhas são chão, porque os botões de toque ficam sobre elas.
  * O pulo alcança 3 blocos de altura e cerca de 5 de distância. Com o Salto Duplo, 6 de altura.
  */
 export const ROOMS: Record<RoomId, RoomData> = {
+  praia: {
+    name: 'Praia da Pajuçara',
+    region: 'maceio',
+    map: [
+      '..................................................',
+      '..................................................',
+      '..................................................',
+      '..................................................',
+      '..................................................',
+      '..................................................',
+      '..................................................',
+      '..................................................',
+      '....J....n...p..n..##..q...n...p..H...n....s.p....',
+      '##################################################',
+      '##################################################',
+      '##################################################',
+    ],
+    notes: {
+      9: { keys: 'A e D: andar', touch: '< e >: andar' },
+      16: { keys: 'Espaço: pular', touch: '^: pular' },
+      27: { keys: 'J: atacar   K: esquivar', touch: '†: atacar   »: esquivar' },
+      38: { keys: 'L: aparar, quando o ! ficar dourado', touch: '◊: aparar, quando o ! ficar dourado' },
+    },
+    exits: [
+      { side: 'right', rows: [0, 8], to: 'orla', arrive: { col: 1, row: 8 } },
+    ],
+  },
+  orla: {
+    name: 'Orla de Maceió',
+    region: 'maceio',
+    map: [
+      '..................................................................',
+      '..................................................................',
+      '..................................................................',
+      '..................................................................',
+      '..................................................................',
+      '.................L................................................',
+      '...............-----..............................................',
+      '..................................................................',
+      '......J....p.....C.......4.......k..1......2......3......f...s....',
+      '##################################################################',
+      '##################################################################',
+      '##################################################################',
+    ],
+    exits: [
+      { side: 'left', rows: [0, 8], to: 'praia', arrive: { col: 48, row: 8 } },
+      { side: 'right', rows: [0, 8], to: 'pouso', arrive: { col: 15, row: 8 } },
+    ],
+  },
   pouso: {
     name: 'Pouso do Candeeiro',
     map: [
@@ -77,7 +131,7 @@ export const ROOMS: Record<RoomId, RoomData> = {
       '######......................',
       '.....G...........----.......',
       '.....G......................',
-      '..A..G...L.x..s....t...c....',
+      '..A..G...L.x...B...t...c....',
       '############################',
       '############################',
       '############################',
@@ -86,6 +140,7 @@ export const ROOMS: Record<RoomId, RoomData> = {
       { side: 'left', rows: [6, 8], to: 'telhado', arrive: { col: 1, row: 10 } },
       { side: 'right', rows: [0, 8], to: 'chao', arrive: { col: 1, row: 8 } },
     ],
+    door: { label: 'voltar a Maceió', to: 'orla', arrive: { col: 64, row: 8 } },
   },
   chao: {
     name: 'Chão Rachado',
@@ -334,7 +389,7 @@ export const ROOMS: Record<RoomId, RoomData> = {
       '......................................................',
       '......................................................',
       '......................................................',
-      '...b..j..#..j..........R............R..j.#.s.x..K.....',
+      '...b..j..#..j..........R............R..j.#.s.x..K..I..',
       '#################...#######....#######################',
       '#################...#######....#######################',
       '#################...#######....#######################',

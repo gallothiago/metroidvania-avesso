@@ -2,7 +2,7 @@ import * as Phaser from 'phaser';
 import { FLASK } from '../art/characterArt';
 import { audio } from '../audio/engine';
 import type { Player } from '../entities/Player';
-import { SOUND_ICON } from '../input/Controls';
+import { MENU_ICON, SOUND_ICON } from '../input/Controls';
 import type { Progress } from '../systems/Progress';
 import { WEAPONS, WEAPON_ORDER } from '../systems/Weapons';
 
@@ -39,8 +39,11 @@ export class Hud {
       .setDepth(91);
     this.soundIcon = scene.add.graphics().setScrollFactor(0).setDepth(91);
     this.drawSoundIcon();
+    // Três riscos: a ficha do personagem.
+    const menuIcon = scene.add.graphics().setScrollFactor(0).setDepth(91).fillStyle(0xa59c94);
+    for (const dy of [-4, 0, 4]) menuIcon.fillRect(MENU_ICON.x - 5, MENU_ICON.y + dy - 1, 11, 2);
     this.weapons = WEAPON_ORDER.map(() =>
-      scene.add.text(0, 44, '', { fontFamily: 'monospace', fontSize: '10px' }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(91),
+      scene.add.text(0, 44, '', { fontFamily: 'monospace', fontSize: '10px', stroke: '#0b0a12', strokeThickness: 3 }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(91),
     );
 
     const bossName = scene.add

@@ -1,3 +1,4 @@
+import type { RoomId } from '../world/rooms';
 import { Progress, TEST_ALL_WEAPONS } from './Progress';
 
 const KEY = 'metroidvania-avesso:save';
@@ -5,12 +6,19 @@ const VERSION = 1;
 
 /** Grava o progresso neste navegador. Se ele bloquear o armazenamento, o jogo segue sem salvar. */
 export function saveProgress(p: Progress): void {
-  const { saudade, points, weapons, equipped, shortcutOpen, stain, vaqueiroDefeated, doubleJump, lampRoom, memories } = p;
-  const data = { saudade, points, weapons, equipped, shortcutOpen, stain, vaqueiroDefeated, doubleJump, lampRoom, memories };
   try {
-    localStorage.setItem(KEY, JSON.stringify({ version: VERSION, ...data }));
+    localStorage.setItem(KEY, JSON.stringify({ version: VERSION, ...p }));
   } catch {
     // Sem armazenamento disponível.
+  }
+}
+
+/** Há um jogo para continuar? */
+export function hasSave(): boolean {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? 'null')?.version === VERSION;
+  } catch {
+    return false;
   }
 }
 
@@ -30,6 +38,11 @@ export function loadProgress(): Progress {
     progress.doubleJump = data.doubleJump ?? false;
     progress.lampRoom = data.lampRoom ?? 'pouso';
     progress.memories.push(...(data.memories ?? []));
+    progress.lamps.push(...(data.lamps ?? [progress.lampRoom]).filter((room: RoomId) => !progress.lamps.includes(room)));
+    progress.fragments = data.fragments ?? 0;
+    Object.assign(progress.weaponLevels, data.weaponLevels);
+    progress.amulets.push(...(data.amulets ?? []));
+    progress.wornAmulets.push(...(data.wornAmulets ?? []));
     return progress;
   } catch {
     return new Progress();

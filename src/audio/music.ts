@@ -8,7 +8,7 @@ export interface Track {
   draw: (ctx: Ctx, out: AudioNode) => void;
 }
 
-export type TrackName = 'ambiente' | 'candeeiro' | 'rio' | 'chefe';
+export type TrackName = 'ambiente' | 'candeeiro' | 'rio' | 'orla' | 'chefe';
 
 /** Frequência a partir do número da nota (69 = lá de 440 Hz). */
 const note = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
@@ -59,6 +59,39 @@ const candeeiro: Track = {
       [25, 59], [25.5, 62], [26, 66], [27, 64], [29, 59], [30, 64],
     ];
     for (const [step, midi] of melody) play(step, midi, 0.34);
+  },
+};
+
+/** Maceió: violão lento e saudoso, com as ondas de um mar que ficou em pé. */
+const orla: Track = {
+  seconds: 32,
+  tail: 5,
+  peak: 0.5,
+  draw: (ctx, out) => {
+    const beat = 0.5;
+    const room = reverb(ctx, out, 2.2, 0.6);
+    // Ondas que chegam e recuam.
+    for (let i = 0; i < 8; i++) {
+      hiss(ctx, out, { at: i * 4, duration: 5.4, volume: 0.17, from: 380, to: 1500, q: 0.5, attack: 2.1 });
+      hiss(ctx, out, { at: i * 4 + 2, duration: 3.4, volume: 0.05, type: 'highpass', from: 2600, attack: 0.9 });
+    }
+    // Ré com sétima, si menor, sol com sétima e lá: cada acorde dura dois compassos.
+    const chords = [[38, 57, 61, 66], [35, 54, 57, 62], [43, 54, 59, 62], [45, 55, 61, 64], [38, 57, 61, 66], [42, 54, 57, 61], [43, 58, 62, 67], [45, 55, 57, 64]];
+    chords.forEach((notes, chord) => {
+      const start = chord * 8;
+      [[0, 0, 0.34], [1, 1, 0.17], [1.5, 2, 0.15], [2.5, 3, 0.19], [3.5, 2, 0.14], [4, 0, 0.26], [5, 1, 0.16], [5.5, 3, 0.17], [6.5, 2, 0.14], [7.5, 1, 0.12]].forEach(([step, index, volume]) => {
+        pluck(ctx, out, (start + step) * beat, note(notes[index]), 2.6, volume, 0.995);
+        pluck(ctx, room, (start + step) * beat, note(notes[index]), 1.6, volume * 0.6, 0.995);
+      });
+    });
+    const melody = [
+      [2, 73, 2], [4, 74, 1], [5, 73, 1], [6, 69, 4], [11, 66, 1], [12, 69, 1], [13, 71, 3], [18, 71, 2], [20, 73, 1], [21, 74, 1], [22, 78, 4], [28, 76, 4],
+      [34, 73, 2], [36, 69, 1], [37, 66, 1], [38, 69, 4], [44, 73, 2], [46, 71, 2], [50, 70, 3], [53, 74, 1], [54, 73, 3], [58, 69, 5],
+    ];
+    for (const [step, midi, length] of melody) {
+      // Um assobio distante.
+      tone(ctx, room, { at: step * beat, duration: length * beat * 1.3, from: note(midi), volume: 0.075, attack: 0.09, vibrato: { rate: 5, depth: note(midi) * 0.008 } });
+    }
   },
 };
 
@@ -230,4 +263,4 @@ const chefe: Track = {
   },
 };
 
-export const TRACKS: Record<TrackName, Track> = { ambiente, candeeiro, rio, chefe };
+export const TRACKS: Record<TrackName, Track> = { orla, ambiente, candeeiro, rio, chefe };

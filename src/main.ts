@@ -1,6 +1,8 @@
 import * as Phaser from 'phaser';
 import { audio } from './audio/engine';
 import { GameScene } from './scenes/GameScene';
+import { IntroScene } from './scenes/IntroScene';
+import { TitleScene } from './scenes/TitleScene';
 
 /** Dentro de um iframe sem permissão, ler os controles lança erro e travaria o jogo. */
 function gamepadAllowed(): boolean {
@@ -26,7 +28,8 @@ const game = new Phaser.Game({
   audio: { noAudio: true },
   // O botão direito do mouse apara golpes.
   disableContextMenu: true,
-  scene: [GameScene],
+  // Em desenvolvimento, #jogo no endereço pula a tela inicial.
+  scene: import.meta.env.DEV && location.hash === '#jogo' ? [GameScene, TitleScene, IntroScene] : [TitleScene, IntroScene, GameScene],
 });
 
 void audio.start();

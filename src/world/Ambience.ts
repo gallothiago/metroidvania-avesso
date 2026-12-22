@@ -4,14 +4,15 @@ import type { Region } from './rooms';
 
 const WIDTH = 320;
 const HEIGHT = 180;
-const backdrop = (region: Region) => ({ sky: `ceu-${region}`, far: `longe-${region}`, near: `perto-${region}` });
+export const backdrop = (region: Region) => ({ sky: `ceu-${region}`, far: `longe-${region}`, near: `perto-${region}` });
 /** Do alto ao horizonte, e as duas cores em volta do sol preto. */
 const SKIES: Record<Region, { bands: string[]; rim: string; halo: string }> = {
   sertao: { bands: ['#060409', '#0b070d', '#140a10', '#1f0e13', '#2c1316', '#3a1a18'], rim: '#c98a5a', halo: '#6b2f22' },
+  maceio: { bands: ['#06050f', '#0b0a1b', '#141128', '#221a35', '#38253d', '#573543'], rim: '#e0a48a', halo: '#7a4256' },
   chico: { bands: ['#04060a', '#060c12', '#0a151b', '#0f2127', '#152f33', '#1e4141'], rim: '#8fc9b4', halo: '#2f6660' },
 };
 /** Cor do que flutua no ar: cinzas com brasas no Sertão, gotas que sobem no Velho Chico. */
-const MOTES: Record<Region, [common: number, rare: number]> = { sertao: [0x8f8371, 0xff6a3c], chico: [0x5f9a98, 0x9ff0dc] };
+const MOTES: Record<Region, [common: number, rare: number]> = { sertao: [0x8f8371, 0xff6a3c], chico: [0x5f9a98, 0x9ff0dc], maceio: [0x9a8fa8, 0xffc08a] };
 const DARKNESS = 'escuridao';
 const GLOW = 'brilho';
 const DARK_SIZE = { width: 1000, height: 640 };
@@ -88,7 +89,7 @@ export function addLight(scene: Phaser.Scene, x: number, y: number, color: numbe
 }
 
 function createTextures(scene: Phaser.Scene): void {
-  for (const region of ['sertao', 'chico'] as const) {
+  for (const region of ['sertao', 'chico', 'maceio'] as const) {
     const { bands, rim, halo } = SKIES[region];
     createSheet(scene, {
       key: backdrop(region).sky,
@@ -218,6 +219,64 @@ function createTextures(scene: Phaser.Scene): void {
         }
         line(c, x + 2, top + 2, x - 4, top - 22);
         px('#2f7a70', x + 8, top + 4, 2, 2);
+      });
+    },
+  });
+
+  // O mar em pé no horizonte, mais alto que a cidade, com barcos parados na parede de água.
+  createSheet(scene, {
+    key: backdrop('maceio').far,
+    width: 512,
+    height: 256,
+    draw: ({ px }) => {
+      for (let y = 66; y < 256; y++) {
+        const shade = y < 84 ? '#16213a' : y < 108 ? '#121a30' : '#0d1325';
+        px(shade, 0, y, 512, 1);
+      }
+      for (let x = 0; x < 512; x++) {
+        const crest = 65 + Math.round(Math.sin((x / 512) * Math.PI * 6) * 2 + Math.sin((x / 512) * Math.PI * 22));
+        px('#16213a', x, crest, 1, 6);
+        if (noise(x, 1) > 0.25) px('#5d7290', x, crest, 1, 1);
+      }
+      for (let n = 0; n < 150; n++) px(n % 5 ? '#22304c' : '#3f5673', noise(n, 31) * 500, 70 + noise(n, 32) * 60, 4 + noise(n, 33) * 12, 1);
+      [60, 210, 360, 455].forEach((x, i) => {
+        const y = 84 + (i % 3) * 10;
+        px('#070812', x, y, 11, 2);
+        for (let n = 0; n < 9; n++) px('#070812', x + 4, y - 10 + n, 1 + n * 0.7, 1);
+      });
+    },
+  });
+  // Prédios da orla que derreteram para cima, com poucas janelas acesas, e coqueiros.
+  createSheet(scene, {
+    key: backdrop('maceio').near,
+    width: 512,
+    height: 256,
+    draw: ({ px, line }) => {
+      const c = '#0a0814';
+      px(c, 0, 134, 512, 122);
+      [8, 58, 128, 176, 262, 316, 392, 448].forEach((x, i) => {
+        const width = 26 + noise(i, 41) * 18;
+        const top = 44 + noise(i, 42) * 46;
+        for (let y = top; y < 140; y++) {
+          const bend = Math.sin((y - top) / 26 + i) * 5 * (1 - (y - top) / (140 - top));
+          px(c, x + bend, y, width, 1);
+          const row = Math.floor(y - top);
+          if (row % 7 < 3 && row > 5) {
+            for (let n = 0; n < 4; n++) {
+              const lit = noise(i * 7 + n, Math.floor(row / 7)) > 0.86;
+              px(lit ? '#c98a4a' : '#141125', x + bend + 4 + (n * (width - 8)) / 4, y, 3, 1);
+            }
+          }
+        }
+        for (let n = 0; n < 4; n++) line(c, x + 4 + n * 7, top, x + 6 + n * 7, top - 5 - noise(i, n) * 14, 2);
+      });
+      [44, 112, 236, 300, 378, 500].forEach((x, i) => {
+        const top = 84 + noise(i, 51) * 16;
+        line('#050409', x, 140, x + 6, top, 3);
+        for (const [dx, dy] of [[-15, 4], [-11, -7], [0, -11], [12, -7], [16, 4]]) {
+          line('#050409', x + 7, top, x + 7 + dx * 0.6, top + dy * 0.6 - 4, 2);
+          line('#050409', x + 7 + dx * 0.6, top + dy * 0.6 - 4, x + 7 + dx, top + dy + 3);
+        }
       });
     },
   });

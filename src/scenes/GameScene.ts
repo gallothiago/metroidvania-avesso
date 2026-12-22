@@ -1,26 +1,30 @@
 import * as Phaser from 'phaser';
-import { createFlaskArt, createHostArt, createPlayerArt, createSlashArt } from '../art/characterArt';
-import { createChicoArt } from '../art/chicoArt';
-import { createSertaoEnemyArt } from '../art/sertaoEnemyArt';
+import { createArt } from '../art/createArt';
+import type { NpcId } from '../art/maceioArt';
 import { audio } from '../audio/engine';
 import type { TrackName } from '../audio/music';
-import { createVaqueiroArt } from '../art/vaqueiroArt';
-import { createWeaponArt } from '../art/weaponArt';
-import { createWorldArt } from '../art/worldArt';
 import { Player, PLAYER_FEET } from '../entities/Player';
 import { BOSS } from '../entities/Vaqueiro';
 import { Stain } from '../entities/Stain';
 import { Controls } from '../input/Controls';
 import { MEMORY_REWARD, VAQUEIRO_REWARD, type Progress } from '../systems/Progress';
-import { clearProgress, loadProgress, saveProgress } from '../systems/Save';
+import { AMULET_ORDER, AMULETS, DAMAGE_PER_WEAPON_LEVEL, forgeCost, FRAGMENT, MAX_WEAPON_LEVEL, MEMORIES } from '../systems/Items';
+import { loadProgress, saveProgress } from '../systems/Save';
 import { WEAPONS } from '../systems/Weapons';
+import { CharacterMenu } from '../ui/CharacterMenu';
+import { ChoiceMenu, type Choice } from '../ui/ChoiceMenu';
+import { Dialogue } from '../ui/Dialogue';
 import { Hud } from '../ui/Hud';
 import { LampMenu } from '../ui/LampMenu';
 import { addLight, Ambience } from '../world/Ambience';
+import { RESIDENTS } from '../world/hub';
 import { Room, type Point } from '../world/Room';
 import { RIVER } from '../world/River';
 import { lampTile, ROOMS, TILE, type Region, type RoomId, type TilePosition } from '../world/rooms';
 
+/** Onde a jangada deixa quem começa um jogo novo. */
+const FIRST_ROOM: RoomId = 'praia';
+const FIRST_TILE: TilePosition = { col: 6, row: 8 };
 const HURT_HIT_STOP = 60;
 const PARRY_HIT_STOP = 130;
 const CRITICAL_HIT_STOP = 130;
@@ -28,6 +32,7 @@ const DEATH_DELAY = 1800;
 const PIT_DAMAGE = 25;
 const REACH = 18;
 const REGIONS: Record<Region, { name: string; music: TrackName }> = {
+  maceio: { name: 'Maceió', music: 'orla' },
   sertao: { name: 'Sertão', music: 'ambiente' },
   chico: { name: 'Velho Chico', music: 'rio' },
 };
@@ -43,6 +48,11 @@ export class GameScene extends Phaser.Scene {
   private ambience!: Ambience;
   private hud!: Hud;
   private menu!: LampMenu;
+  private character!: CharacterMenu;
+  private choices!: ChoiceMenu;
+  private dialogue!: Dialogue;
+  /** Quantas vezes o jogador já conversou com cada morador nesta sessão. */
+  private readonly talks = new Map<NpcId, number>();
   private hint!: Phaser.GameObjects.Text;
   private banner!: Phaser.GameObjects.Text;
   private deathText!: Phaser.GameObjects.Text;
@@ -52,7 +62,7 @@ export class GameScene extends Phaser.Scene {
   /** Último lugar com chão firme dos dois lados: volta de abismos e lugar da mancha. */
   private readonly safeSpot = new Phaser.Math.Vector2();
   private hitStop = 0;
-  private region: Region = 'sertao';
+  private region: Region | null = null;
   private wasInWater = false;
   private deadTime = 0;
 
@@ -60,16 +70,15 @@ export class GameScene extends Phaser.Scene {
     super('game');
   }
 
-  create(): void {
+  create({ isNew = false }: { isNew?: boolean }): void {
     this.defeated.clear();
     this.roomName = '';
-    this.region = 'sertao';
+    this.talks.clear();
     this.wasInWater = false;
     this.hitStop = this.deadTime = 0;
     this.progress = loadProgress();
 
-    for (const create of [createWorldArt, createPlayerArt, createHostArt, createSertaoEnemyArt, createChicoArt]) create(this);
-    for (const create of [createSlashArt, createFlaskArt, createWeaponArt, createVaqueiroArt]) create(this);
+    createArt(this);
     this.ambience = new Ambience(this);
     this.player = new Player(this, 0, 0, this.progress);
     this.stain = new Stain(this);
@@ -78,13 +87,34 @@ export class GameScene extends Phaser.Scene {
     this.controls = new Controls(this);
     this.hud = new Hud(this, this.progress, Controls.hasTouch(this));
     this.menu = new LampMenu(this, this.progress);
+    this.choices = new ChoiceMenu(this);
+    this.dialogue = new Dialogue(this);
+    this.character = new CharacterMenu(this, this.progress, Controls.hasTouch(this), {
+      equipWeapon: (id) => {
+        this.progress.equip(id);
+        this.player.refreshWeapon();
+        saveProgress(this.progress);
+      },
+      changed: () => {
+        this.hud.drawSoundIcon();
+        saveProgress(this.progress);
+      },
+      quit: () => {
+        this.physics.resume();
+        this.scene.start('title');
+      },
+    });
     const text = (x: number, y: number, size: number, color: string, family = 'monospace') =>
       this.add.text(x, y, '', { fontFamily: family, fontSize: `${size}px`, color }).setOrigin(0.5).setDepth(95);
-    this.hint = text(0, 0, 10, '#ffc65c').setDepth(84);
+    this.hint = text(0, 0, 10, '#ffc65c').setDepth(84).setStroke('#0b0a12', 3);
     this.banner = text(160, 80, 16, '#e3d3b4', 'serif').setAlign('center').setScrollFactor(0).setAlpha(0);
     this.deathText = text(160, 90, 20, '#d9534f', 'serif').setScrollFactor(0).setText('VOCÊ FOI APAGADO').setVisible(false);
 
-    this.enterRoom(this.progress.lampRoom, lampTile(this.progress.lampRoom));
+    this.region = null;
+    if (isNew) {
+      this.enterRoom(FIRST_ROOM, FIRST_TILE);
+      saveProgress(this.progress);
+    } else this.enterRoom(this.progress.lampRoom, lampTile(this.progress.lampRoom));
   }
 
   update(_time: number, frameDelta: number): void {
@@ -97,16 +127,18 @@ export class GameScene extends Phaser.Scene {
       this.hud.drawSoundIcon();
     }
 
-    if (this.menu.isOpen) {
-      this.updateMenu();
-      return;
-    }
+    if (this.updateMenus(delta)) return;
     if (this.hitStop > 0) {
       this.hitStop -= delta;
       if (this.hitStop > 0) return;
       this.physics.resume();
     }
 
+    if (this.controls.pressed.has('menu') && this.player.state === 'free') {
+      this.physics.pause();
+      this.character.open();
+      return;
+    }
     this.player.onThinPlatform = this.room.isOnThinPlatform(this.player.body);
     this.controls.showTouchButton('drop', this.player.onThinPlatform);
     this.player.update(this.controls, delta);
@@ -142,7 +174,7 @@ export class GameScene extends Phaser.Scene {
 
     this.cameras.main.setBounds(0, 0, width, height).centerOn(x, y);
     this.ambience.setRegion(region);
-    this.ambience.setWide(this.room.boss !== null);
+    this.ambience.setWide(this.room.boss !== null || region === 'maceio');
     // Na arena, só o silêncio até o chefe se mexer.
     if (this.room.boss) audio.setMusic();
     else audio.setMusic(REGIONS[region].music, ...(this.room.lamp ? (['candeeiro'] as const) : []));
@@ -221,7 +253,7 @@ export class GameScene extends Phaser.Scene {
 
   private updateRiver(delta: number): void {
     const { player, room } = this;
-    room.river.update(delta);
+    room.update(delta, player.sprite.x);
     const water = player.state === 'dead' ? null : room.river.at(player.body);
     if (water === 'corre') player.drift((room.river.direction * RIVER.push * delta) / 1000);
     else if (water === 'sobe') player.lift(RIVER.lift, delta);
@@ -245,7 +277,9 @@ export class GameScene extends Phaser.Scene {
       // Vale também para quem cai com o próprio espinho devolvido.
       if (enemy.state === 'dead' && !this.defeated.has(enemy.key)) {
         this.defeated.add(enemy.key);
-        this.gainSaudade(enemy.reward);
+        this.gainSaudade(Math.round(enemy.reward * this.progress.enemyReward));
+        // Quanto mais forte o inimigo, mais certo ele deixar um fragmento.
+        if (Phaser.Math.Between(1, 100) <= enemy.reward) this.gainFragment();
       }
     }
   }
@@ -330,12 +364,18 @@ export class GameScene extends Phaser.Scene {
     const fighting = room.boss !== null && room.boss.state !== 'dead';
     const door = fighting ? null : near(room.door);
     const doorData = ROOMS[room.id].door;
+    const raft = near(room.raft, 24);
+    const resident = room.residents.find((r) => near(r));
+    const note = room.notes.find((n) => near(n, 22));
 
-    this.controls.showTouchButton('interact', !!(lamp || lever || door));
+    this.controls.showTouchButton('interact', !!(lamp || lever || door || raft || resident));
     const key = Controls.hasTouch(this) ? '☼' : 'E';
     if (lamp) this.showHint(lamp, `${key}: descansar`);
     else if (lever) this.showHint(lever, `${key}: abrir`);
     else if (door && doorData) this.showHint(door, `${key}: ${doorData.label}`, 60);
+    else if (resident) this.showHint(resident, `${key}: ${resident.id === 'radio' ? 'escutar' : 'falar'}`);
+    else if (note) this.showHint(note, Controls.hasTouch(this) ? note.touch : note.keys, 32);
+    else if (raft) this.showHint(raft, `${key}: viajar`, 92);
     else if (ready && room.gate && Math.abs(x - room.gate.x) < 24) {
       if (x > room.gate.x) this.showHint({ x: room.gate.x + 60, y: player.body.bottom }, 'Só abre do outro lado');
       else this.hint.setVisible(false);
@@ -353,7 +393,8 @@ export class GameScene extends Phaser.Scene {
     } else if (door && doorData) {
       audio.play('porta');
       this.enterRoom(doorData.to, doorData.arrive);
-    }
+    } else if (resident) this.talkTo(resident.id);
+    else if (raft) this.openTravel();
   }
 
   private showHint(at: Point, text: string, above = 46): void {
@@ -364,7 +405,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Descansar recupera tudo e abre o menu, mas os inimigos também voltam. */
   private restAtLamp(): void {
-    this.progress.lampRoom = this.room.id;
+    this.progress.lightLamp(this.room.id);
     this.player.rest();
     this.defeated.clear();
     saveProgress(this.progress);
@@ -373,12 +414,135 @@ export class GameScene extends Phaser.Scene {
     this.menu.open();
   }
 
+  /** Atualiza o menu ou a conversa que estiver aberta. Devolve true enquanto o jogo deve ficar parado. */
+  private updateMenus(delta: number): boolean {
+    const { character, choices, dialogue, menu, controls } = this;
+    if (menu.isOpen) this.updateMenu();
+    else if (character.isOpen) character.update(controls);
+    else if (dialogue.isOpen) dialogue.update(controls, delta);
+    else if (choices.isOpen) choices.update(controls);
+    else return false;
+    if (!this.scene.isActive()) return true;
+    if (![menu, character, choices, dialogue].some((m) => m.isOpen)) this.physics.resume();
+    this.hud.update(this.player);
+    return true;
+  }
+
+  private talkTo(id: NpcId): void {
+    const { name, talks, service } = RESIDENTS[id];
+    const count = this.talks.get(id) ?? 0;
+    this.talks.set(id, count + 1);
+    this.physics.pause();
+    this.dialogue.open(name, talks[Math.min(count, talks.length - 1)], () => {
+      if (service === 'forja') this.openForge();
+      else if (service === 'loja') this.openShop();
+    });
+  }
+
+  private openForge(): void {
+    const { progress } = this;
+    this.choices.open(() => ({
+      title: 'Forja da Ferreira',
+      subtitle: `Saudade: ${progress.saudade}   Fragmentos: ${progress.fragments}`,
+      choices: [
+        ...progress.weapons.map((id): Choice => {
+          const level = progress.weaponLevels[id];
+          const { name } = WEAPONS[id];
+          if (level >= MAX_WEAPON_LEVEL) {
+            return { label: `${name} +${level}`, value: 'no limite', disabled: true, detail: 'O ferro comum não aguenta mais do que isso.', choose: () => true };
+          }
+          const cost = forgeCost(level);
+          const next = Math.round((progress.damageOf(id) / (1 + level * DAMAGE_PER_WEAPON_LEVEL)) * (1 + (level + 1) * DAMAGE_PER_WEAPON_LEVEL));
+          return {
+            label: `${name}${level ? ` +${level}` : ''}`,
+            value: `${progress.damageOf(id)} > ${next} dano`,
+            detail: `Custa ${cost.saudade} de Saudade e ${cost.fragments} ${cost.fragments > 1 ? 'fragmentos' : 'fragmento'}.`,
+            disabled: !progress.canForge(id),
+            choose: () => {
+              progress.forge(id);
+              audio.play('guardaAberta');
+              saveProgress(progress);
+              return true;
+            },
+          };
+        }),
+        { label: 'Sair', choose: () => false },
+      ],
+    }));
+  }
+
+  private openShop(): void {
+    const { progress } = this;
+    const buy = (price: number, take: () => void) => () => {
+      progress.saudade -= price;
+      take();
+      audio.play('saudade');
+      saveProgress(progress);
+      return true;
+    };
+    this.choices.open(() => ({
+      title: 'Bugigangas do Mercador',
+      subtitle: `Saudade: ${progress.saudade}   Fragmentos: ${progress.fragments}`,
+      choices: [
+        {
+          label: FRAGMENT.name,
+          value: `${FRAGMENT.price}`,
+          detail: 'A Ferreira usa para melhorar armas.',
+          disabled: progress.saudade < FRAGMENT.price,
+          choose: buy(FRAGMENT.price, () => progress.fragments++),
+        },
+        ...AMULET_ORDER.flatMap((id): Choice[] => {
+          const { name, effect, price } = AMULETS[id];
+          if (price === undefined) return [];
+          const owned = progress.amulets.includes(id);
+          return [
+            {
+              label: name,
+              value: owned ? 'já é seu' : `${price}`,
+              detail: effect,
+              disabled: owned || progress.saudade < price,
+              choose: buy(price, () => progress.addAmulet(id)),
+            },
+          ];
+        }),
+        { label: 'Sair', choose: () => false },
+      ],
+    }));
+  }
+
+  /** As jangadas ligam os Candeeiros já acesos. */
+  private openTravel(): void {
+    this.physics.pause();
+    this.choices.open(() => ({
+      title: 'Para onde?',
+      subtitle: 'As jangadas só vão aonde há luz.',
+      choices: [
+        ...this.progress.lamps
+          .filter((room) => room !== this.room.id)
+          .map((room): Choice => ({
+            label: ROOMS[room].name,
+            value: REGIONS[ROOMS[room].region ?? 'sertao'].name,
+            choose: () => {
+              audio.play('mergulho');
+              this.enterRoom(room, lampTile(room));
+              return false;
+            },
+          })),
+        { label: 'Ficar aqui', choose: () => false },
+      ],
+    }));
+  }
+
+  private gainFragment(): void {
+    this.progress.fragments++;
+    this.time.delayedCall(350, () => this.floatText('+1 fragmento', 1100, '#8fe0d0'));
+    saveProgress(this.progress);
+  }
+
   private updateMenu(): void {
     const result = this.menu.update(this.controls);
-    if (result === 'recomecar') {
-      clearProgress();
-      this.physics.resume();
-      this.scene.restart();
+    if (result === 'viajar') {
+      this.openTravel();
       return;
     }
     if (result === 'chefe') {
@@ -393,8 +557,6 @@ export class GameScene extends Phaser.Scene {
       this.cameras.main.flash(200, 181, 140, 255);
       saveProgress(this.progress);
     }
-    if (!this.menu.isOpen) this.physics.resume();
-    this.hud.update(this.player);
   }
 
   private gainSaudade(amount: number): void {
@@ -419,10 +581,18 @@ export class GameScene extends Phaser.Scene {
     this.controls.showTouchButton('swap', this.progress.weapons.length > 1);
     const treasure = this.room.treasures.find((t) => Phaser.Math.Distance.Between(sprite.x, sprite.y, t.x, t.y) < 16);
     if (treasure && state !== 'dead') {
-      this.progress.memories.push(treasure.key);
+      if (treasure.kind !== 'amuleto') this.progress.memories.push(treasure.key);
       this.room.take(treasure);
-      if (treasure.kind === 'lembranca') this.gainSaudade(MEMORY_REWARD);
-      else {
+      if (treasure.kind === 'lembranca') {
+        this.gainSaudade(MEMORY_REWARD);
+        const memory = MEMORIES[treasure.key];
+        if (memory) this.showBanner(`${memory.title}\nLeia em Memórias, na sua ficha`, 2600);
+      } else if (treasure.kind === 'amuleto') {
+        this.progress.addAmulet('patua');
+        audio.play('nivel');
+        this.showBanner(`${AMULETS.patua.name}\n${AMULETS.patua.effect}`, 3000);
+        saveProgress(this.progress);
+      } else {
         this.player.flasks++;
         audio.play('nivel');
         this.showBanner('Frasco de Luz\nAgora você leva mais um', 3000);

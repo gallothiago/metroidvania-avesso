@@ -1,4 +1,5 @@
 import type { RoomId } from '../world/rooms';
+import { AMULET_EFFECTS, AMULET_SLOTS, DAMAGE_PER_WEAPON_LEVEL, forgeCost, MAX_WEAPON_LEVEL, type AmuletId } from './Items';
 import { WEAPONS, WEAPON_ORDER, type Weapon, type WeaponId } from './Weapons';
 
 export type Attribute = 'vigor' | 'folego' | 'forca' | 'destreza';
@@ -24,6 +25,7 @@ export const MEMORY_REWARD = 150;
 const BASE = { health: 100, stamina: 100, flasks: 3 };
 /** Começo da chave dos frascos extras em `memories`. */
 export const FLASK_KEY = 'frasco:';
+const FLASK_HEAL = 45;
 const PER_POINT = { health: 15, stamina: 12 };
 
 /** Saudade (moeda e experiência), atributos e armas do jogador. */
@@ -39,7 +41,15 @@ export class Progress {
   /** Dado pelo Vaqueiro de Couro Vivo. */
   doubleJump = false;
   /** Último Candeeiro em que o jogador descansou, onde ele renasce. */
-  lampRoom: RoomId = 'pouso';
+  lampRoom: RoomId = 'orla';
+  /** Candeeiros já acesos, para onde as jangadas levam. */
+  readonly lamps: RoomId[] = ['orla'];
+  /** Fragmentos do Avesso, usados para melhorar armas. */
+  fragments = 0;
+  readonly weaponLevels: Record<WeaponId, number> = { espada: 0, machado: 0, lanca: 0 };
+  readonly amulets: AmuletId[] = [];
+  /** Amuletos em uso, no máximo `AMULET_SLOTS`. */
+  readonly wornAmulets: AmuletId[] = [];
   /** Lembranças e frascos extras já recolhidos. */
   readonly memories: string[] = [];
 
@@ -70,8 +80,67 @@ export class Progress {
 
   /** Dano da arma equipada, já com os atributos. */
   get damage(): number {
-    const { damage, scaling } = this.weapon;
-    return damage + this.points.forca * scaling.forca + this.points.destreza * scaling.destreza;
+    return this.damageOf(this.equipped);
+  }
+
+  damageOf(id: WeaponId): number {
+    const { damage, scaling } = WEAPONS[id];
+    const base = damage + this.points.forca * scaling.forca + this.points.destreza * scaling.destreza;
+    return Math.round(base * (1 + this.weaponLevels[id] * DAMAGE_PER_WEAPON_LEVEL));
+  }
+
+  /** Parte do dano que passa pelos amuletos. */
+  get damageTaken(): number {
+    return this.wears('patua') ? AMULET_EFFECTS.patua : 1;
+  }
+
+  get dodgeCost(): number {
+    return this.wears('concha') ? AMULET_EFFECTS.concha : 1;
+  }
+
+  get flaskHeal(): number {
+    return FLASK_HEAL + (this.wears('santinho') ? AMULET_EFFECTS.santinho : 0);
+  }
+
+  get enemyReward(): number {
+    return this.wears('figa') ? AMULET_EFFECTS.figa : 1;
+  }
+
+  wears(id: AmuletId): boolean {
+    return this.wornAmulets.includes(id);
+  }
+
+  /** Põe ou tira um amuleto. Devolve false se não há mais lugar. */
+  toggleAmulet(id: AmuletId): boolean {
+    if (this.wears(id)) this.wornAmulets.splice(this.wornAmulets.indexOf(id), 1);
+    else if (this.wornAmulets.length >= AMULET_SLOTS) return false;
+    else this.wornAmulets.push(id);
+    return true;
+  }
+
+  /** Guarda um amuleto novo e já o usa, se houver lugar. */
+  addAmulet(id: AmuletId): void {
+    if (this.amulets.includes(id)) return;
+    this.amulets.push(id);
+    this.toggleAmulet(id);
+  }
+
+  canForge(id: WeaponId): boolean {
+    const level = this.weaponLevels[id];
+    const cost = forgeCost(level);
+    return level < MAX_WEAPON_LEVEL && this.saudade >= cost.saudade && this.fragments >= cost.fragments;
+  }
+
+  forge(id: WeaponId): void {
+    const cost = forgeCost(this.weaponLevels[id]);
+    this.saudade -= cost.saudade;
+    this.fragments -= cost.fragments;
+    this.weaponLevels[id]++;
+  }
+
+  lightLamp(room: RoomId): void {
+    this.lampRoom = room;
+    if (!this.lamps.includes(room)) this.lamps.push(room);
   }
 
   equip(id: WeaponId): void {
