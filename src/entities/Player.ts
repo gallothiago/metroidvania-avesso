@@ -3,6 +3,8 @@ import { INTOCADO, PlayerFrames, SLASH } from '../art/characterArt';
 import { addImage } from '../art/imagens';
 import { audio } from '../audio/engine';
 import type { CombatAction, Controls } from '../input/Controls';
+import { difficulty } from '../systems/Difficulty';
+import { ABSENCE } from '../systems/Powers';
 import type { Progress } from '../systems/Progress';
 import type { Shot, WeaponId } from '../systems/Weapons';
 import { WeaponSprite } from './WeaponSprite';
@@ -32,12 +34,14 @@ export const PLAYER = {
 /** Distância do centro do corpo até os pés. */
 export const PLAYER_FEET = 10;
 
-type State = 'free' | 'attack' | 'dodge' | 'drink' | 'parry' | 'hurt' | 'dead';
+type State = 'free' | 'attack' | 'dodge' | 'drink' | 'parry' | 'hurt' | 'visiting' | 'dead';
 
 export class Player {
   readonly sprite: Phaser.GameObjects.Sprite;
   health: number;
   stamina: number;
+  /** O que os poderes gastam. Vem de golpes acertados e aparados. */
+  absence = ABSENCE.afterRest;
   state: State = 'free';
   facing = 1;
   flasks: number;
@@ -95,6 +99,11 @@ export class Player {
     return this.sprite.body as Phaser.Physics.Arcade.Body;
   }
 
+  /** Os inimigos podem vê-lo? Morto ou dentro de alguém, não. */
+  get isThere(): boolean {
+    return this.state !== 'dead' && this.state !== 'visiting';
+  }
+
   /** Área atingida pela arma neste quadro, ou null se o golpe não está ativo. */
   get attackArea(): Phaser.Geom.Rectangle | null {
     if (this.shot) {
@@ -120,6 +129,7 @@ export class Player {
   }
 
   update(controls: Controls, delta: number): void {
+    if (this.state === 'visiting') return;
     // Dentro da água funda, quem manda na altura é o nado.
     this.body.setGravityY(this.waterSurface === null ? 0 : -this.scene.physics.world.gravity.y);
     if (this.waterSurface !== null) this.swim(controls, this.waterSurface, delta);
@@ -184,23 +194,25 @@ export class Player {
    * `onParry` diz o que acontece com quem atacou se o golpe for aparado.
    */
   takeHit(damage: number, fromX: number, onParry?: () => void): boolean {
-    if (this.invulnerable > 0 || this.state === 'dead') return false;
+    if (this.invulnerable > 0 || !this.isThere) return false;
     if (this.isParrying && (fromX - this.sprite.x) * this.facing >= -4) {
       this.parried = true;
       this.invulnerable = PLAYER.parry.invulnerable;
       this.stamina = Math.min(this.progress.maxStamina, this.stamina + PLAYER.parry.refund);
+      this.gainAbsence(ABSENCE.perParry);
       // Livre na hora, para dar tempo de revidar.
       this.setState('free');
       this.health = Math.min(this.progress.maxHealth, this.health + this.progress.parryHeal);
       onParry?.();
       return false;
     }
-    this.health = Math.max(0, this.health - Math.round(damage * this.progress.damageTaken));
+    this.health = Math.max(0, this.health - Math.round(damage * difficulty().enemyDamage * this.progress.damageTaken));
     this.buffered = null;
     const away = this.sprite.x < fromX ? -1 : 1;
     this.body.setVelocity(away * PLAYER.hurt.knockback, -90);
     this.invulnerable = PLAYER.hurt.invulnerable;
     this.setState(this.health === 0 ? 'dead' : 'hurt');
+    if (this.health === 0) this.absence = 0;
     audio.play('ferido');
     return true;
   }
@@ -250,6 +262,45 @@ export class Player {
     this.airJumpUsed = false;
   }
 
+  gainAbsence(amount: number): void {
+    // Sem poder nenhum, ele ainda não sabe que ela existe.
+    if (this.progress.powers.length > 0) this.absence = Math.min(ABSENCE.max, this.absence + amount);
+  }
+
+  /** Some de onde está: o corpo só volta em `leaveBody`. */
+  enterBody(): void {
+    this.endShot();
+    this.buffered = null;
+    this.setState('visiting');
+    this.body.reset(this.sprite.x, this.sprite.y);
+    this.body.enable = false;
+    this.sprite.setVisible(false);
+    this.weaponSprite.setVisible(false);
+    this.slash.setVisible(false);
+  }
+
+  /** Dentro de alguém, acompanha o corpo dele. */
+  ride(x: number, bottom: number, facing: number): void {
+    this.sprite.setPosition(x, bottom - PLAYER_FEET);
+    this.facing = facing;
+  }
+
+  leaveBody(protection: number): void {
+    this.body.enable = true;
+    this.sprite.setVisible(true);
+    this.appear(this.sprite.x, this.sprite.y, protection);
+    this.body.setVelocityY(-120);
+  }
+
+  /** Surge neste ponto, por um instante fora do alcance de tudo. */
+  appear(x: number, y: number, protection: number): void {
+    this.body.reset(x, y);
+    this.buffered = null;
+    this.invulnerable = Math.max(this.invulnerable, protection);
+    this.setState('free');
+    this.draw();
+  }
+
   /** A arma cura quem acerta com ela. */
   mend(): void {
     this.health = Math.min(this.progress.maxHealth, this.health + (this.progress.weapon.heal ?? 0));
@@ -259,6 +310,7 @@ export class Player {
     this.flasks = this.progress.maxFlasks;
     this.health = this.progress.maxHealth;
     this.stamina = this.progress.maxStamina;
+    this.absence = Math.max(this.absence, ABSENCE.afterRest);
   }
 
   respawn(x: number, y: number): void {

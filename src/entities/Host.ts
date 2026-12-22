@@ -4,6 +4,7 @@ import { audio } from '../audio/engine';
 import { Enemy, type EnemySpot } from './Enemy';
 import { bodyArea } from './geometry';
 import type { Player } from './Player';
+import { pauseOf } from '../systems/Difficulty';
 import { DETAIL } from '../ui/view';
 
 /** Todos os números do Hospedeiro. Tempos em milissegundos. */
@@ -33,6 +34,7 @@ export class Host extends Enemy<State> {
       scene,
       spot,
       {
+        kind: 'hospedeiro',
         texture: HOSPEDEIRO,
         maxHealth: HOST.maxHealth,
         reward: HOST.reward,
@@ -64,7 +66,7 @@ export class Host extends Enemy<State> {
   protected think(player: Player): void {
     const dx = player.sprite.x - this.sprite.x;
     const dy = Math.abs(player.sprite.y - this.sprite.y);
-    const seesPlayer = player.state !== 'dead' && Math.abs(dx) < HOST.sight && dy < 50;
+    const seesPlayer = player.isThere && Math.abs(dx) < HOST.sight && dy < 50;
 
     switch (this.state) {
       case 'patrol':
@@ -101,7 +103,7 @@ export class Host extends Enemy<State> {
         break;
       case 'recovery':
         this.body.setVelocityX(0);
-        if (this.stateTime >= HOST.attack.recovery) this.setState('chase');
+        if (this.stateTime >= pauseOf(HOST.attack.recovery)) this.setState('chase');
         break;
       case 'hurt':
         if (this.stateTime >= HOST.hurt.duration) this.setState('chase');
@@ -130,7 +132,7 @@ export class Host extends Enemy<State> {
         return F.strike;
       case 'recovery':
         // Fica caído para a frente na maior parte da pausa: é a hora de bater.
-        return this.stateTime < HOST.attack.recovery * 0.75 ? F.recovery : F.walk[1];
+        return this.stateTime < pauseOf(HOST.attack.recovery) * 0.75 ? F.recovery : F.walk[1];
       case 'hurt':
       case 'stunned':
       case 'dead':

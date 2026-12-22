@@ -5,6 +5,7 @@ import { audio } from '../audio/engine';
 import { Enemy, type EnemySpot } from './Enemy';
 import { bodyArea } from './geometry';
 import type { Player } from './Player';
+import { pauseOf } from '../systems/Difficulty';
 import { DETAIL } from '../ui/view';
 
 /** Todos os números do Remeiro. Tempos em milissegundos. */
@@ -40,6 +41,7 @@ export class Remeiro extends Enemy<State> {
       scene,
       spot,
       {
+        kind: 'remeiro',
         texture: REMEIRO,
         maxHealth: REMEIRO_STATS.maxHealth,
         reward: REMEIRO_STATS.reward,
@@ -71,7 +73,7 @@ export class Remeiro extends Enemy<State> {
     const { sight, attackRange, walkSpeed, chaseSpeed, attack, recovery, hurt } = REMEIRO_STATS;
     const dx = player.sprite.x - this.sprite.x;
     const dy = Math.abs(player.body.bottom - this.body.bottom);
-    const seesPlayer = player.state !== 'dead' && Math.abs(dx) < sight && dy < 50;
+    const seesPlayer = player.isThere && Math.abs(dx) < sight && dy < 50;
 
     switch (this.state) {
       case 'patrol':
@@ -103,7 +105,7 @@ export class Remeiro extends Enemy<State> {
         break;
       case 'recovery':
         this.body.setVelocityX(0);
-        if (this.stateTime >= recovery) this.setState('chase');
+        if (this.stateTime >= pauseOf(recovery)) this.setState('chase');
         break;
       case 'hurt':
         if (this.stateTime >= hurt.duration) this.setState('chase');
@@ -131,7 +133,7 @@ export class Remeiro extends Enemy<State> {
       case 'attack':
         return this.blow === 0 ? F.chop : F.sweep;
       case 'recovery':
-        return this.stateTime < REMEIRO_STATS.recovery * 0.8 ? F.recovery : F.walk[1];
+        return this.stateTime < pauseOf(REMEIRO_STATS.recovery) * 0.8 ? F.recovery : F.walk[1];
       case 'hurt':
       case 'stunned':
       case 'dead':

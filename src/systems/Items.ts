@@ -62,6 +62,18 @@ export function forgeCost(level: number): { saudade: number; fragments: number }
 
 /** O que cada lembrança guarda, pela chave dela no mapa. */
 export const MEMORIES: Record<string, { title: string; text: string }> = {
+  'torre:26,30': {
+    title: 'Risco no batente',
+    text: 'A altura de um menino, ano a ano, a lápis. O último risco fica acima do teto. Ao lado: “hoje ele voltou, mais alto”.',
+  },
+  'porao:40,3': {
+    title: 'Diário de bordo',
+    text: '“Medimos o fundo do rio. A corda desceu o dia inteiro. Quando puxamos, veio com um nó que nenhum de nós sabe dar.”',
+  },
+  'escuta:29,8': {
+    title: 'Fita sem número',
+    text: '“Toquei a fita ao contrário. Não é eco. É alguém respondendo do outro lado, com educação. Ele pergunta se aqui está vago.”',
+  },
   'mercado:28,3': {
     title: 'Lista de compras',
     text: '“Coentro, farinha, dois quilos de charque. Comprar sapato para...” O nome foi riscado por uma letra diferente.',

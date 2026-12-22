@@ -1,16 +1,20 @@
 import * as Phaser from 'phaser';
 import { BODY } from '../ui/fonts';
+import { addIcon, type IconId } from '../ui/icons';
 import { DETAIL, toView } from '../ui/view';
 
 export type CombatAction = 'jump' | 'attack' | 'dodge' | 'flask' | 'parry' | 'drop';
-export type Action = CombatAction | 'swap' | 'mute' | 'menu' | 'map' | 'interact' | 'confirm' | 'up' | 'down' | 'left' | 'right';
-type Button = CombatAction | 'swap' | 'interact' | 'left' | 'right';
+export type Action = CombatAction | 'power1' | 'power2' | 'swap' | 'mute' | 'menu' | 'map' | 'interact' | 'confirm' | 'up' | 'down' | 'left' | 'right';
+type Button = CombatAction | 'power1' | 'power2' | 'swap' | 'interact' | 'left' | 'right';
 
 const DEADZONE = 0.3;
 /** Para descer, o analógico precisa ir bem para baixo, e não só um pouco torto. */
 const STICK_DOWN = 0.6;
 const BUTTON_RADIUS = 21;
-const ACTIONS: Action[] = ['jump', 'attack', 'dodge', 'flask', 'parry', 'drop', 'swap', 'mute', 'menu', 'map', 'interact', 'confirm', 'up', 'down', 'left', 'right'];
+const ACTIONS: Action[] = ['jump', 'attack', 'dodge', 'flask', 'parry', 'drop', 'power1', 'power2', 'swap', 'mute', 'menu', 'map', 'interact', 'confirm', 'up', 'down', 'left', 'right'];
+
+/** Tecla de cada espaço de poder. */
+export const POWER_KEYS = ['U', 'O'];
 
 /** Canto do ícone de som, no alto à direita. */
 export const SOUND_ICON = { x: 306, y: 32 };
@@ -34,7 +38,8 @@ interface TouchButton {
   button: Button;
   x: number;
   y: number;
-  parts: (Phaser.GameObjects.Arc | Phaser.GameObjects.Text)[];
+  parts: (Phaser.GameObjects.Arc | Phaser.GameObjects.Text | Phaser.GameObjects.Image)[];
+  icon?: IconId;
 }
 
 /** Junta teclado, mouse, controle externo e toque numa única leitura por quadro. */
@@ -59,7 +64,7 @@ export class Controls {
     /** Fora do jogo em si, os botões de toque só atrapalham. */
     withTouchButtons = true,
   ) {
-    this.keys = scene.input.keyboard!.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S,SPACE,ENTER,J,K,L,E,Q,F,M,N,I,TAB,ESC,SHIFT') as Record<
+    this.keys = scene.input.keyboard!.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S,SPACE,ENTER,J,K,L,U,O,E,Q,F,M,N,I,TAB,ESC,SHIFT') as Record<
       string,
       Phaser.Input.Keyboard.Key
     >;
@@ -69,6 +74,8 @@ export class Controls {
     if (withTouchButtons && Controls.hasTouch(scene)) {
       this.addTouchButton('left', 26, 156, '<');
       this.addTouchButton('right', 72, 156, '>');
+      this.addTouchButton('power1', 26, 110);
+      this.addTouchButton('power2', 72, 110);
       this.addTouchButton('interact', 294, 110, '☼');
       this.addTouchButton('flask', 116, 156, '+');
       this.addTouchButton('swap', 160, 156, '⇄');
@@ -88,6 +95,19 @@ export class Controls {
   showTouchButton(button: 'interact' | 'swap' | 'drop', visible: boolean): void {
     const found = this.touchButtons.find((b) => b.button === button);
     found?.parts.forEach((p) => p.setVisible(visible));
+  }
+
+  /** O botão de toque de um espaço de poder: some sem poder, e apaga quando falta Ausência. */
+  showPowerButton(slot: number, icon: IconId | null, ready: boolean): void {
+    const found = this.touchButtons.find((b) => b.button === (slot === 0 ? 'power1' : 'power2'));
+    if (!found) return;
+    if (icon !== (found.icon ?? null)) {
+      found.icon = icon ?? undefined;
+      found.parts.splice(1).forEach((p) => p.destroy());
+      if (icon) found.parts.push(addIcon(this.scene, found.x, found.y, icon).setScrollFactor(0).setDepth(101));
+    }
+    found.parts.forEach((p) => p.setVisible(icon !== null));
+    found.parts[1]?.setAlpha(ready ? 1 : 0.35);
   }
 
   update(): void {
@@ -110,7 +130,10 @@ export class Controls {
       jump,
       // Baixo e pulo juntos, ou o botão próprio do toque.
       drop: (aimingDown && jump) || this.touching('drop'),
-      parry: k.L.isDown || (pad?.L2 ?? 0) > 0.4 || (pad?.R2 ?? 0) > 0.4 || this.touching('parry') || this.mouseParry(),
+      parry: k.L.isDown || (pad?.L2 ?? 0) > 0.4 || this.touching('parry') || this.mouseParry(),
+      power1: k.U.isDown || (pad?.R2 ?? 0) > 0.4 || this.touching('power1'),
+      // Apertar um dos analógicos.
+      power2: k.O.isDown || !!pad?.buttons[10]?.pressed || !!pad?.buttons[11]?.pressed || this.touching('power2'),
       attack: k.J.isDown || !!pad?.X || this.touching('attack') || this.mouseAttack(),
       dodge: k.K.isDown || k.SHIFT.isDown || !!pad?.B || this.touching('dodge'),
       flask: k.F.isDown || !!pad?.L1 || this.touching('flask'),
@@ -148,8 +171,12 @@ export class Controls {
     return mouse.rightButtonDown() && !mouse.wasTouch;
   }
 
-  private addTouchButton(button: Button, x: number, y: number, label: string): void {
+  private addTouchButton(button: Button, x: number, y: number, label = ''): void {
     const circle = this.scene.add.circle(x, y, BUTTON_RADIUS, 0xffffff, 0.15).setScrollFactor(0).setDepth(100);
+    if (!label) {
+      this.touchButtons.push({ button, x, y, parts: [circle.setVisible(false)] });
+      return;
+    }
     const text = this.scene.add
       .text(x, y, label, { fontFamily: BODY, fontSize: '16px' })
       .setResolution(DETAIL)

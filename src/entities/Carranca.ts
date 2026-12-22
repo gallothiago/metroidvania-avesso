@@ -7,6 +7,7 @@ import type { Boss } from './Boss';
 import { PARRY, showWarning, WARNING_COLOR } from './Enemy';
 import { bodyArea } from './geometry';
 import type { Player } from './Player';
+import { pauseOf } from '../systems/Difficulty';
 import { DETAIL } from '../ui/view';
 
 /** Todos os números da chefe. Tempos em milissegundos, alturas em pixels acima do chão. */
@@ -136,7 +137,7 @@ export class Carranca implements Boss {
         if (this.stateTime >= PARRY.stun) this.setState('idle');
         break;
       case 'recovery':
-        if (this.stateTime >= this.recoveryTime * this.pace) this.setState('idle');
+        if (this.stateTime >= pauseOf(this.recoveryTime) * this.pace) this.setState('idle');
         break;
     }
     this.updateWater(delta);
@@ -179,6 +180,15 @@ export class Carranca implements Boss {
     this.exposed = false;
     this.loseHealth(critical ? damage * PARRY.critical : damage);
     return critical ? 'critical' : 'hit';
+  }
+
+  get canBeVisited(): boolean {
+    return this.exposed && this.state === 'stun';
+  }
+
+  suffer(damage: number): void {
+    this.exposed = false;
+    this.loseHealth(damage);
   }
 
   destroy(): void {

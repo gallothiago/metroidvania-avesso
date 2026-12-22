@@ -96,6 +96,42 @@ def portao():
     salva("portao", t.quadro(6))
 
 
+def porta_dos_hospedeiros():
+    """Porta de casa pregada por fora, com um olho-mágico que devolve o olhar."""
+    t = Tela(32, 96, seed=41)
+    tabuas = [([(x, 2 + k % 2), (x + 9, 2), (x + 9, 95), (x, 95)], MADEIRA, 0.05 + 0.1 * (k % 2), 0.9) for k, x in enumerate((2, 12, 21))]
+    t.figura(tabuas, 341)
+    for y, torto in ((18, 3), (50, -3), (76, 2)):
+        t.figura([([(0, y), (32, y + torto), (32, y + torto + 6), (0, y + 6)], MADEIRA, 0.35, 0.7)], 342 + y)
+        for x in (5, 27):
+            ponto(t, x, y + 3 + torto * x / 32, 1.3, "#c8ccd8")
+    # Marcas de dedos arranhando de dentro para fora.
+    for x in (8, 11, 14, 17):
+        t.put(t.linha([(x, 58 + (x % 3)), (x + 2, 73)]), "#d8a878", 0.8)
+    d = np.hypot(t.X - 16, t.Y - 36)
+    t.put(d < 7, "#0b0608")
+    t.put(np.abs(d - 7) < 1, "#8a6a38")
+    t.put(np.hypot((t.X - 16) / 1.6, t.Y - 36) < 3.2, "#c3a8ff")
+    t.put(np.hypot(t.X - 16, t.Y - 36) < 1.8, "#050308")
+    t.brilho(16, 36, 12, "#4a2a8a", 0.9)
+    salva("porta-dos-hospedeiros", t.quadro(6))
+
+
+def porta_que_escuta():
+    """Raízes fechadas em volta de uma orelha de madeira."""
+    t = Tela(36, 96, seed=42)
+    raizes = [(membro([(x, 0), (x + 5 * math.sin(x), 30), (18 + (x - 18) * 0.5, 50), (x + 4 * math.cos(x), 72), (x, 96)], [4.5, 3.5, 4, 3.5, 5]), MADEIRA, 0.02 + (x % 3) * 0.12, 0.9) for x in (4, 10, 17, 24, 31)]
+    t.figura(raizes, 351, contra="#7aa06a", forca=0.6)
+    t.figura([([(10, 36), (16, 28), (25, 30), (28, 40), (25, 52), (19, 61), (13, 59), (14, 48)], OSSO, 0.12, 0.6)], 352)
+    for r, c in ((8.5, "#3a2420"), (5, "#1a0e10")):
+        t.put((np.abs(np.hypot((t.X - 19) / 0.8, t.Y - 41) - r) < 1) & (t.X > 13) & (t.Y < 50), c)
+    t.put(np.hypot(t.X - 18, t.Y - 43) < 2.6, "#050308")
+    t.brilho(18, 43, 11, "#4a2a8a", 0.7)
+    for x, y in ((5, 20), (30, 68), (8, 80), (27, 14)):
+        t.figura([([(x - 3, y), (x, y - 4), (x + 4, y - 1), (x + 1, y + 2)], ["#0c1a10", "#254a2c", "#5a8a4a"], 0.3, 0.3)], 353 + x)
+    salva("porta-que-escuta", t.quadro(6))
+
+
 def barco():
     """Barco encalhado no alto de uma árvore, com a proa apontada para o céu."""
     t = Tela(200, 212, seed=8)
@@ -248,5 +284,5 @@ def tiros():
 
 
 if __name__ == "__main__":
-    for pinta in (mandacaru, arvore, alavanca, portao, barco, junco, raiz, samambaia, cogumelo, gravador, tiros):
+    for pinta in (mandacaru, arvore, alavanca, portao, porta_dos_hospedeiros, porta_que_escuta, barco, junco, raiz, samambaia, cogumelo, gravador, tiros):
         pinta()

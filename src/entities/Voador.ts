@@ -5,6 +5,7 @@ import type { EffectName } from '../audio/effects';
 import { Enemy, type EnemySpot } from './Enemy';
 import { bodyArea } from './geometry';
 import type { Player } from './Player';
+import { pauseOf } from '../systems/Difficulty';
 
 interface VoadorStats {
   texture: string;
@@ -59,7 +60,7 @@ export class Voador extends Enemy<State> {
     const stats: VoadorStats = VOADORES[kind];
     const { texture, maxHealth, reward, body } = stats;
     const origin = kind === 'arara' ? { x: 46, y: 40 } : { x: 36, y: 28 };
-    super(scene, spot, { texture, maxHealth, reward, body, origin, headroom: 18 }, 'idle');
+    super(scene, spot, { kind, texture, maxHealth, reward, body, origin, headroom: 18 }, 'idle');
     this.stats = stats;
     this.body.setAllowGravity(false);
     this.home = new Phaser.Math.Vector2(this.sprite.x, this.sprite.y);
@@ -78,7 +79,7 @@ export class Voador extends Enemy<State> {
     const dx = player.sprite.x - sprite.x;
     const dy = player.sprite.y - sprite.y;
     const reachable = !stats.aquatic || player.waterSurface !== null;
-    const sees = player.state !== 'dead' && reachable && Math.hypot(dx, dy) < stats.sight;
+    const sees = player.isThere && reachable && Math.hypot(dx, dy) < stats.sight;
 
     switch (this.state) {
       case 'idle':
@@ -120,7 +121,7 @@ export class Voador extends Enemy<State> {
       case 'recovery':
         // Cansado e parado: é a hora de bater.
         body.setVelocity(0, Math.sin(this.stateTime / 160) * 8);
-        if (this.stateTime >= SWOOP.recovery) this.setState('approach');
+        if (this.stateTime >= pauseOf(SWOOP.recovery)) this.setState('approach');
         break;
       case 'hurt':
         body.setVelocity(body.velocity.x * 0.9, body.velocity.y * 0.9);
@@ -132,6 +133,7 @@ export class Voador extends Enemy<State> {
 
   override update(player: Player, delta: number): void {
     super.update(player, delta);
+    if (this.stats.aquatic && (this.state === 'visited' || this.state === 'lured')) this.stayInWater();
     // Tonto ou morto, cai devagar em vez de ficar parado no ar.
     if (this.state !== 'stunned' && this.state !== 'dead') return;
     const sinking = this.stats.aquatic ? 12 : 70;

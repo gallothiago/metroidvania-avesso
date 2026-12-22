@@ -266,6 +266,36 @@ def itens():
             t.put((np.abs(Y + 10 - k * 4) < 0.7) & (X > -9) & (X < 9 - (k * 5) % 7), "#5a3a2c", 0.8)
 
     novo([([(-14, -18), (10, -19), (15, -13), (13, 18), (-13, 19)], PAPEL, 0.3, 0.5)], bilhete)
+    # Visita: um corpo aberto no peito, com alguém espiando de dentro.
+    def visita(t, X, Y):
+        dentro = np.hypot(X / 0.62, Y - 4) < 11
+        t.put(dentro, rampa(1.15 - np.hypot(X, Y - 4) / 14, ["#1a0a3a", "#4a2a8a", "#a98cff", "#f0e6ff"]))
+        for x in (-3, 3):
+            t.put(np.hypot((X - x) / 0.8, Y - 2) < 1.8, "#050308")
+        t.brilho(26, 30, 17, "#4a2a8a", 0.8)
+
+    novo([([(-15, 21), (-14, 0), (-7, -7), (7, -7), (14, 0), (15, 21)], ["#0a0812", "#241c34", "#4a3c62", "#8a78a8"], 0.12, 0.5), (elipse(0, -14, 7, 8), ["#0a0812", "#241c34", "#4a3c62", "#8a78a8"], 0.25, 0.5)], visita)
+
+    # Sombra: o contorno de alguém na parede, com a borda ainda em brasa.
+    def sombra(t, X, Y):
+        corpo = (np.hypot(X, Y + 11) < 6.5) | ((np.abs(X) < 6 + np.clip(Y + 6, 0, 8) * 0.5) & (Y > -6) & (Y < 20))
+        borda = t.sh(corpo, 2, 0) | t.sh(corpo, -2, 0) | t.sh(corpo, 0, -2) | t.sh(corpo, 1, -1)
+        t.put(borda & (Y < 20), rampa(0.35 + (20 - Y) / 60 + t.fbm(4, 4, 3, 5) * 0.4, FOGO))
+        t.put(corpo, "#050308")
+        t.brilho(26, 26, 20, "#7a2a0a", 0.7)
+
+    novo([([(-19, -20), (19, -20), (19, 21), (-19, 21)], ["#1a1014", "#33242a", "#54424a"], 0.1, 0.5)], sombra)
+
+    # Voz: uma boca aberta, e a onda que sai dela.
+    def voz(t, X, Y):
+        t.put(np.hypot((X + 9) / 1.0, Y / 1.25) < 8.5, "#97241f")
+        t.put(np.hypot((X + 9) / 1.0, Y / 1.25) < 5.6, "#12060a")
+        t.put((np.abs(Y + 5.4) < 1.4) & (np.abs(X + 9) < 4), "#e4e2dc")
+        for k, c in ((10, "#f0e6ff"), (17, "#a98cff"), (24, "#4a2a8a")):
+            t.put((np.abs(np.hypot(X + 9, Y) - k - 3) < 1.3) & (X > -4) & (np.abs(Y) < (X + 9) * 0.75), c)
+        t.brilho(30, 26, 18, "#2e1a5a", 0.6)
+
+    novo([], voz)
     salva("icones-itens", *quadros)
 
 

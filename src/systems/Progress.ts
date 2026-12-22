@@ -1,6 +1,8 @@
 import type { BossId } from '../entities/Boss';
 import type { Region, RoomId } from '../world/rooms';
 import { AMULET_EFFECTS, AMULET_SLOTS, DAMAGE_PER_WEAPON_LEVEL, forgeCost, MAX_WEAPON_LEVEL, type AmuletId } from './Items';
+import { DEFAULT_DIFFICULTY, type DifficultyId } from './Difficulty';
+import { POWER_SLOTS, type PowerId } from './Powers';
 import { WEAPONS, WEAPON_ORDER, type StarterId, type Weapon, type WeaponId } from './Weapons';
 
 export type Attribute = 'vigor' | 'folego' | 'forca' | 'destreza';
@@ -45,6 +47,14 @@ export class Progress {
   doubleJump = false;
   /** Dado pela Carranca. */
   dive = false;
+  /** Poderes da Visita já despertos, e os que estão em uso, um em cada espaço. */
+  readonly powers: PowerId[] = [];
+  readonly heldPowers: (PowerId | null)[] = Array(POWER_SLOTS).fill(null);
+  /** Quantas vezes já entrou em alguém. O mundo estranha quem faz muito isso. */
+  visits = 0;
+  /** Passagens abertas com um poder, pela sala em que ficam. */
+  readonly opened: RoomId[] = [];
+  difficulty: DifficultyId = DEFAULT_DIFFICULTY;
   /** Salas por onde o jogador passou. O mapa mostra só estas, e as regiões compradas. */
   readonly visited: RoomId[] = [];
   hasMap = false;
@@ -147,6 +157,25 @@ export class Progress {
     if (this.amulets.includes(id)) return;
     this.amulets.push(id);
     this.toggleAmulet(id);
+  }
+
+  /** Põe o poder num espaço; o que já está nele sai. Vindo do outro espaço, os dois trocam. */
+  placePower(id: PowerId, slot: number): void {
+    const held = this.heldPowers;
+    const from = held.indexOf(id);
+    if (from === slot) held[slot] = null;
+    else {
+      if (from >= 0) held[from] = held[slot];
+      held[slot] = id;
+    }
+  }
+
+  /** Desperta um poder e já o põe no primeiro espaço livre. */
+  addPower(id: PowerId): void {
+    if (this.powers.includes(id)) return;
+    this.powers.push(id);
+    const free = this.heldPowers.indexOf(null);
+    if (free >= 0) this.heldPowers[free] = id;
   }
 
   canForge(id: WeaponId): boolean {

@@ -3,7 +3,7 @@
 Metroidvania 2D em pixel art para navegador, no celular e no PC, com suporte a controle externo.
 Feito com [Phaser](https://phaser.io), TypeScript e Vite.
 
-O jogo abre numa tela inicial e mostra a cena de abertura, “A Virada”, com pouco mais de um minuto. Ela passa sozinha, dá para adiantar (Enter ou toque), pular (Esc) e rever pela tela inicial. O refúgio é a orla de Maceió, com forja, loja e viagem de jangada. São 32 salas em quatro regiões: Maceió, o Sertão com o primeiro chefe, o Velho Chico com a segunda chefe, e a Amazônia, ainda sem chefe. São seis tipos de inimigo e 15 armas. A arte é pixel art sombria, pintada pelos programas da pasta `arte`.
+O jogo abre numa tela inicial e mostra a cena de abertura, “A Virada”, com pouco mais de um minuto. Ela passa sozinha, dá para adiantar (Enter ou toque), pular (Esc) e rever pela tela inicial. O refúgio é a orla de Maceió, com forja, loja e viagem de jangada. São 34 salas em quatro regiões: Maceió, o Sertão com o primeiro chefe, o Velho Chico com a segunda chefe, e a Amazônia, ainda sem chefe. São seis tipos de inimigo e 15 armas. A arte é pixel art sombria, pintada pelos programas da pasta `arte`.
 
 ## Rodar
 
@@ -23,7 +23,8 @@ O terminal mostra um endereço "Network": abra-o no celular, na mesma rede Wi-Fi
 | Pular   | Espaço, W ou cima     | A / X                         | Botão `^`      |
 | Atacar  | J ou clique esquerdo  | X / Quadrado                  | Botão `†`      |
 | Esquivar | K ou Shift           | B / Círculo                   | Botão `»`      |
-| Aparar  | L ou clique direito   | LT ou RT / L2 ou R2           | Botão `◊`      |
+| Aparar  | L ou clique direito   | LT / L2                       | Botão `◊`      |
+| Poderes | U e O                 | RT e apertar um analógico / R2 e R3 | Botões acima dos de andar |
 | Descer da plataforma fina | Baixo + pular | Baixo + pular           | Botão `v`      |
 | Trocar de arma | Q               | RB / R1                       | Botão `⇄`      |
 | Frasco de Luz | F                | LB / L1                       | Botão `+`      |
@@ -46,8 +47,24 @@ O terminal mostra um endereço "Network": abra-o no celular, na mesma rede Wi-Fi
 - A Carranca morde (apare ou role), cospe gotas (aparadas, voltam contra ela), enche a arena (suba numa plataforma) e mergulha para sair embaixo de você (saia de cima das bolhas).
 - O Remeiro dá dois golpes seguidos com o remo. Aparar qualquer um deles interrompe a sequência.
 - A Arara Oca ronda pelo alto e mergulha em linha reta. A Piranha faz o mesmo dentro da água funda, e só ataca quem está nela. As duas podem ser aparadas e ficam paradas depois de errar.
-- São três Frascos de Luz (há outros dois escondidos), que curam 45 cada. Ser atingido antes do fim do gole interrompe a cura.
+- São três Frascos de Luz (há outros três escondidos), que curam 45 cada. Ser atingido antes do fim do gole interrompe a cura.
 - Descansar no Candeeiro recupera tudo, inclusive os frascos, mas traz os inimigos de volta. Ao morrer, você renasce no último em que descansou.
+
+## Poderes da Visita
+
+Só um Intocado consegue usar. Gastam Ausência, a barra violeta, que enche ao acertar e ao aparar golpes. Descansar deixa pelo menos 60 de 100. Dá para levar dois poderes de cada vez.
+
+| Poder | O que faz | Onde desperta | O que abre |
+| ----- | --------- | ------------- | ---------- |
+| Visita | Entra em quem teve o golpe aparado e usa o corpo e o ataque dele. Num chefe, dura um instante e tira 70 de vida. | Casa de Farinha | Porta na Caixa-d'Água Seca |
+| Sombra Queimada | Deixa a sombra na parede e volta até ela, de qualquer ponto da sala. | Barcos nas Árvores | Grade no Casco do Vapor |
+| Voz Emprestada | Guarda a voz de um inimigo e a solta em outro lugar, como isca. | Mata das Vozes | Porta na Clareira do Gravador |
+
+Os números ficam em `src/systems/Powers.ts`.
+
+## Dificuldade
+
+O menu do personagem, em Sistema, alterna entre Leve, Normal e Dura, e vale na hora. Os números ficam todos em `src/systems/Difficulty.ts`: quanto doem os golpes dos inimigos e quanto dura a pausa deles depois de atacar. Na Normal, o dano é 15% maior e a pausa, 15% menor do que nas primeiras versões, que correspondem à Leve.
 
 ## Armas
 
@@ -74,7 +91,7 @@ As outras doze estão espalhadas pelo mapa. A troca rápida alterna entre as dua
 
 ## Personagem e itens
 
-- O menu do personagem abre no equipamento: o Intocado com a arma da mão, em volta dele duas armas, dois amuletos, os Frascos de Luz e dois espaços de poder, ainda sem uso. Escolher um espaço abre a grade para trocar, com a comparação. As outras abas são atributos, itens, memórias e sistema. Q e F, ou os botões de ombro do controle, passam de aba. O jogo fica parado enquanto ele está aberto.
+- O menu do personagem abre no equipamento: o Intocado com a arma da mão, em volta dele duas armas, dois amuletos, os Frascos de Luz e dois poderes. Escolher um espaço abre a grade para trocar, com a comparação. As outras abas são atributos, itens, memórias e sistema. Q e F, ou os botões de ombro do controle, passam de aba. O jogo fica parado enquanto ele está aberto.
 - Amuletos mudam o personagem. Dá para usar dois ao mesmo tempo: três são vendidos em Maceió e dois estão escondidos no Velho Chico.
 - Inimigos às vezes deixam Fragmentos do Avesso. Com eles e Saudade, a Ferreira melhora cada arma até o nível 5, com 12% de dano a mais por nível.
 - Três salas guardam um punhado de Fragmentos: Mercado do Jaraguá, Salina Branca e Gruta dos Ossos.

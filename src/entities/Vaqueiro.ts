@@ -6,6 +6,7 @@ import type { Boss } from './Boss';
 import { PARRY, showWarning, WARNING_COLOR } from './Enemy';
 import { bodyArea } from './geometry';
 import type { Player } from './Player';
+import { pauseOf } from '../systems/Difficulty';
 import { DETAIL } from '../ui/view';
 
 /** Todos os números do chefe. Tempos em milissegundos. */
@@ -120,7 +121,7 @@ export class Vaqueiro implements Boss {
         if (this.stateTime >= BOSS.whip.active) this.recover(BOSS.whip.recovery);
         break;
       case 'recovery':
-        if (this.stateTime >= this.recoveryTime * this.pace) this.setState('walk');
+        if (this.stateTime >= pauseOf(this.recoveryTime) * this.pace) this.setState('walk');
         break;
       case 'dead':
         this.body.setVelocityX(0);
@@ -160,15 +161,27 @@ export class Vaqueiro implements Boss {
     this.lastSwingId = player.swingId;
     const critical = this.exposed && this.state === 'stun';
     this.exposed = false;
-    this.health = Math.max(0, this.health - (critical ? damage * PARRY.critical : damage));
-    this.flash = 90;
-    if (this.health === 0) {
-      this.setState('dead');
-      this.clearWaves();
-      audio.play('morteVaqueiro', { vary: 0 });
-      this.scene.tweens.add({ targets: this.sprite, alpha: 0, delay: 500, duration: 1400 });
-    }
+    this.loseHealth(critical ? damage * PARRY.critical : damage);
     return critical ? 'critical' : 'hit';
+  }
+
+  get canBeVisited(): boolean {
+    return this.exposed && this.state === 'stun';
+  }
+
+  suffer(damage: number): void {
+    this.exposed = false;
+    this.loseHealth(damage);
+  }
+
+  private loseHealth(damage: number): void {
+    this.health = Math.max(0, this.health - damage);
+    this.flash = 90;
+    if (this.health > 0) return;
+    this.setState('dead');
+    this.clearWaves();
+    audio.play('morteVaqueiro', { vary: 0 });
+    this.scene.tweens.add({ targets: this.sprite, alpha: 0, delay: 500, duration: 1400 });
   }
 
   destroy(): void {

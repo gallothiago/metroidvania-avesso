@@ -1,3 +1,4 @@
+import type * as Phaser from 'phaser';
 import type { RoomId, TilePosition } from '../world/rooms';
 import type { Player } from './Player';
 
@@ -6,6 +7,7 @@ export type BossId = 'vaqueiro' | 'carranca';
 /** O que a cena precisa saber de qualquer chefe. */
 export interface Boss {
   readonly id: BossId;
+  readonly sprite: Phaser.GameObjects.Sprite;
   health: number;
   readonly state: string;
   readonly maxHealth: number;
@@ -15,6 +17,10 @@ export interface Boss {
   tryHit(player: Player): boolean;
   /** Diz o que o golpe do jogador fez neste quadro, ou null se não acertou. */
   tryTakeHit(player: Player, damage: number): 'hit' | 'critical' | null;
+  /** Aparado e tonto: dá para entrar nele, por um instante só. */
+  readonly canBeVisited: boolean;
+  /** Ferido por um poder, e não pela arma. */
+  suffer(damage: number): void;
   destroy(): void;
 }
 

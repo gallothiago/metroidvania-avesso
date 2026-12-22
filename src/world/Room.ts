@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { audio } from '../audio/engine';
 import type { Boss } from '../entities/Boss';
 import { Carranca } from '../entities/Carranca';
 import type { Enemy, EnemySpot } from '../entities/Enemy';
@@ -14,8 +15,11 @@ import { FLASK } from '../art/characterArt';
 import type { AmuletId } from '../systems/Items';
 import { FLASK_KEY, FRAGMENTS_KEY, type Progress } from '../systems/Progress';
 import { River } from './River';
-import { ROOMS, TILE, type Exit, type Region, type RoomId, type TilePosition } from './rooms';
+import { ROOMS, TILE, type Exit, type Region, type RoomId, type Seal, type TilePosition } from './rooms';
 import { addImage, addStrip } from '../art/imagens';
+import { LOANS, type EnemyKind } from '../entities/Kinds';
+import type { PowerId } from '../systems/Powers';
+import { addIcon } from '../ui/icons';
 import { noise } from '../art/sheet';
 import { MaceioProps, NPC, NpcFrames, type NpcId } from '../art/maceioArt';
 import { GROUND_COLUMNS, SCENERY, SHALLOW_ROWS } from '../art/scenery';
@@ -38,6 +42,18 @@ export interface Treasure extends Point {
   amulet?: AmuletId;
   parts: (Phaser.GameObjects.Shape | Phaser.GameObjects.Image)[];
 }
+
+/** Passagem que só um poder abre. */
+interface ClosedSeal extends Point {
+  data: Seal;
+  image: Phaser.GameObjects.Image;
+  /** Altura da imagem fechada. */
+  shutY: number;
+  /** Quanto falta para ela se fechar de novo, quando abre com a alavanca. */
+  left: number;
+}
+
+const SEAL_ART: Record<Seal['kind'], string> = { visita: 'porta-dos-hospedeiros', sombra: Props.gate, voz: 'porta-que-escuta' };
 
 const NPC_SYMBOLS: Record<string, NpcId> = { 1: 'ferreira', 2: 'mercador', 3: 'cartografa', 4: 'radio' };
 
@@ -62,6 +78,11 @@ export class Room {
   lamp: Point | null = null;
   lever: Point | null = null;
   gate: Phaser.GameObjects.Image | null = null;
+  /** Passagem ainda fechada, e a alavanca que a abre por um instante. */
+  seal: ClosedSeal | null = null;
+  sealLever: Point | null = null;
+  /** Poder que desperta nesta sala. */
+  power: (Point & { id: PowerId; parts: Phaser.GameObjects.Image[] }) | null = null;
   door: Point | null = null;
   readonly treasures: Treasure[] = [];
   boss: Boss | null = null;
@@ -86,8 +107,8 @@ export class Room {
   constructor(
     private readonly scene: Phaser.Scene,
     readonly id: RoomId,
-    player: Player,
-    progress: Progress,
+    private readonly player: Player,
+    private readonly progress: Progress,
     defeated: ReadonlySet<string>,
   ) {
     const { name, map, region = 'sertao', currents = [] } = ROOMS[id];
@@ -116,7 +137,7 @@ export class Room {
     const holds: Phaser.Types.Physics.Arcade.ArcadePhysicsCallback = (body, tile) =>
       body !== player.sprite || !(tile instanceof Phaser.Tilemaps.Tile) || !player.isDroppingThrough(tile.pixelY);
     this.colliders.push(scene.physics.add.collider(bodies, this.layer, undefined, holds));
-    if (this.gate) this.colliders.push(scene.physics.add.collider(bodies, this.gate));
+    for (const barrier of [this.gate, this.seal?.image]) if (barrier) this.colliders.push(scene.physics.add.collider(bodies, barrier));
   }
 
   /** Há chão (bloco ou plataforma) neste ponto? */
@@ -145,6 +166,7 @@ export class Room {
   update(delta: number, playerX: number): void {
     this.time += delta;
     this.river.update(delta);
+    this.updateSeal(delta);
     this.mist?.setTilePosition(Math.round((this.time * MIST_SPEED) / 1000));
     for (const { id, image, x } of this.residents) {
       image.setFrame(NpcFrames[id][Math.floor(this.time / 700 + x) % 2]);
@@ -165,6 +187,15 @@ export class Room {
     );
   }
 
+  /** O poder passou para o jogador. */
+  takePower(): void {
+    if (!this.power) return;
+    const { parts } = this.power;
+    this.power = null;
+    this.scene.tweens.killTweensOf(parts);
+    parts.forEach((p) => p.setVisible(false));
+  }
+
   /** Tira da sala o que foi recolhido. */
   take(treasure: Treasure): void {
     this.treasures.splice(this.treasures.indexOf(treasure), 1);
@@ -177,6 +208,74 @@ export class Room {
     this.gate = null;
     this.scene.physics.world.disable(gate);
     this.scene.tweens.add({ targets: gate, y: gate.y - gate.displayHeight, duration: 700, ease: 'Quad.easeIn' });
+  }
+
+  /** Alguém que a passagem reconhece chegou perto dela. */
+  greet(x: number): void {
+    if (this.seal?.data.kind === 'visita' && Math.abs(x - this.seal.x) < 34) this.openSeal();
+  }
+
+  /** Uma voz soou neste ponto. Devolve true se a passagem obedeceu. */
+  answer(kind: EnemyKind, x: number, reach: number): boolean {
+    const { seal } = this;
+    if (seal?.data.kind !== 'voz' || seal.data.voice !== kind || Math.abs(x - seal.x) > reach) return false;
+    this.openSeal();
+    return true;
+  }
+
+  /** O que a passagem fechada deixa perceber a quem chega perto. */
+  get sealHint(): string {
+    const data = this.seal?.data;
+    if (!data) return '';
+    if (data.kind === 'voz') return `Ela só obedece à voz de ${LOANS[data.voice].name}`;
+    return data.kind === 'visita' ? 'Ela só abre para Hospedeiros' : 'A alavanca fica longe daqui';
+  }
+
+  /** A alavanca ergue a passagem, que cai sozinha pouco depois. */
+  pullSealLever(): void {
+    const { seal } = this;
+    if (seal?.data.kind !== 'sombra' || seal.left > 0) return;
+    seal.left = seal.data.time;
+    (seal.image.body as Phaser.Physics.Arcade.StaticBody).enable = false;
+    this.slideSeal(seal, -seal.image.displayHeight, 260);
+  }
+
+  private updateSeal(delta: number): void {
+    const { seal, player } = this;
+    if (!seal || seal.left <= 0) return;
+    const { x } = player.sprite;
+    const across = (x - seal.x) * (this.sealLever!.x - seal.x) < 0;
+    // Quem passou não fica preso: do outro lado, ela não desce mais.
+    if (across && Math.abs(player.body.bottom - seal.y) < TILE * 3) {
+      this.openSeal();
+      return;
+    }
+    seal.left -= delta;
+    if (seal.left > 0) return;
+    if (Math.abs(x - seal.x) < 16 && Math.abs(player.body.bottom - seal.y) < TILE * 3) {
+      // Espera quem está bem embaixo dela.
+      seal.left = 60;
+      return;
+    }
+    (seal.image.body as Phaser.Physics.Arcade.StaticBody).enable = true;
+    this.slideSeal(seal, 0, 160);
+  }
+
+  private slideSeal({ image, shutY, x }: ClosedSeal, by: number, duration: number): void {
+    this.scene.tweens.killTweensOf(image);
+    this.scene.tweens.add({ targets: image, y: shutY + by, duration, ease: 'Quad.easeIn' });
+    audio.play('portao', { x, volume: 0.8 });
+  }
+
+  /** Abre de vez, e fica salvo. */
+  private openSeal(): void {
+    const { seal, progress } = this;
+    if (!seal) return;
+    this.seal = null;
+    progress.opened.push(this.id);
+    this.scene.physics.world.disable(seal.image);
+    this.slideSeal(seal, -seal.image.displayHeight, 700);
+    this.scene.cameras.main.shake(300, 0.002);
   }
 
   destroy(): void {
@@ -329,6 +428,29 @@ export class Room {
       case 'W':
         if (!progress.defeatedBosses.includes('carranca')) this.boss = new Carranca(scene, x, floor, this.width);
         break;
+      case 'Q': {
+        const { power } = ROOMS[this.id];
+        if (!power || progress.powers.includes(power)) break;
+        const parts = [addLight(scene, x, floor - 18, 0xa98cff, 0.9, 0.8), addIcon(scene, x, floor - 18, power).setDepth(6)];
+        scene.tweens.add({ targets: parts, y: floor - 22, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.power = { x, y: floor, id: power, parts };
+        this.props.push(...parts);
+        break;
+      }
+      case 'a':
+        this.sealLever = { x, y: floor };
+        prop(Props.lever);
+        break;
+      case 'S': {
+        // Três linhas no desenho da sala, mas uma peça só.
+        const { seal } = ROOMS[this.id];
+        if (!seal || progress.opened.includes(this.id) || this.map[at.row - 1]?.[at.col] === 'S') break;
+        const image = addImage(scene, x, at.row * TILE + 24, SEAL_ART[seal.kind]).setDepth(-1);
+        scene.physics.add.existing(image, true);
+        this.props.push(image);
+        this.seal = { x, y: (at.row + 3) * TILE, data: seal, image, shutY: image.y, left: 0 };
+        break;
+      }
       case 'O': {
         const key = `${this.id}:${at.col},${at.row}`;
         if (progress.memories.includes(key)) break;

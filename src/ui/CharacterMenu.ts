@@ -1,9 +1,11 @@
 import * as Phaser from 'phaser';
 import { addImage } from '../art/imagens';
 import { audio } from '../audio/engine';
-import type { Controls } from '../input/Controls';
+import { POWER_KEYS, type Controls } from '../input/Controls';
 import { AMULET_ORDER, AMULET_SLOTS, AMULETS, FRAGMENT, MEMORIES, type AmuletId } from '../systems/Items';
 import type { Progress } from '../systems/Progress';
+import { DIFFICULTIES, DIFFICULTY_ORDER, setDifficulty } from '../systems/Difficulty';
+import { POWER_ORDER, POWERS, type PowerId } from '../systems/Powers';
 import { FRAGMENTS_KEY, FLASK_KEY } from '../systems/Progress';
 import { WEAPON_ORDER, WEAPONS, type WeaponId } from '../systems/Weapons';
 import { addControlsHelp } from './help';
@@ -60,7 +62,10 @@ interface Fact {
 type Row = Omit<Entry, 'area' | 'look'>;
 
 /** Os espaços que abrem uma grade para trocar o que está neles. */
-type Place = { type: 'arma' | 'amuleto'; index: number };
+type Place = { type: 'arma' | 'amuleto' | 'poder'; index: number };
+
+/** Lugar de cada espaço que se troca, na ordem de `buildBody`. */
+const BODY_ORDER = { arma: [0, 1], poder: [2, 5], amuleto: [3, 4] };
 
 export interface CharacterActions {
   equipWeapon(id: WeaponId): void;
@@ -196,7 +201,7 @@ export class CharacterMenu {
     const place = this.picking!;
     this.picking = null;
     // Volta para o espaço de onde saiu.
-    this.selected = place.type === 'arma' ? place.index : 3 + place.index;
+    this.selected = BODY_ORDER[place.type][place.index];
     audio.play('menu');
     this.refresh();
   }
@@ -240,14 +245,20 @@ export class CharacterMenu {
       if (!id) return { ...base, asleep: !p.amulets.length, title: 'Sem amuleto', text: p.amulets.length ? `Dá para usar ${AMULET_SLOTS} de cada vez.\n\n${open}` : 'O Mercador vende alguns. Outros ficaram pelo caminho.' };
       return { ...base, icon: id, title: AMULETS[id].name, kind: 'Amuleto', text: `${AMULETS[id].effect}\n\n${AMULETS[id].story}` };
     };
-    const power = (x: number): Entry => ({ area: at(x, 2), look: 'espaco', label: 'Poder', icon: 'olho', asleep: true, title: 'Adormecido', kind: 'Poder', text: 'Alguma coisa em você ainda não abriu os olhos.' });
+    const power = (index: number): Entry => {
+      const id = p.heldPowers[index];
+      const base = { area: at(index === 0 ? 14 : 132, 2), look: 'espaco' as const, label: 'Poder', kind: 'Poder', choose: p.powers.length ? () => this.pick({ type: 'poder', index }) : undefined };
+      if (!p.powers.length) return { ...base, icon: 'olho', asleep: true, title: 'Adormecido', text: 'Alguma coisa em você ainda não abriu os olhos.' };
+      if (!id) return { ...base, title: 'Sem poder', text: `Dá para levar dois de cada vez.\n\n${open}` };
+      return { ...base, icon: id, title: POWERS[id].name, kind: this.touch ? 'Poder' : `Poder, em ${POWER_KEYS[index]}`, text: `${POWERS[id].effect}\n\n${POWERS[id].story}` };
+    };
     return [
       weapon(0, 'Na mão'),
       weapon(1, 'Reserva'),
-      power(14),
+      power(0),
       amulet(0),
       amulet(1),
-      power(132),
+      power(1),
       {
         area: { x: FEET.x - SLOT / 2, y: LEFT.y + 114, width: SLOT, height: SLOT },
         look: 'espaco',
@@ -264,12 +275,14 @@ export class CharacterMenu {
   private pick(place: Place): void {
     this.picking = place;
     audio.play('menu');
-    const current = place.type === 'arma' ? [this.progress.equipped, this.progress.spare][place.index] : this.progress.wornAmulets[place.index];
+    const { equipped, spare, wornAmulets, heldPowers } = this.progress;
+    const current = { arma: [equipped, spare], amuleto: wornAmulets, poder: heldPowers }[place.type][place.index];
     this.selected = Math.max(0, this.choicesFor(place).indexOf(current as never));
   }
 
-  private choicesFor({ type }: Place): (WeaponId | AmuletId)[] {
+  private choicesFor({ type }: Place): (WeaponId | AmuletId | PowerId)[] {
     const p = this.progress;
+    if (type === 'poder') return POWER_ORDER.filter((id) => p.powers.includes(id));
     return type === 'arma' ? WEAPON_ORDER.filter((id) => p.weapons.includes(id)) : AMULET_ORDER.filter((id) => p.amulets.includes(id));
   }
 
@@ -278,6 +291,21 @@ export class CharacterMenu {
     const p = this.progress;
     return this.choicesFor(place).map((id, i): Entry => {
       const cell = { area: gridCell(INFO.x - 1, INFO.y - 3, i), look: 'grade' as const, label: '', icon: id };
+      if (place.type === 'poder') {
+        const power = id as PowerId;
+        return {
+          ...cell,
+          active: p.heldPowers.includes(power),
+          title: POWERS[power].name,
+          text: `${POWERS[power].effect}\n\n${this.useHint} para ${p.heldPowers[place.index] === power ? 'tirar' : 'usar'}.`,
+          choose: () => {
+            p.placePower(power, place.index);
+            audio.play('arma');
+            this.actions.changed();
+            this.leavePicker();
+          },
+        };
+      }
       if (place.type === 'amuleto') {
         const amulet = AMULETS[id as AmuletId];
         const here = p.wornAmulets[place.index] === id;
@@ -404,6 +432,18 @@ export class CharacterMenu {
               this.actions.changed();
             },
           },
+          {
+            label: 'Dificuldade',
+            value: DIFFICULTIES[p.difficulty].name,
+            title: `Dificuldade: ${DIFFICULTIES[p.difficulty].name}`,
+            text: `${DIFFICULTIES[p.difficulty].text}\n\n${this.useHint} para mudar. Vale na hora.`,
+            choose: () => {
+              p.difficulty = DIFFICULTY_ORDER[(DIFFICULTY_ORDER.indexOf(p.difficulty) + 1) % DIFFICULTY_ORDER.length];
+              setDifficulty(p.difficulty);
+              audio.play('menu');
+              this.actions.changed();
+            },
+          },
           { label: 'Controles', title: 'Controles', text: '', help: true },
           {
             label: 'Tela inicial',
@@ -438,7 +478,7 @@ export class CharacterMenu {
       this.drawBody();
       // Durante a troca, os espaços continuam à vista, com o que está sendo trocado aceso.
       if (this.picking) {
-        const from = this.picking.type === 'arma' ? this.picking.index : 3 + this.picking.index;
+        const from = BODY_ORDER[this.picking.type][this.picking.index];
         this.buildBody().forEach((entry, i) => this.drawSlot(entry, i === from));
       }
     }

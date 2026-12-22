@@ -4,6 +4,7 @@ import { audio } from '../audio/engine';
 import { Enemy, type EnemySpot } from './Enemy';
 import { bodyArea } from './geometry';
 import type { Player } from './Player';
+import { pauseOf } from '../systems/Difficulty';
 
 /** Todos os números do Porteiro. Tempos em milissegundos. */
 export const PORTEIRO_STATS = {
@@ -36,6 +37,7 @@ export class Porteiro extends Enemy<State> {
       scene,
       spot,
       {
+        kind: 'porteiro',
         texture: PORTEIRO,
         maxHealth: PORTEIRO_STATS.maxHealth,
         reward: PORTEIRO_STATS.reward,
@@ -61,7 +63,7 @@ export class Porteiro extends Enemy<State> {
     const { sight, attackRange, guards, windups, attack, turn, broken, walkSpeed, chaseSpeed } = PORTEIRO_STATS;
     const dx = player.sprite.x - this.sprite.x;
     const dy = Math.abs(player.body.bottom - this.body.bottom);
-    const seesPlayer = player.state !== 'dead' && Math.abs(dx) < sight && dy < 56;
+    const seesPlayer = player.isThere && Math.abs(dx) < sight && dy < 56;
     const behind = dx * this.facing < 0;
 
     switch (this.state) {
@@ -109,7 +111,7 @@ export class Porteiro extends Enemy<State> {
         if (this.stateTime >= attack.active) this.setState('recovery');
         break;
       case 'recovery':
-        if (this.stateTime >= attack.recovery) this.setState('chase');
+        if (this.stateTime >= pauseOf(attack.recovery)) this.setState('chase');
         break;
       case 'broken':
         if (this.stateTime >= broken) this.setState('chase');

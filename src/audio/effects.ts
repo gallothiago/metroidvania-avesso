@@ -194,6 +194,19 @@ const EFFECTS_DATA = {
       pluck(c, room, 0.1 + i * 0.13, f, 2, 0.3);
     });
   } },
+  visita: { seconds: 1.1, peak: 0.5, draw: (c, o) => {
+    const room = reverb(c, o, 1.1, 0.8);
+    // Um fôlego puxado para dentro, e uma segunda voz logo embaixo da primeira.
+    hiss(c, o, { duration: 0.32, volume: 0.6, from: 300, to: 2600, q: 1.4, attack: 0.28 });
+    tone(c, room, { at: 0.24, duration: 0.7, from: 196, to: 98, volume: 0.4, type: 'sawtooth', lowpass: 900, attack: 0.02, vibrato: { rate: 6, depth: 9 } });
+    tone(c, room, { at: 0.3, duration: 0.7, from: 207, to: 92, volume: 0.35, type: 'triangle', attack: 0.03 });
+    thud(c, o, 0.28, 80, 0.9, 0.4);
+  } },
+  sombra: { seconds: 0.7, peak: 0.5, draw: (c, o) => {
+    hiss(c, o, { duration: 0.22, volume: 0.8, from: 3200, to: 400, q: 0.9 });
+    hiss(c, o, { at: 0.16, duration: 0.45, volume: 0.4, from: 1200, to: 2800, q: 2, attack: 0.05 });
+    thud(c, o, 0.15, 120, 1, 0.3);
+  } },
   nivel: { seconds: 2, peak: 0.45, draw: (c, o) => {
     const room = reverb(c, o, 1.6, 0.7);
     [165, 208, 247, 330, 494].forEach((f, i) => {

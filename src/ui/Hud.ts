@@ -4,7 +4,10 @@ import { FLASK } from '../art/characterArt';
 import { addImage } from '../art/imagens';
 import { audio } from '../audio/engine';
 import type { Player } from '../entities/Player';
-import { MAP_ICON, MENU_ICON, SOUND_ICON } from '../input/Controls';
+import type { PowerCaster } from '../entities/PowerCaster';
+import { ABSENCE } from '../systems/Powers';
+import { addIcon, type IconId } from './icons';
+import { MAP_ICON, MENU_ICON, POWER_KEYS, SOUND_ICON } from '../input/Controls';
 import type { Progress } from '../systems/Progress';
 import { WEAPONS, type WeaponId } from '../systems/Weapons';
 import { DETAIL } from './view';
@@ -21,6 +24,9 @@ interface Bar {
 export class Hud {
   private readonly health: Bar;
   private readonly stamina: Bar;
+  private readonly absence: Bar;
+  /** Os dois poderes em uso, para quem não tem botões de toque. */
+  private readonly powers: { id: IconId | null; image: Phaser.GameObjects.Image | null; key: Phaser.GameObjects.Text }[];
   private readonly saudade: Phaser.GameObjects.Text;
   private readonly weapon: Phaser.GameObjects.Text;
   private readonly spare: Phaser.GameObjects.Text;
@@ -38,6 +44,7 @@ export class Hud {
   ) {
     this.health = this.addBar(8, 6, 0x9c2a26);
     this.stamina = this.addBar(17, 4, 0x6f7d4e);
+    this.absence = this.addBar(23, 3, 0xa98cff);
     this.saudade = scene.add
       .text(312, 13, '', { resolution: DETAIL, fontFamily: BODY, fontSize: '13px', color: '#d9c2ff' })
       .setOrigin(1, 0.5)
@@ -54,6 +61,7 @@ export class Hud {
     this.mapIcon.fillStyle(0x9c2a26).fillRect(MAP_ICON.x + 3, MAP_ICON.y - 2, 2, 2);
     const label = (color: string) =>
       scene.add.text(7, 44, '', { resolution: DETAIL, fontFamily: BODY, fontSize: '11.5px', color, stroke: '#0b0a12', strokeThickness: 3 }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(91);
+    this.powers = POWER_KEYS.map((key, i) => ({ id: null, image: null, key: label('#a98cff').setText(key).setPosition(27 + i * 28, 70).setVisible(false) }));
     this.weapon = label('#ffc766');
     this.spare = label('#8d8276');
 
@@ -95,9 +103,10 @@ export class Hud {
     this.bossName.setText(name);
   }
 
-  update(player: Player): void {
+  update(player: Player, caster: PowerCaster): void {
     this.setBar(this.health, player.health, this.progress.maxHealth);
     this.setBar(this.stamina, player.stamina, this.progress.maxStamina);
+    this.updatePowers(player, caster);
     this.mapIcon.setVisible(this.progress.hasMap);
     this.saudade.setText(`◆ ${this.progress.saudade}`);
     while (this.flasks.length < this.progress.maxFlasks) {
@@ -111,6 +120,27 @@ export class Hud {
     const name = (id: WeaponId) => `${WEAPONS[id].name}${this.progress.weaponLevels[id] ? ` +${this.progress.weaponLevels[id]}` : ''}`;
     this.weapon.setText(armed ? name(equipped) : '');
     this.spare.setText(armed && spare ? `${this.touch ? '⇄' : 'Q'} ${name(spare)}` : '').setX(this.weapon.x + this.weapon.width + 6);
+  }
+
+  /** A Ausência só aparece para quem já despertou algum poder. */
+  private updatePowers(player: Player, caster: PowerCaster): void {
+    const awake = this.progress.powers.length > 0;
+    this.setBar(this.absence, player.absence, ABSENCE.max);
+    for (const part of [this.absence.back, this.absence.fill]) part.setVisible(awake);
+    this.flasks.forEach((image) => image.setY(awake ? 35 : 30));
+    this.weapon.setY(awake ? 49 : 44);
+    this.spare.setY(awake ? 49 : 44);
+    if (this.touch) return;
+    this.powers.forEach((slot, i) => {
+      const id = this.progress.heldPowers[i];
+      if (id !== slot.id) {
+        slot.id = id;
+        slot.image?.destroy();
+        slot.image = id && addIcon(this.scene, 17 + i * 28, 66, id).setScale(0.36).setScrollFactor(0).setDepth(91);
+        slot.key.setVisible(id !== null);
+      }
+      slot.image?.setAlpha(id && caster.canUse(id) ? 1 : 0.35);
+    });
   }
 
   /** A barra cresce junto com o atributo. */

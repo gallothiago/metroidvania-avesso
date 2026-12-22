@@ -5,6 +5,7 @@ import { audio } from '../audio/engine';
 import { Enemy, type EnemySpot } from './Enemy';
 import { bodyArea } from './geometry';
 import type { Player } from './Player';
+import { pauseOf } from '../systems/Difficulty';
 
 /** Todos os números do Espinheiro. Tempos em milissegundos. */
 export const ESPINHEIRO_STATS = {
@@ -43,6 +44,7 @@ export class Espinheiro extends Enemy<State> {
       scene,
       spot,
       {
+        kind: 'espinheiro',
         texture: ESPINHEIRO,
         maxHealth: ESPINHEIRO_STATS.maxHealth,
         reward: ESPINHEIRO_STATS.reward,
@@ -95,7 +97,7 @@ export class Espinheiro extends Enemy<State> {
         if (this.stateTime >= windup) this.shoot(player);
         break;
       case 'recovery':
-        if (this.stateTime >= recovery) this.prepare(player);
+        if (this.stateTime >= pauseOf(recovery)) this.prepare(player);
         break;
       case 'hurt':
         if (this.stateTime >= hurt) this.setState('recovery');
@@ -140,7 +142,7 @@ export class Espinheiro extends Enemy<State> {
 
   /** Só atira se o caminho até o jogador não passa por uma parede. */
   private canSee(player: Player): boolean {
-    if (player.state === 'dead') return false;
+    if (!player.isThere) return false;
     const { x, y } = this.sprite;
     const dx = player.sprite.x - x;
     const dy = player.sprite.y - (y - MOUTH);

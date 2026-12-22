@@ -5,10 +5,12 @@ import { audio } from '../audio/engine';
 import type { TrackName } from '../audio/music';
 import { Player, PLAYER_FEET } from '../entities/Player';
 import { BOSS_ORDER, BOSSES, type BossId } from '../entities/Boss';
+import { PowerCaster } from '../entities/PowerCaster';
 import { Stain } from '../entities/Stain';
-import { Controls } from '../input/Controls';
+import { Controls, POWER_KEYS } from '../input/Controls';
 import { FRAGMENTS_FOUND, MEMORY_REWARD, type Progress } from '../systems/Progress';
 import { AMULET_ORDER, AMULETS, DAMAGE_PER_WEAPON_LEVEL, forgeCost, FRAGMENT, MAX_WEAPON_LEVEL, MEMORIES } from '../systems/Items';
+import { ABSENCE, POWERS } from '../systems/Powers';
 import { loadProgress, saveProgress } from '../systems/Save';
 import { STARTERS, WEAPONS, type StarterId } from '../systems/Weapons';
 import { CharacterMenu } from '../ui/CharacterMenu';
@@ -18,7 +20,7 @@ import { Hud } from '../ui/Hud';
 import { LampMenu } from '../ui/LampMenu';
 import { MapScreen } from '../ui/MapScreen';
 import { addLight, Ambience } from '../world/Ambience';
-import { FERREIRA_OFFER, RESIDENTS } from '../world/hub';
+import { ESTRANGED, estrangement, FERREIRA_OFFER, RESIDENTS } from '../world/hub';
 import { Room, type Point } from '../world/Room';
 import { RIVER } from '../world/River';
 import { lampTile, REGION_NAMES, ROOMS, TILE, type Region, type RoomId, type TilePosition } from '../world/rooms';
@@ -42,6 +44,7 @@ export class GameScene extends Phaser.Scene {
   private progress!: Progress;
   private controls!: Controls;
   private player!: Player;
+  private caster!: PowerCaster;
   private room!: Room;
   private roomName = '';
   private stain!: Stain;
@@ -83,6 +86,11 @@ export class GameScene extends Phaser.Scene {
 
     this.ambience = new Ambience(this);
     this.player = new Player(this, 0, 0, this.progress);
+    this.caster = new PowerCaster(this, this.player, this.progress, {
+      impact: (shake, hitStop) => this.impact(shake, hitStop),
+      floatText: (content, duration, color) => this.floatText(content, duration, color),
+      save: () => saveProgress(this.progress),
+    });
     this.stain = new Stain(this);
     setUpCamera(this).startFollow(this.player.sprite, true, 1, 1, VIEW.width / 2, VIEW.height / 2);
 
@@ -154,6 +162,8 @@ export class GameScene extends Phaser.Scene {
     this.player.onThinPlatform = this.room.isOnThinPlatform(this.player.body);
     this.controls.showTouchButton('drop', this.player.onThinPlatform || (this.player.waterSurface !== null && this.progress.dive));
     this.player.update(this.controls, delta);
+    this.caster.update(this.controls, delta);
+    this.updatePowerButtons();
     if (this.player.healed > 0) this.showHeal(this.player.healed);
     this.updateRiver(delta);
     this.updateEnemies(delta);
@@ -166,7 +176,7 @@ export class GameScene extends Phaser.Scene {
     this.updateDeath(delta);
     this.updateExit();
     this.ambience.update(this.player.sprite.x, this.player.sprite.y, delta);
-    this.hud.update(this.player);
+    this.hud.update(this.player, this.caster);
   }
 
   private enterRoom(id: RoomId, at: TilePosition): void {
@@ -176,6 +186,7 @@ export class GameScene extends Phaser.Scene {
     this.player.waterSurface = null;
     this.player.isWall = this.room.isWall;
     this.player.endShot();
+    this.caster.enterRoom(this.room);
     const { width, height, name, region } = this.room;
     this.physics.world.setBounds(0, 0, width, height);
 
@@ -244,6 +255,7 @@ export class GameScene extends Phaser.Scene {
     const result = boss.tryTakeHit(this.player, this.progress.damage);
     if (result) {
       this.showHit(result === 'critical', breaksPoise, hitStop);
+      this.player.gainAbsence(result === 'critical' ? ABSENCE.perCritical : ABSENCE.perHit);
       this.player.mend();
       this.player.landShot();
     }
@@ -276,7 +288,7 @@ export class GameScene extends Phaser.Scene {
     room.update(delta, player.sprite.x);
     const water = room.river.at(player.body);
     player.waterSurface = water === 'funda' ? room.river.surface : null;
-    if (player.state === 'dead') return;
+    if (!player.isThere) return;
     if (water === 'corre') player.drift((room.river.direction * RIVER.push * delta) / 1000);
     else if (water === 'sobe') player.lift(RIVER.lift, delta);
     if (water && !this.wasInWater) audio.play('mergulho');
@@ -289,9 +301,11 @@ export class GameScene extends Phaser.Scene {
       enemy.update(this.player, delta);
       const result = enemy.tryTakeHit(this.player, this.progress.damage, breaksPoise);
       if (result) this.player.landShot();
-      if (result === 'hit' || result === 'critical') this.player.mend();
-      if (result === 'hit' || result === 'critical') this.showHit(result === 'critical', breaksPoise, hitStop);
-      else if (result) {
+      if (result === 'hit' || result === 'critical') {
+        this.player.mend();
+        this.player.gainAbsence(result === 'critical' ? ABSENCE.perCritical : ABSENCE.perHit);
+        this.showHit(result === 'critical', breaksPoise, hitStop);
+      } else if (result) {
         const broken = result === 'broken';
         this.impact(broken ? 0.01 : 0.002, hitStop);
         audio.play(broken ? 'guardaAberta' : 'bloqueio', { x: enemy.sprite.x });
@@ -351,8 +365,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updateGround(): void {
-    const { state, body, sprite } = this.player;
-    if (state === 'dead') return;
+    const { body, sprite } = this.player;
+    if (!this.player.isThere) return;
     if (sprite.y > this.room.height + 20) {
       this.player.fallIntoPit(PIT_DAMAGE, this.safeSpot.x, this.safeSpot.y);
       this.cameras.main.shake(120, 0.004);
@@ -365,6 +379,7 @@ export class GameScene extends Phaser.Scene {
 
   private updateExit(): void {
     const { body, sprite, state } = this.player;
+    if (state === 'visiting') return;
     const exit = state === 'dead' ? null : this.room.exitAt(sprite.x, sprite.y);
     if (exit && exit.side === 'right' && this.room.id === 'orla' && !this.progress.armed) {
       body.reset(this.room.width - 2, sprite.y);
@@ -398,10 +413,17 @@ export class GameScene extends Phaser.Scene {
     const raft = near(room.raft, 24);
     const resident = room.residents.find((r) => near(r));
     const note = room.notes.find((n) => near(n, 22));
+    const sealLever = room.seal ? near(room.sealLever) : null;
+    const power = near(room.power);
+    const invitation = this.caster.invitation;
 
-    this.controls.showTouchButton('interact', !!(lamp || lever || door || raft || resident));
+    this.controls.showTouchButton('interact', !!(lamp || lever || sealLever || power || door || raft || resident));
     const key = Controls.hasTouch(this) ? '☼' : 'E';
-    if (lamp) this.showHint(lamp, `${key}: descansar`);
+    if (this.caster.host) this.showHint({ x, y: player.sprite.y }, Controls.hasTouch(this) ? '†: atacar   »: sair' : 'J: atacar   K: sair', 50);
+    else if (invitation) this.showHint(invitation, Controls.hasTouch(this) ? 'Entrar' : `${POWER_KEYS[invitation.slot]}: entrar`, 40);
+    else if (power) this.showHint(power, `${key}: tocar`);
+    else if (sealLever) this.showHint(sealLever, `${key}: puxar`);
+    else if (lamp) this.showHint(lamp, `${key}: descansar`);
     else if (lever) this.showHint(lever, `${key}: abrir`);
     else if (door && doorData) this.showHint(door, `${key}: ${room.id === 'leito' && this.progress.defeatedBosses.includes('carranca') ? 'descer ao casco' : doorData.label}`, room.id === 'leito' ? 30 : 60);
     else if (resident) this.showHint(resident, `${key}: ${resident.id === 'radio' ? 'escutar' : 'falar'}`);
@@ -410,11 +432,15 @@ export class GameScene extends Phaser.Scene {
     else if (ready && room.gate && Math.abs(x - room.gate.x) < 24) {
       if (x > room.gate.x) this.showHint({ x: room.gate.x + 60, y: player.body.bottom }, 'Só abre do outro lado');
       else this.hint.setVisible(false);
+    } else if (ready && room.seal && Math.abs(x - room.seal.x) < 34 && Math.abs(player.body.bottom - room.seal.y) < TILE) {
+      this.showHint({ x: room.seal.x - 20, y: room.seal.y }, room.sealHint, 58);
     } else if (player.waterSurface !== null && !this.progress.dive) this.showHint({ x, y: player.body.top }, 'Fundo demais para você', 12);
     else this.hint.setVisible(false);
 
     if (!this.controls.pressed.has('interact')) return;
-    if (lamp) this.restAtLamp();
+    if (power) this.awaken();
+    else if (sealLever) room.pullSealLever();
+    else if (lamp) this.restAtLamp();
     else if (lever) {
       this.progress.shortcutOpen = true;
       audio.play('portao');
@@ -428,8 +454,34 @@ export class GameScene extends Phaser.Scene {
     else if (raft) this.openTravel();
   }
 
+  /** Um poder da Visita desperta: primeiro o que ele sente, depois o que faz. */
+  private awaken(): void {
+    const { id } = this.room.power!;
+    const { name, awakening, effect } = POWERS[id];
+    this.physics.pause();
+    this.tweens.killTweensOf(this.banner);
+    this.banner.setAlpha(0);
+    this.dialogue.open('...', awakening, () => {
+      const first = this.progress.powers.length === 0;
+      this.room.takePower();
+      this.progress.addPower(id);
+      this.player.absence = ABSENCE.max;
+      audio.play('nivel');
+      this.cameras.main.flash(500, 169, 140, 255);
+      saveProgress(this.progress);
+      const slot = this.progress.heldPowers.indexOf(id);
+      const how = slot < 0 ? 'Escolha dois poderes no menu, em Equipamento.' : Controls.hasTouch(this) ? 'O botão dele apareceu acima dos de andar.' : `Use com ${POWER_KEYS[slot]}, ou ${slot === 0 ? 'R2' : 'R3'} no controle.`;
+      const bar = first ? ['Poderes gastam Ausência, a barra violeta. Ela enche quando você acerta ou apara um golpe, e um pouco quando descansa.'] : [];
+      this.dialogue.open(name, [`${effect} ${how}`, ...bar]);
+    });
+  }
+
+  private updatePowerButtons(): void {
+    this.progress.heldPowers.forEach((id, slot) => this.controls.showPowerButton(slot, id, id !== null && this.caster.canUse(id)));
+  }
+
   private showHint(at: Point, text: string, above = 46): void {
-    this.hint.setText(text).setPosition(Math.max(at.x, this.hint.width / 2 + 4), at.y - above).setVisible(true);
+    this.hint.setText(text).setPosition(Math.max(at.x, this.hint.width / 2 + 4), Math.max(30, at.y - above)).setVisible(true);
     // O nome da sala aparece primeiro, no mesmo lugar.
     this.hint.setAlpha(1 - this.banner.alpha);
   }
@@ -456,7 +508,7 @@ export class GameScene extends Phaser.Scene {
     else return false;
     if (!this.scene.isActive()) return true;
     if (![menu, character, choices, dialogue, map].some((m) => m.isOpen)) this.physics.resume();
-    this.hud.update(this.player);
+    this.hud.update(this.player, this.caster);
     return true;
   }
 
@@ -471,7 +523,10 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.talks.set(id, count + 1);
-    this.dialogue.open(name, talks[Math.min(count, talks.length - 1)], () => {
+    // Quem visita demais vai ficando difícil de reconhecer.
+    const strange = estrangement(this.progress.visits);
+    const pages = talks[Math.min(count, talks.length - 1)];
+    this.dialogue.open(name, count === 0 && strange > 0 ? [ESTRANGED[id][strange - 1], ...pages] : pages, () => {
       if (service === 'forja') this.openForge();
       else if (service === 'loja') this.openShop();
       else if (service === 'mapas') this.openMapShop();

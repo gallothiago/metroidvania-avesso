@@ -66,3 +66,18 @@ export const RESIDENTS: Record<NpcId, Resident> = {
     ],
   },
 };
+
+/** Depois de tantas visitas, os moradores demoram a reconhecer o jogador; depois de muitas, mais ainda. */
+const ESTRANGED_AT = [6, 18];
+
+export function estrangement(visits: number): number {
+  return ESTRANGED_AT.filter((limit) => visits >= limit).length;
+}
+
+/** O que cada morador diz antes da conversa, um pouco estranho e muito estranho. */
+export const ESTRANGED: Record<NpcId, [string, string]> = {
+  ferreira: ['Opa. Por um segundo, achei que era outra pessoa parada aí.', 'Quem é? ... Fala alguma coisa. Ah. É você. O cachorro da orla latiu para você ontem, sabia?'],
+  mercador: ['Freguês novo? Não, espere. Eu conheço esse cachecol.', 'Já lhe vendi alguma coisa? Eu guardo todos os rostos, e o seu está saindo da gaveta.'],
+  cartografa: ['Você está... mais longe do que parece. Chegue para a luz.', 'Marquei você no mapa ontem. Hoje a marca estava dois dedos para o lado, e eu não mexi.'],
+  radio: ['“...e um abraço para o ouvinte que está em dois lugares ao mesmo tempo.”', '“Recado para quem anda entrando sem bater: do lado de cá também tem gente contando.”'],
+};
