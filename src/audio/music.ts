@@ -8,7 +8,7 @@ export interface Track {
   draw: (ctx: Ctx, out: AudioNode) => void;
 }
 
-export type TrackName = 'ambiente' | 'candeeiro' | 'chefe';
+export type TrackName = 'ambiente' | 'candeeiro' | 'rio' | 'chefe';
 
 /** Frequência a partir do número da nota (69 = lá de 440 Hz). */
 const note = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
@@ -59,6 +59,44 @@ const candeeiro: Track = {
       [25, 59], [25.5, 62], [26, 66], [27, 64], [29, 59], [30, 64],
     ];
     for (const [step, midi] of melody) play(step, midi, 0.34);
+  },
+};
+
+/** Velho Chico: canto de remeiros sem voz, no compasso da remada, com a água correndo por baixo. */
+const rio: Track = {
+  seconds: 28.8,
+  tail: 5,
+  peak: 0.5,
+  draw: (ctx, out) => {
+    const beat = 0.6;
+    const room = reverb(ctx, out, 2.8, 0.9);
+    // Água: rajadas que se cobrem umas às outras.
+    for (let i = 0; i < 12; i++) {
+      hiss(ctx, out, { at: i * 2.4, duration: 4.6, volume: 0.2, from: i % 2 ? 420 : 760, to: i % 2 ? 760 : 420, q: 1.1, attack: 1.9 });
+    }
+    // Remada: a madeira range e o remo bate na água, de quatro em quatro tempos.
+    for (let stroke = 0; stroke < 12; stroke++) {
+      const at = stroke * 4 * beat;
+      tone(ctx, out, { at, duration: 0.7, from: 82.4, to: 41.2, volume: 0.42, attack: 0.01 });
+      tone(ctx, room, { at: at + beat * 2, duration: 0.3, from: 175, to: 230, volume: 0.05, type: 'sawtooth', lowpass: 800, attack: 0.08 });
+      hiss(ctx, room, { at: at + beat * 3, duration: 0.6, volume: 0.16, from: 1100, to: 380, q: 0.8, attack: 0.05 });
+    }
+    // Coro grave que parece vir do fundo do rio.
+    const choir = (at: number, midi: number, length: number, volume: number) => {
+      for (const detune of [0.994, 1, 1.007]) {
+        const voice = filter(ctx, room, 'peaking', 620, 2, 8);
+        const vibrato = { rate: 4.6, depth: note(midi) * 0.007 };
+        tone(ctx, voice, { at: at * beat, duration: length * beat, from: note(midi) * detune, volume, type: 'sawtooth', lowpass: 900, attack: 0.5, vibrato });
+      }
+    };
+    const calls: [number, number, number][] = [
+      [0, 52, 4], [4, 55, 3], [7, 57, 5], [16, 59, 4], [20, 57, 3], [23, 55, 5], [32, 50, 4], [36, 52, 3], [39, 55, 5], [44, 52, 4],
+    ];
+    for (const [at, midi, length] of calls) {
+      choir(at, midi, length + 1.5, 0.05);
+      choir(at, midi - 12, length + 1.5, 0.04);
+    }
+    for (const [at, midi] of [[12, 76], [13, 79], [14, 74], [28, 71], [29, 74], [30, 69], [46, 67], [47, 71]]) pluck(ctx, room, at * beat, note(midi), 2.4, 0.16);
   },
 };
 
@@ -192,4 +230,4 @@ const chefe: Track = {
   },
 };
 
-export const TRACKS: Record<TrackName, Track> = { ambiente, candeeiro, chefe };
+export const TRACKS: Record<TrackName, Track> = { ambiente, candeeiro, rio, chefe };

@@ -184,6 +184,20 @@ export class Player {
     audio.play('ferido');
   }
 
+  /** Empurrão da água rasa. Só desloca, para não virar embalo quando ela muda de lado. */
+  drift(pixels: number): void {
+    const { blocked } = this.body;
+    if (pixels > 0 ? blocked.right : blocked.left) return;
+    this.sprite.x += pixels;
+  }
+
+  /** A água que sobe leva o corpo até a velocidade dela, aos poucos. */
+  lift(speed: number, delta: number): void {
+    const { y } = this.body.velocity;
+    this.body.setVelocityY(y + (-speed - y) * Math.min(1, delta / 130));
+    this.airJumpUsed = false;
+  }
+
   rest(): void {
     this.flasks = this.progress.maxFlasks;
     this.health = this.progress.maxHealth;

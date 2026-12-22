@@ -1,7 +1,9 @@
 import * as Phaser from 'phaser';
 import { createFlaskArt, createHostArt, createPlayerArt, createSlashArt } from '../art/characterArt';
+import { createChicoArt } from '../art/chicoArt';
 import { createSertaoEnemyArt } from '../art/sertaoEnemyArt';
 import { audio } from '../audio/engine';
+import type { TrackName } from '../audio/music';
 import { createVaqueiroArt } from '../art/vaqueiroArt';
 import { createWeaponArt } from '../art/weaponArt';
 import { createWorldArt } from '../art/worldArt';
@@ -16,7 +18,8 @@ import { Hud } from '../ui/Hud';
 import { LampMenu } from '../ui/LampMenu';
 import { addLight, Ambience } from '../world/Ambience';
 import { Room, type Point } from '../world/Room';
-import { lampTile, ROOMS, TILE, type RoomId, type TilePosition } from '../world/rooms';
+import { RIVER } from '../world/River';
+import { lampTile, ROOMS, TILE, type Region, type RoomId, type TilePosition } from '../world/rooms';
 
 const HURT_HIT_STOP = 60;
 const PARRY_HIT_STOP = 130;
@@ -24,6 +27,10 @@ const CRITICAL_HIT_STOP = 130;
 const DEATH_DELAY = 1800;
 const PIT_DAMAGE = 25;
 const REACH = 18;
+const REGIONS: Record<Region, { name: string; music: TrackName }> = {
+  sertao: { name: 'Sertão', music: 'ambiente' },
+  chico: { name: 'Velho Chico', music: 'rio' },
+};
 
 /** O jogo em si: monta as salas, liga uma na outra e junta combate, Candeeiro e salvamento. */
 export class GameScene extends Phaser.Scene {
@@ -45,6 +52,8 @@ export class GameScene extends Phaser.Scene {
   /** Último lugar com chão firme dos dois lados: volta de abismos e lugar da mancha. */
   private readonly safeSpot = new Phaser.Math.Vector2();
   private hitStop = 0;
+  private region: Region = 'sertao';
+  private wasInWater = false;
   private deadTime = 0;
 
   constructor() {
@@ -54,10 +63,12 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     this.defeated.clear();
     this.roomName = '';
+    this.region = 'sertao';
+    this.wasInWater = false;
     this.hitStop = this.deadTime = 0;
     this.progress = loadProgress();
 
-    for (const create of [createWorldArt, createPlayerArt, createHostArt, createSertaoEnemyArt]) create(this);
+    for (const create of [createWorldArt, createPlayerArt, createHostArt, createSertaoEnemyArt, createChicoArt]) create(this);
     for (const create of [createSlashArt, createFlaskArt, createWeaponArt, createVaqueiroArt]) create(this);
     this.ambience = new Ambience(this);
     this.player = new Player(this, 0, 0, this.progress);
@@ -100,6 +111,7 @@ export class GameScene extends Phaser.Scene {
     this.controls.showTouchButton('drop', this.player.onThinPlatform);
     this.player.update(this.controls, delta);
     if (this.player.healed > 0) this.showHeal(this.player.healed);
+    this.updateRiver(delta);
     this.updateEnemies(delta);
     this.updateBoss(delta);
     if (this.player.parried) this.showParry();
@@ -116,7 +128,7 @@ export class GameScene extends Phaser.Scene {
   private enterRoom(id: RoomId, at: TilePosition): void {
     if (this.roomName) this.room.destroy();
     this.room = new Room(this, id, this.player, this.progress, this.defeated);
-    const { width, height, name } = this.room;
+    const { width, height, name, region } = this.room;
     this.physics.world.setBounds(0, 0, width, height);
 
     const { body } = this.player;
@@ -129,15 +141,19 @@ export class GameScene extends Phaser.Scene {
     this.showStain();
 
     this.cameras.main.setBounds(0, 0, width, height).centerOn(x, y);
+    this.ambience.setRegion(region);
     this.ambience.setWide(this.room.boss !== null);
     // Na arena, só o silêncio até o chefe se mexer.
     if (this.room.boss) audio.setMusic();
-    else audio.setMusic('ambiente', ...(this.room.lamp ? (['candeeiro'] as const) : []));
+    else audio.setMusic(REGIONS[region].music, ...(this.room.lamp ? (['candeeiro'] as const) : []));
     this.cameras.main.fadeIn(220, 11, 6, 8);
     this.hud.showBoss(null);
     if (name !== this.roomName) {
       this.roomName = name;
-      this.showBanner(name, 1300);
+      // Ao mudar de região, o nome dela vem antes.
+      if (region === this.region) this.showBanner(name, 1300);
+      else this.showBanner(`${REGIONS[region].name}\n${name}`, 2600);
+      this.region = region;
     }
   }
 
@@ -201,6 +217,16 @@ export class GameScene extends Phaser.Scene {
     this.impact(0.015, 350);
     this.cameras.main.flash(500, 213, 236, 242);
     this.showBanner(firstWin ? 'Salto Duplo\nPule de novo no ar' : 'O Vaqueiro caiu de novo', 4000);
+  }
+
+  private updateRiver(delta: number): void {
+    const { player, room } = this;
+    room.river.update(delta);
+    const water = player.state === 'dead' ? null : room.river.at(player.body);
+    if (water === 'corre') player.drift((room.river.direction * RIVER.push * delta) / 1000);
+    else if (water === 'sobe') player.lift(RIVER.lift, delta);
+    if (water && !this.wasInWater) audio.play('mergulho');
+    this.wasInWater = water !== null;
   }
 
   private updateEnemies(delta: number): void {
@@ -313,7 +339,8 @@ export class GameScene extends Phaser.Scene {
     else if (ready && room.gate && Math.abs(x - room.gate.x) < 24) {
       if (x > room.gate.x) this.showHint({ x: room.gate.x + 60, y: player.body.bottom }, 'Só abre do outro lado');
       else this.hint.setVisible(false);
-    } else this.hint.setVisible(false);
+    } else if (near(room.omen, 40)) this.showHint(room.omen!, 'A Carranca ainda dorme', 20);
+    else this.hint.setVisible(false);
 
     if (!this.controls.pressed.has('interact')) return;
     if (lamp) this.restAtLamp();

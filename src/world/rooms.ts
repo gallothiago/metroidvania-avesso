@@ -1,6 +1,8 @@
 import type { WeaponId } from '../systems/Weapons';
 
-export type RoomId = 'pouso' | 'chao' | 'garganta' | 'telhado' | 'vereda' | 'casa' | 'cacimba' | 'curral';
+export type RoomId = 'pouso' | 'chao' | 'garganta' | 'telhado' | 'vereda' | 'casa' | 'cacimba' | 'margem' | 'mastros' | 'leito' | 'curral';
+
+export type Region = 'sertao' | 'chico';
 
 export interface TilePosition {
   col: number;
@@ -23,9 +25,21 @@ export interface Door {
   arrive: TilePosition;
 }
 
+/** Trecho de rio: a água que corre empurra para os lados e inverte; a que sobe carrega para o alto. */
+export interface Current {
+  kind: 'corre' | 'sobe';
+  col: number;
+  row: number;
+  width: number;
+  height: number;
+}
+
 export interface RoomData {
   name: string;
+  /** Sertão, se não disser nada. */
+  region?: Region;
   map: string[];
+  currents?: Current[];
   exits: Exit[];
   door?: Door;
 }
@@ -35,16 +49,18 @@ export const TILE = 16;
 export const WEAPON_SYMBOLS: Record<string, WeaponId> = { M: 'machado', S: 'lanca' };
 
 /**
- * Salas do Sertão, desenhadas em texto. Cada letra é um bloco de 16x16:
+ * Salas desenhadas em texto. Cada letra é um bloco de 16x16:
  *
  *   #  chão ou parede        -  plataforma fina      .  vazio
  *   L  Candeeiro             H  Hospedeiro           c  cacto (enfeite)
  *   M  machado               S  lança                B  porta
  *   G  portão do atalho      A  alavanca do portão   V  o chefe Vaqueiro
  *   E  Espinheiro            P  Porteiro
+ *   R  Remeiro (Velho Chico)
  *   O  lembrança (Saudade extra, uma vez só)
  *   F  Frasco de Luz extra (uma vez só)
  *   t  árvore seca   x  ossada   s  sombra de alguém apagado (enfeites)
+ *   b  barco na árvore   j  junco   K  proa da Carranca adormecida (Velho Chico)
  *
  * As três últimas linhas são chão, porque os botões de toque ficam sobre elas.
  * O pulo alcança 3 blocos de altura e cerca de 5 de distância. Com o Salto Duplo, 6 de altura.
@@ -224,16 +240,112 @@ export const ROOMS: Record<RoomId, RoomData> = {
       '#......................#',
       '#......-----...........#',
       '#......................#',
-      '#......................#',
-      '#............-----.....#',
-      '#......................#',
-      '#.s.x..t......P.....F.s#',
+      '#.......................',
+      '#............-----......',
+      '#.......................',
+      '#.s.x..t......P.....F.s.',
       '########################',
       '########################',
       '########################',
     ],
     exits: [
       { side: 'left', rows: [2, 5], to: 'casa', arrive: { col: 38, row: 8 } },
+      { side: 'right', rows: [23, 26], to: 'margem', arrive: { col: 1, row: 8 } },
+    ],
+  },
+  margem: {
+    name: 'Margem que Sobe',
+    region: 'chico',
+    map: [
+      '............................................',
+      '............................................',
+      '............................................',
+      '............................................',
+      '............................................',
+      '............................................',
+      '............................................',
+      '............................................',
+      '..s..L...b...#.j......R....j.#.x........js..',
+      '###################################....#####',
+      '###################################....#####',
+      '###################################....#####',
+    ],
+    currents: [
+      { kind: 'corre', col: 14, row: 8, width: 15, height: 1 },
+    ],
+    exits: [
+      { side: 'left', rows: [0, 8], to: 'cacimba', arrive: { col: 22, row: 26 } },
+      { side: 'right', rows: [0, 8], to: 'mastros', arrive: { col: 1, row: 26 } },
+    ],
+  },
+  mastros: {
+    name: 'Barcos nas Árvores',
+    region: 'chico',
+    map: [
+      '##########################',
+      '#........................#',
+      '#.........................',
+      '#.........................',
+      '#.........................',
+      '#..............E......s...',
+      '#.....-------------------#',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#......................O.#',
+      '#.....................---#',
+      '#........................#',
+      '#........................#',
+      '#------..................#',
+      '#................R.......#',
+      '#...........---------....#',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '.........................#',
+      '.........................#',
+      '.........................#',
+      '...j.x...........b....s..#',
+      '##########################',
+      '##########################',
+      '##########################',
+    ],
+    currents: [
+      { kind: 'sobe', col: 8, row: 13, width: 3, height: 14 },
+      { kind: 'sobe', col: 2, row: 5, width: 3, height: 9 },
+    ],
+    exits: [
+      { side: 'left', rows: [23, 26], to: 'margem', arrive: { col: 42, row: 8 } },
+      { side: 'right', rows: [2, 5], to: 'leito', arrive: { col: 1, row: 8 } },
+    ],
+  },
+  leito: {
+    name: 'Leito Contrário',
+    region: 'chico',
+    map: [
+      '......................................................',
+      '......................................................',
+      '......................................................',
+      '......................................................',
+      '......................................................',
+      '......................................................',
+      '......................................................',
+      '......................................................',
+      '...b..j..#..j..........R............R..j.#.s.x..K.....',
+      '#################...#######....#######################',
+      '#################...#######....#######################',
+      '#################...#######....#######################',
+    ],
+    currents: [
+      { kind: 'corre', col: 10, row: 8, width: 7, height: 1 },
+      { kind: 'corre', col: 20, row: 8, width: 7, height: 1 },
+      { kind: 'corre', col: 31, row: 8, width: 10, height: 1 },
+    ],
+    exits: [
+      { side: 'left', rows: [0, 8], to: 'mastros', arrive: { col: 24, row: 5 } },
     ],
   },
   curral: {

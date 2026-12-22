@@ -1,7 +1,8 @@
 import * as Phaser from 'phaser';
+import type { Region } from '../world/rooms';
 import { createSheet, noise, type Pen } from './sheet';
 
-export const TILESET = 'sertao';
+export const TILESETS: Record<Region, string> = { sertao: 'sertao', chico: 'velho-chico' };
 /** Blocos com variações, para o chão não parecer repetido. */
 export const Tiles = { earth: [0, 1, 2], deep: [3], surface: [4, 5, 6], platform: [7, 8] } as const;
 export const SOLID_TILES = [0, 1, 2, 3, 4, 5, 6];
@@ -41,7 +42,18 @@ const E = {
   ember: '#ff4a2e',
 };
 
-function drawTile({ px, line }: Pen, i: number): void {
+/** Lama escura e úmida do Velho Chico, com limo na superfície. */
+const MUD: typeof E = {
+  ...E,
+  earth: '#17252a',
+  earthDark: '#0f191e',
+  earthLight: '#25393c',
+  deep: '#081014',
+  ash: '#5f8a72',
+  ashDark: '#2f4f46',
+};
+
+function drawTile({ px, line }: Pen, i: number, E: typeof MUD): void {
   const isIn = (list: readonly number[]) => list.includes(i);
   if (isIn(Tiles.platform)) {
     // Tábuas podres amarradas com osso.
@@ -79,10 +91,10 @@ function drawTile({ px, line }: Pen, i: number): void {
 }
 
 export function createWorldArt(scene: Phaser.Scene): void {
-  if (!scene.textures.exists(TILESET)) {
+  for (const [region, palette] of [['sertao', E], ['chico', MUD]] as const) {
     // Os blocos ficam numa única imagem, sem quadros, porque o mapa faz o próprio recorte.
     createSheet(scene, {
-      key: TILESET,
+      key: TILESETS[region],
       width: 16 * 9,
       height: 16,
       draw: ({ px, line }) => {
@@ -95,6 +107,7 @@ export function createWorldArt(scene: Phaser.Scene): void {
               line: (color, x0, y0, x1, y1) => line(color, i * 16 + x0, y0, i * 16 + x1, y1),
             },
             i,
+            palette,
           );
         }
       },

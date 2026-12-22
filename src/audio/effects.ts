@@ -172,6 +172,19 @@ const EFFECTS_DATA = {
     for (let i = 0; i < 6; i++) hiss(c, o, { at: i * 0.035, duration: 0.09, volume: 0.6 / (1 + i * 0.3), from: 1900 - i * 210, q: 2 });
     tone(c, o, { duration: 0.6, from: 820, to: 790, volume: 0.2 });
   } },
+  // Velho Chico
+  mergulho: { seconds: 0.5, peak: 0.34, draw: (c, o) => {
+    hiss(c, o, { duration: 0.4, volume: 0.6, from: 1500, to: 420, q: 0.7, attack: 0.015 });
+    for (let i = 0; i < 4; i++) tone(c, o, { at: 0.06 + i * 0.07, duration: 0.07, from: 300 + i * 90, to: 620 + i * 120, volume: 0.2 });
+  } },
+  avisoRemeiro: { seconds: 0.75, peak: 0.44, draw: (c, o) => {
+    growl(c, o, 0, 0.65, 120, 78, 9);
+    for (let i = 0; i < 6; i++) tone(c, o, { at: i * 0.09, duration: 0.07, from: 190 + (i % 3) * 70, to: 420 + (i % 2) * 90, volume: 0.22 });
+  } },
+  remo: { seconds: 0.4, peak: 0.48, draw: (c, o) => {
+    hiss(c, o, { duration: 0.28, volume: 0.8, from: 340, to: 1500, q: 1.5, attack: 0.05 });
+    hiss(c, o, { at: 0.1, duration: 0.26, volume: 0.35, from: 2600, to: 900, q: 0.8 });
+  } },
   // Vaqueiro
   casco: { seconds: 0.22, peak: 0.42, draw: (c, o) => {
     thud(c, o, 0, 120, 1, 0.16);

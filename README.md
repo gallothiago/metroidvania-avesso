@@ -3,7 +3,7 @@
 Metroidvania 2D em pixel art para navegador, no celular e no PC, com suporte a controle externo.
 Feito com [Phaser](https://phaser.io), TypeScript e Vite.
 
-Por enquanto há o Sertão: sete salas ligadas entre si, três tipos de inimigo e o primeiro chefe. A arte é pixel art sombria, toda desenhada por código em `src/art/`.
+Por enquanto há o Sertão, com sete salas e o primeiro chefe, e o começo do Velho Chico, com três salas. São quatro tipos de inimigo. A arte é pixel art sombria, toda desenhada por código em `src/art/`.
 
 ## Rodar
 
@@ -40,6 +40,7 @@ O terminal mostra um endereço "Network": abra-o no celular, na mesma rede Wi-Fi
 - O Hospedeiro mostra `!` antes de atacar. O tempo do aviso varia, e só o machado o interrompe nessa hora.
 - O Espinheiro não sai do lugar, mas cospe espinhos de longe. Dá para desviar, esquivar ou cortar o espinho no ar, e qualquer golpe interrompe o disparo.
 - O Porteiro bloqueia pela frente com uma porta. Ataque pelas costas, espere ele errar o golpe ou abra a guarda com o machado.
+- O Remeiro dá dois golpes seguidos com o remo. Aparar qualquer um deles interrompe a sequência.
 - São três Frascos de Luz (há um quarto escondido), que curam 45 cada. Ser atingido antes do fim do gole interrompe a cura.
 - Descansar no Candeeiro recupera tudo, inclusive os frascos, mas traz os inimigos de volta. Ao morrer, você renasce no último em que descansou.
 
@@ -74,14 +75,19 @@ Pouso do Candeeiro ---> Chão Rachado ---> Garganta de Sal (base) ---> Vereda do
                                                                              |
                                                                              v
                                               Cacimba Funda <--- Casa de Farinha (Candeeiro)
+                                                    |
+                                                    v
+                     Velho Chico:  Margem que Sobe (Candeeiro) ---> Barcos nas Árvores ---> Leito Contrário
 ```
+
+No Velho Chico, a água rasa empurra para um lado, para e inverte. As colunas de água que sobem carregam o jogador para o alto.
 
 O chefe, o Vaqueiro de Couro Vivo, fica atrás da porta no Alto do Sol Preto e dá o Salto Duplo.
 
 As salas são desenhadas em texto em `src/world/rooms.ts`, com a legenda dos símbolos no próprio arquivo.
 Cair num abismo tira 25 de vida e devolve o jogador ao último chão firme.
 
-Os números ficam em `PLAYER` (`src/entities/Player.ts`), `HOST` (`src/entities/Host.ts`), `ESPINHEIRO_STATS` (`src/entities/Espinheiro.ts`), `PORTEIRO_STATS` (`src/entities/Porteiro.ts`), `BOSS` (`src/entities/Vaqueiro.ts`), `src/systems/Weapons.ts` e `src/systems/Progress.ts`.
+Os números ficam em `PLAYER` (`src/entities/Player.ts`), `HOST` (`src/entities/Host.ts`), `ESPINHEIRO_STATS` (`src/entities/Espinheiro.ts`), `PORTEIRO_STATS` (`src/entities/Porteiro.ts`), `REMEIRO_STATS` (`src/entities/Remeiro.ts`), `RIVER` (`src/world/River.ts`), `PARRY` (`src/entities/Enemy.ts`), `BOSS` (`src/entities/Vaqueiro.ts`), `src/systems/Weapons.ts` e `src/systems/Progress.ts`.
 
 ## Estrutura
 
@@ -90,7 +96,7 @@ Os números ficam em `PLAYER` (`src/entities/Player.ts`), `HOST` (`src/entities/
 - `src/entities/`: jogador e inimigos
 - `src/audio/`: efeitos e músicas originais, criados por código ao abrir o jogo
 - `src/art/`: pixel art desenhada por código
-- `src/world/`: salas, céu, luz e escuridão
+- `src/world/`: salas, correntezas, céu, luz e escuridão
 - `src/systems/`: Saudade, níveis, armas e salvamento
 - `src/ui/`: barras e menu do Candeeiro
 - `src/scenes/`: cenas do jogo

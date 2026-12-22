@@ -2,15 +2,18 @@ import * as Phaser from 'phaser';
 import type { Enemy, EnemySpot } from '../entities/Enemy';
 import { Espinheiro } from '../entities/Espinheiro';
 import { Host } from '../entities/Host';
+import { Remeiro } from '../entities/Remeiro';
 import { Porteiro } from '../entities/Porteiro';
 import type { Player } from '../entities/Player';
 import { Vaqueiro } from '../entities/Vaqueiro';
 import { WeaponPickup } from '../entities/WeaponPickup';
 import { FLASK } from '../art/characterArt';
 import { FLASK_KEY, type Progress } from '../systems/Progress';
-import { ROOMS, TILE, WEAPON_SYMBOLS, type Exit, type RoomId, type TilePosition } from './rooms';
+import { River } from './River';
+import { ROOMS, TILE, WEAPON_SYMBOLS, type Exit, type Region, type RoomId, type TilePosition } from './rooms';
 import { noise } from '../art/sheet';
-import { Props, SOLID_TILES, Tiles, TILESET } from '../art/worldArt';
+import { ChicoProps } from '../art/chicoArt';
+import { Props, SOLID_TILES, Tiles, TILESETS } from '../art/worldArt';
 import { addLight } from './Ambience';
 
 export interface Point {
@@ -38,6 +41,10 @@ export class Room {
   door: Point | null = null;
   readonly treasures: Treasure[] = [];
   boss: Vaqueiro | null = null;
+  /** A proa da próxima chefe, que por enquanto só dorme. */
+  omen: Point | null = null;
+  readonly region: Region;
+  readonly river: River;
 
   private readonly map: string[];
   private readonly layer: Phaser.Tilemaps.TilemapLayer;
@@ -52,14 +59,15 @@ export class Room {
     progress: Progress,
     defeated: ReadonlySet<string>,
   ) {
-    const { name, map } = ROOMS[id];
+    const { name, map, region = 'sertao', currents = [] } = ROOMS[id];
     this.name = name;
+    this.region = region;
     this.map = map;
     this.width = map[0].length * TILE;
     this.height = map.length * TILE;
 
     this.tilemap = scene.make.tilemap({ data: this.tileData(), tileWidth: TILE, tileHeight: TILE });
-    this.layer = this.tilemap.createLayer(0, this.tilemap.addTilesetImage(TILESET)!, 0, 0) as Phaser.Tilemaps.TilemapLayer;
+    this.layer = this.tilemap.createLayer(0, this.tilemap.addTilesetImage(TILESETS[region])!, 0, 0) as Phaser.Tilemaps.TilemapLayer;
     this.layer.setCollision([...SOLID_TILES, ...Tiles.platform]);
     this.layer.forEachTile((tile) => {
       // Plataformas finas só seguram quem cai nelas.
@@ -69,6 +77,7 @@ export class Room {
     map.forEach((line, row) => [...line].forEach((symbol, col) => this.addProp(symbol, { col, row }, progress, defeated)));
 
     this.darkenPits();
+    this.river = new River(scene, currents);
 
     const bodies: Phaser.GameObjects.GameObject[] = [player.sprite, ...this.enemies.map((e) => e.sprite)];
     if (this.boss) bodies.push(this.boss.sprite);
@@ -124,6 +133,7 @@ export class Room {
     this.enemies.forEach((e) => e.destroy());
     this.pickups.forEach((p) => p.destroy());
     this.boss?.destroy();
+    this.river.destroy();
     this.scene.tweens.killTweensOf(this.props);
     this.props.forEach((p) => p.destroy());
     this.tilemap.destroy();
@@ -133,12 +143,13 @@ export class Room {
     return this.map.map((line, row) =>
       [...line].map((symbol, col) => {
         const pick = (tiles: readonly number[]) => tiles[Math.floor(noise(col, row) * tiles.length)];
-        const open = (above: number) => row >= above && this.map[row - above][col] !== '#';
         if (symbol === '-') return pick(Tiles.platform);
         if (symbol !== '#') return -1;
-        if (open(1)) return pick(Tiles.surface);
+        if (row >= 1 && this.map[row - 1][col] !== '#') return pick(Tiles.surface);
         // O osso enterrado é raro; as camadas de baixo somem no escuro.
-        if (!open(2)) return Tiles.deep[0];
+        // Debaixo de um degrau, vale a altura do chão ao lado.
+        const shallow = [-1, 0, 1].some((side) => row >= 2 && (this.map[row - 2][col + side] ?? '#') !== '#');
+        if (!shallow) return Tiles.deep[0];
         return noise(col, row) > 0.96 ? Tiles.earth[2] : pick(Tiles.earth.slice(0, 2));
       }),
     );
@@ -150,7 +161,7 @@ export class Room {
       if (symbol === '#') return;
       for (let step = 0; step < 3; step++) {
         const height = (3 - step) * TILE;
-        const shade = this.scene.add.rectangle(col * TILE, this.height, TILE, height, 0x0b0608, 0.55);
+        const shade = this.scene.add.rectangle(col * TILE, this.height, TILE, height, this.region === 'chico' ? 0x03181e : 0x0b0608, 0.55);
         this.props.push(shade.setOrigin(0, 1).setDepth(-5));
       }
     });
@@ -179,11 +190,12 @@ export class Room {
         break;
       case 'H':
       case 'E':
-      case 'P': {
+      case 'P':
+      case 'R': {
         const key = `${this.id}:${at.col},${at.row}`;
         if (defeated.has(key)) break;
         const spot: EnemySpot = { x, floor, key, hasGround: this.hasGround, isWall: this.isWall };
-        const Kind = { H: Host, E: Espinheiro, P: Porteiro }[symbol];
+        const Kind = { H: Host, E: Espinheiro, P: Porteiro, R: Remeiro }[symbol];
         this.enemies.push(new Kind(scene, spot));
         break;
       }
@@ -214,6 +226,17 @@ export class Room {
         break;
       case 's':
         prop(Props.shadow, mirrored).setDepth(-1).setAlpha(0.75);
+        break;
+      case 'b':
+        prop(ChicoProps.boat, mirrored).setDepth(-2);
+        break;
+      case 'j':
+        prop(ChicoProps.reeds, mirrored);
+        break;
+      case 'K':
+        this.omen = { x: x - 60, y: floor };
+        prop(ChicoProps.carranca).setDepth(-1);
+        this.props.push(addLight(scene, x - 20, floor - 82, 0x58e0c8, 0.5, 0.45));
         break;
       case 'A':
         this.lever = { x, y: floor };

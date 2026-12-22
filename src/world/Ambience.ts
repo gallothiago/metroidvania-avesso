@@ -1,11 +1,17 @@
 import * as Phaser from 'phaser';
 import { createSheet, noise } from '../art/sheet';
+import type { Region } from './rooms';
 
 const WIDTH = 320;
 const HEIGHT = 180;
-const SKY = 'ceu';
-const FAR = 'horizonte-longe';
-const NEAR = 'horizonte-perto';
+const backdrop = (region: Region) => ({ sky: `ceu-${region}`, far: `longe-${region}`, near: `perto-${region}` });
+/** Do alto ao horizonte, e as duas cores em volta do sol preto. */
+const SKIES: Record<Region, { bands: string[]; rim: string; halo: string }> = {
+  sertao: { bands: ['#060409', '#0b070d', '#140a10', '#1f0e13', '#2c1316', '#3a1a18'], rim: '#c98a5a', halo: '#6b2f22' },
+  chico: { bands: ['#04060a', '#060c12', '#0a151b', '#0f2127', '#152f33', '#1e4141'], rim: '#8fc9b4', halo: '#2f6660' },
+};
+/** Cor do que flutua no ar: cinzas com brasas no Sertão, gotas que sobem no Velho Chico. */
+const MOTES: Record<Region, [common: number, rare: number]> = { sertao: [0x8f8371, 0xff6a3c], chico: [0x5f9a98, 0x9ff0dc] };
 const DARKNESS = 'escuridao';
 const GLOW = 'brilho';
 const DARK_SIZE = { width: 1000, height: 640 };
@@ -17,6 +23,7 @@ const dither = (x: number, y: number) => (DITHER[(y % 4) * 4 + (x % 4)] + 0.5) /
 
 /** Céu, silhuetas ao longe, cinzas no ar e a escuridão que só recua perto do jogador. */
 export class Ambience {
+  private readonly sky: Phaser.GameObjects.Image;
   private readonly far: Phaser.GameObjects.TileSprite;
   private readonly near: Phaser.GameObjects.TileSprite;
   private readonly darkness: Phaser.GameObjects.Image;
@@ -28,14 +35,15 @@ export class Ambience {
     createTextures(scene);
     const fixed = <T extends Phaser.GameObjects.Image | Phaser.GameObjects.TileSprite>(object: T, depth: number): T =>
       object.setScrollFactor(0).setDepth(depth) as T;
-    fixed(scene.add.image(0, 0, SKY).setOrigin(0), -20);
-    this.far = fixed(scene.add.tileSprite(0, 0, WIDTH, HEIGHT, FAR).setOrigin(0), -12);
-    this.near = fixed(scene.add.tileSprite(0, 0, WIDTH, HEIGHT, NEAR).setOrigin(0), -11);
+    const { sky, far, near } = backdrop('sertao');
+    this.sky = fixed(scene.add.image(0, 0, sky).setOrigin(0), -20);
+    this.far = fixed(scene.add.tileSprite(0, 0, WIDTH, HEIGHT, far).setOrigin(0), -12);
+    this.near = fixed(scene.add.tileSprite(0, 0, WIDTH, HEIGHT, near).setOrigin(0), -11);
     this.glow = scene.add.image(0, 0, GLOW).setDepth(4).setTint(0xffb060).setAlpha(0.28).setBlendMode(Phaser.BlendModes.ADD);
     this.darkness = fixed(scene.add.image(0, 0, DARKNESS), 80);
     for (let i = 0; i < ASHES; i++) {
       const dot = scene.add
-        .rectangle(noise(i, 1) * WIDTH, noise(i, 2) * HEIGHT, 1, 1, i % 6 ? 0x8f8371 : 0xff6a3c, 0.35 + noise(i, 3) * 0.4)
+        .rectangle(noise(i, 1) * WIDTH, noise(i, 2) * HEIGHT, 1, 1, MOTES.sertao[i % 6 ? 0 : 1], 0.35 + noise(i, 3) * 0.4)
         .setScrollFactor(0)
         .setDepth(i % 3 ? 3 : 81);
       this.ashes.push({ dot, speed: 6 + noise(i, 4) * 12, phase: noise(i, 5) * 6 });
@@ -45,6 +53,14 @@ export class Ambience {
   /** A escuridão fica mais larga nas arenas, para os ataques do chefe serem vistos de longe. */
   setWide(wide: boolean): void {
     this.darkness.setScale(wide ? 1.7 : 1);
+  }
+
+  setRegion(region: Region): void {
+    const { sky, far, near } = backdrop(region);
+    this.sky.setTexture(sky);
+    this.far.setTexture(far);
+    this.near.setTexture(near);
+    this.ashes.forEach(({ dot }, i) => dot.setFillStyle(MOTES[region][i % 6 ? 0 : 1]));
   }
 
   update(x: number, y: number, delta: number): void {
@@ -72,34 +88,36 @@ export function addLight(scene: Phaser.Scene, x: number, y: number, color: numbe
 }
 
 function createTextures(scene: Phaser.Scene): void {
-  createSheet(scene, {
-    key: SKY,
-    width: WIDTH,
-    height: HEIGHT,
-    draw: ({ px }) => {
-      const bands = ['#060409', '#0b070d', '#140a10', '#1f0e13', '#2c1316', '#3a1a18'];
-      const sun = { x: 226, y: 54, radius: 25 };
-      for (let y = 0; y < HEIGHT; y++) {
-        for (let x = 0; x < WIDTH; x++) {
-          const distance = Math.hypot(x - sun.x, y - sun.y);
-          if (distance < sun.radius) {
-            px('#010002', x, y);
-            continue;
+  for (const region of ['sertao', 'chico'] as const) {
+    const { bands, rim, halo } = SKIES[region];
+    createSheet(scene, {
+      key: backdrop(region).sky,
+      width: WIDTH,
+      height: HEIGHT,
+      draw: ({ px }) => {
+        const sun = { x: 226, y: 54, radius: 25 };
+        for (let y = 0; y < HEIGHT; y++) {
+          for (let x = 0; x < WIDTH; x++) {
+            const distance = Math.hypot(x - sun.x, y - sun.y);
+            if (distance < sun.radius) {
+              px('#010002', x, y);
+              continue;
+            }
+            const angle = Math.atan2(y - sun.y, x - sun.x);
+            // Riscos de luz que o sol preto puxa para dentro.
+            const ray = Math.max(0, Math.sin(angle * 17 + Math.sin(angle * 5) * 3)) * Math.max(0, 1 - distance / 120);
+            const level = (y / HEIGHT) * 3.6 + Math.max(0, 1 - (distance - sun.radius) / 26) * 1.6 + ray * 1.4;
+            const band = Math.floor(level) + (level % 1 > dither(x, y) ? 1 : 0);
+            px(distance < sun.radius + 1.6 ? rim : distance < sun.radius + 3 ? halo : bands[Math.min(band, bands.length - 1)], x, y);
           }
-          const angle = Math.atan2(y - sun.y, x - sun.x);
-          // Riscos de luz que o sol preto puxa para dentro.
-          const ray = Math.max(0, Math.sin(angle * 17 + Math.sin(angle * 5) * 3)) * Math.max(0, 1 - distance / 120);
-          const level = (y / HEIGHT) * 3.6 + Math.max(0, 1 - (distance - sun.radius) / 26) * 1.6 + ray * 1.4;
-          const band = Math.floor(level) + (level % 1 > dither(x, y) ? 1 : 0);
-          px(distance < sun.radius + 1.6 ? '#c98a5a' : distance < sun.radius + 3 ? '#6b2f22' : bands[Math.min(band, bands.length - 1)], x, y);
         }
-      }
-    },
-  });
+      },
+    });
+  }
 
   // Serras partidas e postes tortos, com os fios caídos.
   createSheet(scene, {
-    key: FAR,
+    key: backdrop('sertao').far,
     width: 512,
     height: 256,
     draw: ({ px, line }) => {
@@ -120,7 +138,7 @@ function createTextures(scene: Phaser.Scene): void {
   });
   // Casas de taipa abandonadas e árvores secas.
   createSheet(scene, {
-    key: NEAR,
+    key: backdrop('sertao').near,
     width: 512,
     height: 256,
     draw: ({ px, line }) => {
@@ -147,6 +165,59 @@ function createTextures(scene: Phaser.Scene): void {
           const from = y + n * 5;
           line(c, x + 2, from + 6, x + 2 + side * (8 + noise(n, i) * 9), from - 6 - noise(i, n) * 6);
         }
+      });
+    },
+  });
+
+  // O rio que sobe da margem até o céu, em colunas, com ilhas partidas no meio.
+  createSheet(scene, {
+    key: backdrop('chico').far,
+    width: 512,
+    height: 256,
+    draw: ({ px, line }) => {
+      const c = '#0a181d';
+      for (let x = 0; x < 512; x++) {
+        const t = (x / 512) * Math.PI * 2;
+        const top = Math.round((112 + Math.sin(t * 3) * 7 + Math.sin(t * 8 + 1) * 4) / 3) * 3;
+        px(c, x, top, 1, 256 - top);
+      }
+      [44, 158, 290, 402].forEach((x, i) => {
+        for (let y = 0; y < 116; y++) {
+          const sway = Math.sin(y / 17 + i * 2) * 5;
+          const width = 7 + (y / 116) * 9 + noise(i, y) * 2;
+          px('#11303a', x + sway - width / 2, y, width, 1);
+          if (y % 3 !== i % 3) px('#1d4a52', x + sway + (noise(y, i) - 0.5) * width, y, 1, 1);
+        }
+        line(c, x - 16, 112, x + 18, 112, 4);
+      });
+    },
+  });
+  // Árvores altas de mangue, com barcos presos nos galhos.
+  createSheet(scene, {
+    key: backdrop('chico').near,
+    width: 512,
+    height: 256,
+    draw: ({ px, line }) => {
+      const c = '#050d11';
+      for (let x = 0; x < 512; x++) {
+        const top = Math.round(132 + Math.sin((x / 512) * Math.PI * 8) * 3);
+        px(c, x, top, 1, 256 - top);
+      }
+      [36, 118, 214, 318, 428].forEach((x, i) => {
+        const top = 34 + noise(i, 21) * 30;
+        line(c, x, 136, x + 4, top, 5);
+        for (let n = 0; n < 4; n++) line(c, x + 2, 118, x - 14 + n * 10, 138, 2);
+        for (let n = 0; n < 5; n++) {
+          const side = n % 2 ? 1 : -1;
+          line(c, x + 3, top + 8 + n * 9, x + 3 + side * (16 + noise(n, i) * 14), top - 4 + n * 9, 2);
+        }
+        if (i % 2) return;
+        for (let n = 0; n < 44; n++) {
+          const depth = Math.sin((n / 43) * Math.PI) * 7 + 3;
+          px(c, x - 18 + n, top + 10 - n * 0.3, 1, depth);
+        }
+        line(c, x + 2, top + 2, x - 4, top - 22);
+        px('#2f7a70', x + 8, top + 4, 2, 2);
       });
     },
   });
