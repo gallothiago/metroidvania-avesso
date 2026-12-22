@@ -24,6 +24,8 @@ const game = new Phaser.Game({
   input: { gamepad: gamepadAllowed(), activePointers: 4 },
   // O som é próprio, em src/audio.
   audio: { noAudio: true },
+  // O botão direito do mouse apara golpes.
+  disableContextMenu: true,
   scene: [GameScene],
 });
 

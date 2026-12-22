@@ -1,12 +1,14 @@
 import * as Phaser from 'phaser';
 
-export type CombatAction = 'jump' | 'attack' | 'dodge' | 'flask';
+export type CombatAction = 'jump' | 'attack' | 'dodge' | 'flask' | 'parry' | 'drop';
 export type Action = CombatAction | 'swap' | 'weapon1' | 'weapon2' | 'weapon3' | 'mute' | 'interact' | 'confirm' | 'up' | 'down';
 type Button = CombatAction | 'swap' | 'interact' | 'left' | 'right';
 
 const DEADZONE = 0.3;
+/** Para descer, o analógico precisa ir bem para baixo, e não só um pouco torto. */
+const STICK_DOWN = 0.6;
 const BUTTON_RADIUS = 21;
-const ACTIONS: Action[] = ['jump', 'attack', 'dodge', 'flask', 'swap', 'weapon1', 'weapon2', 'weapon3', 'mute', 'interact', 'confirm', 'up', 'down'];
+const ACTIONS: Action[] = ['jump', 'attack', 'dodge', 'flask', 'parry', 'drop', 'swap', 'weapon1', 'weapon2', 'weapon3', 'mute', 'interact', 'confirm', 'up', 'down'];
 
 /** Canto do ícone de som, no alto à direita. */
 export const SOUND_ICON = { x: 306, y: 32, reach: 13 };
@@ -34,7 +36,7 @@ export class Controls {
   private readonly touchButtons: TouchButton[] = [];
 
   constructor(private readonly scene: Phaser.Scene) {
-    this.keys = scene.input.keyboard!.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S,SPACE,ENTER,J,K,E,Q,F,M,SHIFT,ONE,TWO,THREE') as Record<
+    this.keys = scene.input.keyboard!.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S,SPACE,ENTER,J,K,L,E,Q,F,M,SHIFT,ONE,TWO,THREE') as Record<
       string,
       Phaser.Input.Keyboard.Key
     >;
@@ -46,6 +48,8 @@ export class Controls {
       this.addTouchButton('flask', 116, 156, '+');
       this.addTouchButton('swap', 160, 156, '⇄');
       this.addTouchButton('dodge', 204, 156, '»');
+      this.addTouchButton('drop', 204, 110, 'v');
+      this.addTouchButton('parry', 249, 110, '◊');
       this.addTouchButton('jump', 249, 156, '^');
       this.addTouchButton('attack', 294, 156, '†');
     }
@@ -56,7 +60,7 @@ export class Controls {
   }
 
   /** Mostra um botão de toque só quando ele serve para algo. */
-  showTouchButton(button: 'interact' | 'swap', visible: boolean): void {
+  showTouchButton(button: 'interact' | 'swap' | 'drop', visible: boolean): void {
     const found = this.touchButtons.find((b) => b.button === button);
     found?.parts.forEach((p) => p.setVisible(visible));
   }
@@ -71,8 +75,13 @@ export class Controls {
     const right = k.RIGHT.isDown || k.D.isDown || !!pad?.right || stickX > DEADZONE || this.touching('right');
     this.moveX = Number(right) - Number(left);
 
+    const jump = k.SPACE.isDown || k.UP.isDown || k.W.isDown || !!pad?.A || this.touching('jump');
+    const aimingDown = k.DOWN.isDown || k.S.isDown || !!pad?.down || stickY > STICK_DOWN;
     const down: Record<Action, boolean> = {
-      jump: k.SPACE.isDown || k.UP.isDown || k.W.isDown || !!pad?.A || this.touching('jump'),
+      jump,
+      // Baixo e pulo juntos, ou o botão próprio do toque.
+      drop: (aimingDown && jump) || this.touching('drop'),
+      parry: k.L.isDown || (pad?.L2 ?? 0) > 0.4 || (pad?.R2 ?? 0) > 0.4 || this.touching('parry') || this.mouseParry(),
       attack: k.J.isDown || !!pad?.X || this.touching('attack') || this.mouseAttack(),
       dodge: k.K.isDown || k.SHIFT.isDown || !!pad?.B || this.touching('dodge'),
       flask: k.F.isDown || !!pad?.L1 || this.touching('flask'),
@@ -98,6 +107,11 @@ export class Controls {
   private mouseAttack(): boolean {
     const mouse = this.scene.input.mousePointer;
     return mouse.leftButtonDown() && !mouse.wasTouch && !isOverSoundIcon(mouse) && !this.touchButtons.some((b) => this.isOver(mouse, b));
+  }
+
+  private mouseParry(): boolean {
+    const mouse = this.scene.input.mousePointer;
+    return mouse.rightButtonDown() && !mouse.wasTouch;
   }
 
   private addTouchButton(button: Button, x: number, y: number, label: string): void {

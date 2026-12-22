@@ -53,7 +53,7 @@ export class Porteiro extends Enemy<State> {
     const x = this.facing > 0 ? this.sprite.x : this.sprite.x - reach;
     const area = new Phaser.Geom.Rectangle(x, this.body.bottom - height, reach, height);
     if (!Phaser.Geom.Intersects.RectangleToRectangle(area, bodyArea(player.body))) return false;
-    this.landedHit = player.takeHit(damage, this.sprite.x);
+    this.landedHit = player.takeHit(damage, this.sprite.x, () => this.stun());
     return this.landedHit;
   }
 
@@ -134,8 +134,8 @@ export class Porteiro extends Enemy<State> {
     if (this.state === 'patrol') this.setState('chase');
   }
 
-  protected isWarning(): boolean {
-    return this.state === 'windup';
+  protected strikeIn(): number | null {
+    return this.state === 'windup' ? this.windup - this.stateTime : null;
   }
 
   protected frame(): number {
@@ -148,6 +148,7 @@ export class Porteiro extends Enemy<State> {
         // Nos últimos instantes ele já está erguendo a porta de novo.
         return this.state === 'recovery' && this.stateTime > PORTEIRO_STATS.attack.recovery - 200 ? F.walk[1] : F.slam;
       case 'broken':
+      case 'stunned':
       case 'dead':
         return F.broken;
       default:

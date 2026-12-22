@@ -14,7 +14,7 @@ export const ESPINHEIRO_STATS = {
   recovery: 1500,
   /** Recém-visto, ele ainda demora um pouco para reagir. */
   wake: 350,
-  thorn: { damage: 18, speed: 155, life: 2200, size: 6 },
+  thorn: { damage: 18, speed: 155, life: 2200, size: 6, returned: { damage: 40, speed: 240 } },
   hurt: 350,
 };
 
@@ -28,6 +28,8 @@ interface Thorn {
   vx: number;
   vy: number;
   left: number;
+  /** Aparado: agora voa contra quem o cuspiu. */
+  returned: boolean;
 }
 
 /** Espinheiro: alguém que o mandacaru engoliu. Não sai do lugar, mas cospe espinhos de longe. */
@@ -60,11 +62,14 @@ export class Espinheiro extends Enemy<State> {
   tryHit(player: Player): boolean {
     const { size, damage } = ESPINHEIRO_STATS.thorn;
     const target = bodyArea(player.body);
-    const index = this.thorns.findIndex(({ image: { x, y } }) =>
-      Phaser.Geom.Intersects.RectangleToRectangle(new Phaser.Geom.Rectangle(x - size / 2, y - size / 2, size, size), target),
+    const index = this.thorns.findIndex(
+      ({ returned, image: { x, y } }) =>
+        !returned && Phaser.Geom.Intersects.RectangleToRectangle(new Phaser.Geom.Rectangle(x - size / 2, y - size / 2, size, size), target),
     );
+    if (index < 0) return false;
+    const thorn = this.thorns[index];
     // Quem está no meio da esquiva deixa o espinho passar.
-    if (index < 0 || !player.takeHit(damage, this.thorns[index].image.x)) return false;
+    if (!player.takeHit(damage, thorn.image.x, () => this.sendBack(thorn))) return false;
     this.breakThorn(index);
     return true;
   }
@@ -102,8 +107,9 @@ export class Espinheiro extends Enemy<State> {
     this.setState('hurt');
   }
 
-  protected isWarning(): boolean {
-    return this.state === 'windup';
+  protected strikeIn(): number | null {
+    // A hora de aparar é quando o espinho chega, não quando ele sai.
+    return this.state === 'windup' ? Infinity : null;
   }
 
   protected frame(): number {
@@ -114,6 +120,7 @@ export class Espinheiro extends Enemy<State> {
       case 'recovery':
         return this.stateTime < 260 ? F.shoot : F.idle[Math.floor(this.stateTime / 400) % 2];
       case 'hurt':
+      case 'stunned':
       case 'dead':
         return F.hurt;
       default:
@@ -152,9 +159,17 @@ export class Espinheiro extends Enemy<State> {
     const dx = Math.max(12, (player.sprite.x - x) * this.facing) * this.facing;
     const angle = Math.atan2(player.sprite.y - y, dx);
     const image = this.scene.add.image(x, y, ESPINHO).setRotation(angle).setDepth(83);
-    this.thorns.push({ image, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, left: life });
+    this.thorns.push({ image, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, left: life, returned: false });
     this.setState('recovery');
     audio.play('espinho', { x });
+  }
+
+  private sendBack(thorn: Thorn): void {
+    const { image } = thorn;
+    const angle = Math.atan2(this.sprite.y - image.y, this.sprite.x - image.x);
+    const { speed } = ESPINHEIRO_STATS.thorn.returned;
+    Object.assign(thorn, { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, left: ESPINHEIRO_STATS.thorn.life, returned: true });
+    image.setRotation(angle);
   }
 
   private updateThorns(player: Player): void {
@@ -166,8 +181,14 @@ export class Espinheiro extends Enemy<State> {
       image.x += thorn.vx * seconds;
       image.y += thorn.vy * seconds;
       thorn.left -= this.lastUpdate;
+      if (thorn.returned && this.state !== 'dead' && Phaser.Geom.Rectangle.Contains(bodyArea(this.body), image.x, image.y)) {
+        if (this.loseHealth(ESPINHEIRO_STATS.thorn.returned.damage)) this.onHurt();
+        audio.play('acerto', { x: image.x });
+        this.breakThorn(i);
+        continue;
+      }
       // Um golpe na hora certa derruba o espinho no ar.
-      const cut = blade !== null && Phaser.Geom.Rectangle.Contains(blade, image.x, image.y);
+      const cut = !thorn.returned && blade !== null && Phaser.Geom.Rectangle.Contains(blade, image.x, image.y);
       if (cut) audio.play('bloqueio', { x: image.x, volume: 0.6 });
       if (cut || thorn.left <= 0 || this.spot.isWall(image.x, image.y)) this.breakThorn(i);
     }

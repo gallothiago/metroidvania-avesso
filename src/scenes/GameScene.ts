@@ -19,6 +19,8 @@ import { Room, type Point } from '../world/Room';
 import { lampTile, ROOMS, TILE, type RoomId, type TilePosition } from '../world/rooms';
 
 const HURT_HIT_STOP = 60;
+const PARRY_HIT_STOP = 130;
+const CRITICAL_HIT_STOP = 130;
 const DEATH_DELAY = 1800;
 const PIT_DAMAGE = 25;
 const REACH = 18;
@@ -94,10 +96,13 @@ export class GameScene extends Phaser.Scene {
       this.physics.resume();
     }
 
+    this.player.onThinPlatform = this.room.isOnThinPlatform(this.player.body);
+    this.controls.showTouchButton('drop', this.player.onThinPlatform);
     this.player.update(this.controls, delta);
     if (this.player.healed > 0) this.showHeal(this.player.healed);
     this.updateEnemies(delta);
     this.updateBoss(delta);
+    if (this.player.parried) this.showParry();
     this.updateGround();
     this.updateStain();
     this.updatePickups();
@@ -110,7 +115,7 @@ export class GameScene extends Phaser.Scene {
 
   private enterRoom(id: RoomId, at: TilePosition): void {
     if (this.roomName) this.room.destroy();
-    this.room = new Room(this, id, this.player.sprite, this.progress, this.defeated);
+    this.room = new Room(this, id, this.player, this.progress, this.defeated);
     const { width, height, name } = this.room;
     this.physics.world.setBounds(0, 0, width, height);
 
@@ -171,9 +176,9 @@ export class GameScene extends Phaser.Scene {
     if (!wasAlive) return;
     const { breaksPoise, hitStop } = this.progress.weapon;
     if (boss.state !== 'intro' && this.player.state !== 'dead') audio.setMusic('chefe');
-    if (boss.tryTakeHit(this.player, this.progress.damage)) {
-      this.impact(breaksPoise ? 0.007 : 0.003, hitStop);
-      audio.play(breaksPoise ? 'acertoPesado' : 'acerto');
+    const result = boss.tryTakeHit(this.player, this.progress.damage);
+    if (result) {
+      this.showHit(result === 'critical', breaksPoise, hitStop);
       if (boss.phaseTwo) audio.setIntensity(1.06);
     }
     if (boss.health === 0) {
@@ -203,21 +208,38 @@ export class GameScene extends Phaser.Scene {
     for (const enemy of this.room.enemies) {
       enemy.update(this.player, delta);
       const result = enemy.tryTakeHit(this.player, this.progress.damage, breaksPoise);
-      if (result === 'hit') {
-        this.impact(breaksPoise ? 0.007 : 0.003, hitStop);
-        audio.play(breaksPoise ? 'acertoPesado' : 'acerto');
-        if (enemy.state === 'dead') {
-          this.defeated.add(enemy.key);
-          this.gainSaudade(enemy.reward);
-        }
-      } else if (result) {
+      if (result === 'hit' || result === 'critical') this.showHit(result === 'critical', breaksPoise, hitStop);
+      else if (result) {
         const broken = result === 'broken';
         this.impact(broken ? 0.01 : 0.002, hitStop);
         audio.play(broken ? 'guardaAberta' : 'bloqueio', { x: enemy.sprite.x });
         this.showSparks(enemy.sprite.x - this.player.facing * 14, enemy.sprite.y, broken ? 9 : 5);
       }
       if (enemy.tryHit(this.player)) this.impact(0.01, HURT_HIT_STOP);
+      // Vale também para quem cai com o próprio espinho devolvido.
+      if (enemy.state === 'dead' && !this.defeated.has(enemy.key)) {
+        this.defeated.add(enemy.key);
+        this.gainSaudade(enemy.reward);
+      }
     }
+  }
+
+  private showHit(critical: boolean, heavy: boolean, hitStop: number): void {
+    this.impact(critical ? 0.012 : heavy ? 0.007 : 0.003, critical ? CRITICAL_HIT_STOP : hitStop);
+    audio.play(critical || heavy ? 'acertoPesado' : 'acerto');
+  }
+
+  /** Clarão curto e faíscas de um golpe aparado. */
+  private showParry(): void {
+    const { sprite, facing } = this.player;
+    const x = sprite.x + facing * 12;
+    const y = sprite.y - 4;
+    this.showSparks(x, y, 12);
+    const light = addLight(this, x, y, 0xffd98a, 0.3, 1);
+    this.tweens.killTweensOf(light);
+    this.tweens.add({ targets: light, scale: 1.1, alpha: 0, duration: 260, onComplete: () => light.destroy() });
+    this.impact(0.006, PARRY_HIT_STOP);
+    audio.play('aparo');
   }
 
   /** Faíscas de um golpe que parou no escudo. */

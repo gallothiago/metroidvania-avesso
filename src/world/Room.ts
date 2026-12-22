@@ -3,6 +3,7 @@ import type { Enemy, EnemySpot } from '../entities/Enemy';
 import { Espinheiro } from '../entities/Espinheiro';
 import { Host } from '../entities/Host';
 import { Porteiro } from '../entities/Porteiro';
+import type { Player } from '../entities/Player';
 import { Vaqueiro } from '../entities/Vaqueiro';
 import { WeaponPickup } from '../entities/WeaponPickup';
 import { FLASK } from '../art/characterArt';
@@ -47,7 +48,7 @@ export class Room {
   constructor(
     private readonly scene: Phaser.Scene,
     readonly id: RoomId,
-    player: Phaser.GameObjects.Sprite,
+    player: Player,
     progress: Progress,
     defeated: ReadonlySet<string>,
   ) {
@@ -69,9 +70,11 @@ export class Room {
 
     this.darkenPits();
 
-    const bodies: Phaser.GameObjects.GameObject[] = [player, ...this.enemies.map((e) => e.sprite)];
+    const bodies: Phaser.GameObjects.GameObject[] = [player.sprite, ...this.enemies.map((e) => e.sprite)];
     if (this.boss) bodies.push(this.boss.sprite);
-    this.colliders.push(scene.physics.add.collider(bodies, this.layer));
+    const holds: Phaser.Types.Physics.Arcade.ArcadePhysicsCallback = (body, tile) =>
+      body !== player.sprite || !(tile instanceof Phaser.Tilemaps.Tile) || !player.isDroppingThrough(tile.pixelY);
+    this.colliders.push(scene.physics.add.collider(bodies, this.layer, undefined, holds));
     if (this.gate) this.colliders.push(scene.physics.add.collider(bodies, this.gate));
   }
 
@@ -80,6 +83,13 @@ export class Room {
     const symbol = this.map[Math.floor(y / TILE)]?.[Math.floor(x / TILE)];
     return symbol === '#' || symbol === '-';
   };
+
+  /** Este corpo está de pé só em plataforma fina, sem nenhum bloco inteiro embaixo? */
+  isOnThinPlatform(body: Phaser.Physics.Arcade.Body): boolean {
+    const row = Math.floor((body.bottom + 4) / TILE);
+    const below = [body.left + 1, body.right - 1].map((x) => this.map[row]?.[Math.floor(x / TILE)]);
+    return body.blocked.down && below.includes('-') && !below.includes('#');
+  }
 
   readonly isWall = (x: number, y: number): boolean => this.map[Math.floor(y / TILE)]?.[Math.floor(x / TILE)] === '#';
 

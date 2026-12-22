@@ -71,6 +71,19 @@ const EFFECTS_DATA = {
     });
     hiss(c, room, { duration: 1.6, volume: 0.25, from: 900, to: 120, attack: 0.3 });
   } },
+  guarda: { seconds: 0.2, peak: 0.22, draw: (c, o) => {
+    hiss(c, o, { duration: 0.12, volume: 0.5, from: 900, to: 2600, q: 1.6, attack: 0.03 });
+    tone(c, o, { at: 0.04, duration: 0.12, from: 1480, volume: 0.08 });
+  } },
+  aparo: { seconds: 1.2, peak: 0.75, draw: (c, o) => {
+    const room = reverb(c, o, 0.9, 0.5);
+    hiss(c, o, { duration: 0.04, volume: 0.9, type: 'highpass', from: 2600, attack: 0.001 });
+    for (const [f, volume] of [[1175, 0.4], [1760, 0.3], [2637, 0.22], [3951, 0.12]]) {
+      tone(c, o, { duration: 0.7, from: f, volume, attack: 0.002 });
+      tone(c, room, { duration: 0.5, from: f * 1.003, volume: volume * 0.6, attack: 0.002 });
+    }
+    thud(c, o, 0, 210, 0.7, 0.16);
+  } },
   gole: { seconds: 0.62, peak: 0.28, draw: (c, o) => {
     for (let i = 0; i < 3; i++) tone(c, o, { at: 0.12 + i * 0.16, duration: 0.09, from: 240 + i * 30, to: 480 + i * 40, volume: 0.5, attack: 0.02 });
     hiss(c, o, { duration: 0.08, volume: 0.2, from: 3200, q: 4 });

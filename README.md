@@ -23,6 +23,8 @@ O terminal mostra um endereço "Network": abra-o no celular, na mesma rede Wi-Fi
 | Pular   | Espaço, W ou cima     | A / X                         | Botão `^`      |
 | Atacar  | J ou clique esquerdo  | X / Quadrado                  | Botão `†`      |
 | Esquivar | K ou Shift           | B / Círculo                   | Botão `»`      |
+| Aparar  | L ou clique direito   | LT ou RT / L2 ou R2           | Botão `◊`      |
+| Descer da plataforma fina | Baixo + pular | Baixo + pular           | Botão `v`      |
 | Trocar de arma | Q, ou 1, 2 e 3  | RB / R1                       | Botão `⇄`      |
 | Frasco de Luz | F                | LB / L1                       | Botão `+`      |
 | Som ligado ou mudo | M ou clique no ícone  | Não tem                       | Ícone no alto  |
@@ -32,6 +34,9 @@ O terminal mostra um endereço "Network": abra-o no celular, na mesma rede Wi-Fi
 
 - Atacar e esquivar gastam fôlego (barra verde), que volta depois de um instante sem agir.
 - A esquiva ignora dano durante boa parte do rolamento.
+- Aparar funciona só nos primeiros 200 ms do gesto, e segurar o botão não ajuda. Errar a hora deixa você exposto.
+- O `!` fica dourado e maior pouco antes do golpe: é a hora de aparar. Quem é aparado fica tonto, e o golpe seguinte dá o dobro de dano.
+- Dá para aparar o golpe do Hospedeiro e do Porteiro, o laço e a investida do Vaqueiro e os espinhos, que voltam contra o Espinheiro.
 - O Hospedeiro mostra `!` antes de atacar. O tempo do aviso varia, e só o machado o interrompe nessa hora.
 - O Espinheiro não sai do lugar, mas cospe espinhos de longe. Dá para desviar, esquivar ou cortar o espinho no ar, e qualquer golpe interrompe o disparo.
 - O Porteiro bloqueia pela frente com uma porta. Ataque pelas costas, espere ele errar o golpe ou abra a guarda com o machado.

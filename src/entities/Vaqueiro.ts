@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { Frames, VAQUEIRO } from '../art/vaqueiroArt';
 import { audio } from '../audio/engine';
+import { PARRY, showWarning, WARNING_COLOR } from './Enemy';
 import { bodyArea } from './geometry';
 import type { Player } from './Player';
 
@@ -46,6 +47,7 @@ export class Vaqueiro {
   private hoofTime = 0;
   private lastSwingId = 0;
   private landedHit = false;
+  private exposed = false;
   private readonly waves: Wave[] = [];
   private readonly rope: Phaser.GameObjects.Rectangle;
   private readonly warning: Phaser.GameObjects.Text;
@@ -60,7 +62,7 @@ export class Vaqueiro {
     this.body.setSize(44, 34, false).setOffset(14, 33);
     this.rope = scene.add.rectangle(x, floor - 10, 1, 2, 0xc9ab70).setDepth(9).setVisible(false);
     this.warning = scene.add
-      .text(x, floor, '!', { fontFamily: 'monospace', fontSize: '16px', color: '#ff6b5e', fontStyle: 'bold' })
+      .text(x, floor, '!', { fontFamily: 'monospace', fontSize: '16px', color: WARNING_COLOR, fontStyle: 'bold' })
       .setOrigin(0.5)
       .setDepth(83)
       .setVisible(false);
@@ -134,24 +136,26 @@ export class Vaqueiro {
     }
     if (this.landedHit) return false;
     if (this.state === 'charge' && touches(bodyArea(this.body))) {
-      this.landedHit = player.takeHit(BOSS.charge.damage, this.sprite.x);
+      this.landedHit = player.takeHit(BOSS.charge.damage, this.sprite.x, () => this.parried());
     } else if (this.state === 'whip') {
       const { reach, height, damage } = BOSS.whip;
       const x = this.facing > 0 ? this.sprite.x : this.sprite.x - reach;
       if (touches(new Phaser.Geom.Rectangle(x, this.floor - 5 - height, reach, height))) {
-        this.landedHit = player.takeHit(damage, this.sprite.x);
+        this.landedHit = player.takeHit(damage, this.sprite.x, () => this.parried());
       }
     }
     return this.landedHit;
   }
 
-  /** Devolve true se o golpe do jogador acertou neste quadro. O chefe nunca é interrompido. */
-  tryTakeHit(player: Player, damage: number): boolean {
+  /** Diz o que o golpe do jogador fez neste quadro. Só um aparo interrompe o chefe. */
+  tryTakeHit(player: Player, damage: number): 'hit' | 'critical' | null {
     const area = player.attackArea;
-    if (!area || this.state === 'dead' || this.state === 'intro' || this.lastSwingId === player.swingId) return false;
-    if (!Phaser.Geom.Intersects.RectangleToRectangle(area, bodyArea(this.body))) return false;
+    if (!area || this.state === 'dead' || this.state === 'intro' || this.lastSwingId === player.swingId) return null;
+    if (!Phaser.Geom.Intersects.RectangleToRectangle(area, bodyArea(this.body))) return null;
     this.lastSwingId = player.swingId;
-    this.health = Math.max(0, this.health - damage);
+    const critical = this.exposed && this.state === 'stun';
+    this.exposed = false;
+    this.health = Math.max(0, this.health - (critical ? damage * PARRY.critical : damage));
     this.flash = 90;
     if (this.health === 0) {
       this.setState('dead');
@@ -159,7 +163,7 @@ export class Vaqueiro {
       audio.play('morteVaqueiro', { vary: 0 });
       this.scene.tweens.add({ targets: this.sprite, alpha: 0, delay: 500, duration: 1400 });
     }
-    return true;
+    return critical ? 'critical' : 'hit';
   }
 
   destroy(): void {
@@ -212,6 +216,15 @@ export class Vaqueiro {
     }
     this.scene.cameras.main.shake(160, 0.008);
     audio.play('pisada', { x: this.sprite.x });
+  }
+
+  /** Aparar o laço ou a investida derruba o ritmo dele. */
+  private parried(): void {
+    this.chargesLeft = 0;
+    this.stunTime = PARRY.stun;
+    this.exposed = true;
+    this.body.setVelocityX(0);
+    this.setState('stun');
   }
 
   private hitWall(): void {
@@ -278,7 +291,9 @@ export class Vaqueiro {
     else if (this.phaseTwo && this.state !== 'dead') sprite.setTint(0xff9a88).setTintMode(Phaser.TintModes.MULTIPLY);
     else sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
 
-    this.warning.setVisible(this.state === 'windup').setPosition(x, this.floor - 74);
+    // Só o laço acerta na hora: a investida ainda precisa chegar, e a pisada não dá para aparar.
+    const strikeIn = this.attack === 'whip' ? BOSS.whip.windup * this.pace - this.stateTime : Infinity;
+    showWarning(this.warning, this.state === 'windup' ? strikeIn : null, x, this.floor - 74);
     const reach = BOSS.whip.reach - 14;
     this.rope
       .setVisible(this.state === 'whip')

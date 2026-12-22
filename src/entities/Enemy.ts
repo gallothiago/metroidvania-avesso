@@ -28,8 +28,19 @@ interface EnemyLook {
   headroom: number;
 }
 
-/** O que aconteceu com um golpe do jogador: tirou vida, parou no escudo ou abriu a guarda. */
-export type HitResult = 'hit' | 'blocked' | 'broken';
+/** O que aconteceu com um golpe do jogador: tirou vida, acertou em cheio, parou no escudo ou abriu a guarda. */
+export type HitResult = 'hit' | 'critical' | 'blocked' | 'broken';
+
+/** O que acontece com quem tem o golpe aparado. Vale também para o chefe. */
+export const PARRY = {
+  stun: 1500,
+  /** O primeiro golpe depois do aparo multiplica o dano. */
+  critical: 2,
+  /** O aviso fica dourado quando falta este tempo para o golpe: é a hora de reagir. */
+  cue: 320,
+};
+export const WARNING_COLOR = '#ff6b5e';
+export const PARRY_COLOR = '#ffd24a';
 
 /** O que todos os inimigos comuns têm: vida, aviso de ataque, morte e reação aos golpes. */
 export abstract class Enemy<State extends string = string> {
@@ -37,11 +48,12 @@ export abstract class Enemy<State extends string = string> {
   readonly key: string;
   readonly reward: number;
   health: number;
-  state: State | 'dead';
+  state: State | 'stunned' | 'dead';
 
   protected stateTime = 0;
   protected facing = -1;
   private flash = 0;
+  private exposed = false;
   private lastSwingId = 0;
   private readonly warning: Phaser.GameObjects.Text;
   private readonly bar: Phaser.GameObjects.Rectangle;
@@ -50,7 +62,7 @@ export abstract class Enemy<State extends string = string> {
     protected readonly scene: Phaser.Scene,
     protected readonly spot: EnemySpot,
     private readonly look: EnemyLook,
-    initial: State,
+    private readonly initial: State,
   ) {
     const { texture, maxHealth, reward, body, origin } = look;
     const x = spot.x;
@@ -64,7 +76,7 @@ export abstract class Enemy<State extends string = string> {
     this.body.setSize(body.width, body.height, false).setOffset(origin.x - body.width / 2, origin.y - body.height / 2);
     this.body.setCollideWorldBounds(true);
     this.warning = scene.add
-      .text(x, y, '!', { fontFamily: 'monospace', fontSize: '14px', color: '#ff6b5e', fontStyle: 'bold' })
+      .text(x, y, '!', { fontFamily: 'monospace', fontSize: '14px', color: WARNING_COLOR, fontStyle: 'bold' })
       .setOrigin(0.5)
       .setDepth(83)
       .setVisible(false);
@@ -79,6 +91,10 @@ export abstract class Enemy<State extends string = string> {
     this.stateTime += delta;
     this.flash = Math.max(0, this.flash - delta);
     if (this.state === 'dead') this.body.setVelocityX(0);
+    else if (this.state === 'stunned') {
+      this.body.setVelocityX(0);
+      if (this.stateTime >= PARRY.stun) this.setState(this.initial);
+    }
     else this.think(player);
     this.draw();
   }
@@ -98,13 +114,27 @@ export abstract class Enemy<State extends string = string> {
       this.onGuardBroken();
       return 'broken';
     }
+    const stunned = this.state === 'stunned';
+    const critical = stunned && this.exposed;
+    this.exposed = false;
+    if (this.loseHealth(critical ? damage * PARRY.critical : damage) && !stunned) this.onHurt(player, breaksPoise);
+    return critical ? 'critical' : 'hit';
+  }
+
+  /** Tira vida. Devolve false se foi o fim dele. */
+  protected loseHealth(damage: number): boolean {
     this.health = Math.max(0, this.health - damage);
     this.flash = 90;
-    if (this.health === 0) {
-      this.setState('dead');
-      audio.play('morteHospedeiro', { x: this.sprite.x, vary: 0.12 });
-    } else this.onHurt(player, breaksPoise);
-    return 'hit';
+    if (this.health > 0) return true;
+    this.setState('dead');
+    audio.play('morteHospedeiro', { x: this.sprite.x, vary: 0.12 });
+    return false;
+  }
+
+  /** O jogador aparou o golpe: fica tonto, e o próximo golpe que levar dói mais. */
+  protected stun(): void {
+    this.exposed = true;
+    this.setState('stunned');
   }
 
   destroy(): void {
@@ -114,7 +144,8 @@ export abstract class Enemy<State extends string = string> {
   /** Decide o que fazer neste quadro. Não roda depois da morte. */
   protected abstract think(player: Player): void;
   protected abstract frame(): number;
-  protected abstract isWarning(): boolean;
+  /** Tempo que falta para o golpe, ou null se ele não está prestes a atacar. */
+  protected abstract strikeIn(): number | null;
   protected abstract onHurt(player: Player, breaksPoise: boolean): void;
 
   protected isGuarding(_player: Player): boolean {
@@ -123,7 +154,7 @@ export abstract class Enemy<State extends string = string> {
 
   protected onGuardBroken(): void {}
 
-  protected setState(state: State | 'dead'): void {
+  protected setState(state: State | 'stunned' | 'dead'): void {
     this.state = state;
     this.stateTime = 0;
   }
@@ -156,10 +187,17 @@ export abstract class Enemy<State extends string = string> {
     if (this.flash > 0) sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
     else sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
     sprite.setAlpha(dead ? Math.max(0, 1 - this.stateTime / 700) : 1);
-    this.warning.setVisible(!dead && this.isWarning()).setPosition(x, y - headroom - 7);
+    showWarning(this.warning, dead ? null : this.strikeIn(), x, y - headroom - 7);
     this.bar
       .setVisible(!dead && this.health < maxHealth)
       .setPosition(x - 10, y - headroom)
       .setScale(this.health / maxHealth, 1);
   }
+}
+
+/** O `!` do ataque, que fica dourado e maior na hora de aparar. */
+export function showWarning(warning: Phaser.GameObjects.Text, strikeIn: number | null, x: number, y: number): void {
+  warning.setVisible(strikeIn !== null).setPosition(x, y);
+  const parryable = strikeIn !== null && strikeIn <= PARRY.cue;
+  warning.setColor(parryable ? PARRY_COLOR : WARNING_COLOR).setScale(parryable ? 1.5 : 1);
 }

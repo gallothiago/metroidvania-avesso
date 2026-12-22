@@ -50,7 +50,7 @@ export class Host extends Enemy<State> {
     const x = this.facing > 0 ? this.sprite.x : this.sprite.x - reach;
     const area = new Phaser.Geom.Rectangle(x, this.sprite.y - height / 2, reach, height);
     if (!Phaser.Geom.Intersects.RectangleToRectangle(area, bodyArea(player.body))) return false;
-    this.landedHit = player.takeHit(damage, this.sprite.x);
+    this.landedHit = player.takeHit(damage, this.sprite.x, () => this.stun());
     return this.landedHit;
   }
 
@@ -115,8 +115,8 @@ export class Host extends Enemy<State> {
     this.setState('hurt');
   }
 
-  protected isWarning(): boolean {
-    return this.state === 'windup';
+  protected strikeIn(): number | null {
+    return this.state === 'windup' ? this.windup - this.stateTime : null;
   }
 
   protected frame(): number {
@@ -130,6 +130,7 @@ export class Host extends Enemy<State> {
         // Fica caído para a frente na maior parte da pausa: é a hora de bater.
         return this.stateTime < HOST.attack.recovery * 0.75 ? F.recovery : F.walk[1];
       case 'hurt':
+      case 'stunned':
       case 'dead':
         return F.hurt;
       default: {

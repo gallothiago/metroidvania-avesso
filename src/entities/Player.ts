@@ -18,13 +18,17 @@ export const PLAYER = {
   dodge: { stamina: 25, duration: 340, speed: 190, invulnerable: 260 },
   /** A cura só vem no fim do gole: levar um golpe antes interrompe, mas não gasta o frasco. */
   flask: { heal: 45, duration: 900, healAt: 620, speed: 28 },
+  /** Aparar só vale no começo do gesto. Errar a hora deixa o jogador exposto até o fim dele. */
+  parry: { stamina: 18, window: 200, duration: 480, invulnerable: 450, refund: 30 },
+  /** Por quanto tempo a plataforma de onde se desce deixa de segurar. */
+  drop: { duration: 300, speed: 70 },
   hurt: { duration: 260, invulnerable: 600, knockback: 130 },
 };
 
 /** Distância do centro do corpo até os pés. */
 export const PLAYER_FEET = 10;
 
-type State = 'free' | 'attack' | 'dodge' | 'drink' | 'hurt' | 'dead';
+type State = 'free' | 'attack' | 'dodge' | 'drink' | 'parry' | 'hurt' | 'dead';
 
 export class Player {
   readonly sprite: Phaser.GameObjects.Sprite;
@@ -35,6 +39,10 @@ export class Player {
   flasks: number;
   /** Vida recuperada neste quadro por um frasco, para a cena mostrar. */
   healed = 0;
+  /** Aparou um golpe neste quadro, para a cena mostrar. */
+  parried = false;
+  /** Está sobre uma plataforma fina, por onde dá para descer. A cena atualiza a cada quadro. */
+  onThinPlatform = false;
   /** Muda a cada golpe, para cada golpe acertar o mesmo inimigo só uma vez. */
   swingId = 0;
 
@@ -43,6 +51,8 @@ export class Player {
   private regenDelay = 0;
   private airJumpUsed = false;
   private drank = false;
+  private dropTime = 0;
+  private dropY = 0;
   private wasOnGround = true;
   private stepTime = 0;
   private soundedSwing = 0;
@@ -82,11 +92,23 @@ export class Player {
     return new Phaser.Geom.Rectangle(x, this.sprite.y - height / 2, reach, height);
   }
 
+  /** Só o começo do gesto apara. */
+  private get isParrying(): boolean {
+    return this.state === 'parry' && this.stateTime < PLAYER.parry.window;
+  }
+
+  /** A plataforma nesta altura está deixando o jogador passar? */
+  isDroppingThrough(platformY: number): boolean {
+    return this.dropTime > 0 && platformY === this.dropY;
+  }
+
   update(controls: Controls, delta: number): void {
     this.stateTime += delta;
     this.animTime += delta;
     this.invulnerable = Math.max(0, this.invulnerable - delta);
     this.healed = 0;
+    this.parried = false;
+    this.dropTime = Math.max(0, this.dropTime - delta);
     this.updateBuffer(controls, delta);
     this.updateWeaponChoice(controls);
     this.updateStamina(delta);
@@ -113,6 +135,10 @@ export class Player {
       case 'drink':
         this.updateDrink(controls);
         break;
+      case 'parry':
+        if (this.body.blocked.down) this.body.setVelocityX(0);
+        if (this.stateTime >= PLAYER.parry.duration) this.setState('free');
+        break;
       case 'hurt':
         if (this.stateTime >= PLAYER.hurt.duration) this.setState('free');
         break;
@@ -123,9 +149,21 @@ export class Player {
     this.draw();
   }
 
-  /** Devolve true se o golpe acertou, e false se a esquiva ou a proteção evitou o dano. */
-  takeHit(damage: number, fromX: number): boolean {
+  /**
+   * Devolve true se o golpe acertou, e false se a esquiva ou a proteção evitou o dano.
+   * `onParry` diz o que acontece com quem atacou se o golpe for aparado.
+   */
+  takeHit(damage: number, fromX: number, onParry?: () => void): boolean {
     if (this.invulnerable > 0 || this.state === 'dead') return false;
+    if (this.isParrying && (fromX - this.sprite.x) * this.facing >= -4) {
+      this.parried = true;
+      this.invulnerable = PLAYER.parry.invulnerable;
+      this.stamina = Math.min(this.progress.maxStamina, this.stamina + PLAYER.parry.refund);
+      // Livre na hora, para dar tempo de revidar.
+      this.setState('free');
+      onParry?.();
+      return false;
+    }
     this.health = Math.max(0, this.health - damage);
     this.buffered = null;
     const away = this.sprite.x < fromX ? -1 : 1;
@@ -169,14 +207,20 @@ export class Player {
   }
 
   private updateFree(controls: Controls): void {
-
     if (controls.moveX !== 0) this.facing = controls.moveX;
     this.body.setVelocityX(controls.moveX * PLAYER.speed);
 
     const onGround = this.body.blocked.down;
     if (onGround) this.airJumpUsed = false;
-    const action = this.buffered?.action;
-    if (action === 'jump' && onGround) {
+    const dropping = onGround && this.onThinPlatform;
+    // Fora de uma plataforma fina, baixo e pulo juntos são só um pulo.
+    const action = this.buffered?.action === 'drop' && !dropping ? 'jump' : this.buffered?.action;
+    if (action === 'drop') {
+      this.buffered = null;
+      this.dropTime = PLAYER.drop.duration;
+      this.dropY = Math.round(this.body.bottom);
+      this.body.setVelocityY(PLAYER.drop.speed);
+    } else if (action === 'jump' && onGround) {
       this.buffered = null;
       this.body.setVelocityY(-PLAYER.jumpSpeed);
       audio.play('pulo');
@@ -195,6 +239,10 @@ export class Player {
       this.invulnerable = Math.max(this.invulnerable, PLAYER.dodge.invulnerable);
       this.setState('dodge');
       audio.play('esquiva');
+    } else if (action === 'parry' && this.stamina > 0) {
+      this.spend(PLAYER.parry.stamina);
+      this.setState('parry');
+      audio.play('guarda');
     } else if (action === 'flask' && onGround && this.flasks > 0 && this.health < this.progress.maxHealth) {
       this.buffered = null;
       this.drank = false;
@@ -244,7 +292,7 @@ export class Player {
 
   private updateBuffer(controls: Controls, delta: number): void {
     if (this.buffered && (this.buffered.left -= delta) <= 0) this.buffered = null;
-    for (const action of ['jump', 'attack', 'dodge', 'flask'] as const) {
+    for (const action of ['jump', 'attack', 'dodge', 'flask', 'parry', 'drop'] as const) {
       if (controls.pressed.has(action)) this.buffered = { action, left: PLAYER.inputBuffer };
     }
   }
@@ -291,6 +339,8 @@ export class Player {
         return F.dead;
       case 'drink':
         return F.drink;
+      case 'parry':
+        return this.isParrying ? F.strike : F.windup;
       case 'attack':
         return this.stateTime < this.progress.weapon.windup ? F.windup : F.strike;
       default:
@@ -317,7 +367,8 @@ export class Player {
     const { weaponSprite } = this;
     weaponSprite.setTone(tint, alpha);
     weaponSprite.setVisible(!rolling && this.state !== 'dead');
-    if (this.state === 'drink' && !this.drank) weaponSprite.drink(sprite.x, sprite.y, facing);
+    if (this.isParrying) weaponSprite.guard(sprite.x, sprite.y, facing);
+    else if (this.state === 'drink' && !this.drank) weaponSprite.drink(sprite.x, sprite.y, facing);
     else if (!rolling && this.state !== 'dead') {
       // A mão sobe e desce junto com o corpo desenhado em cada quadro.
       const moving = this.body.velocity.x !== 0;
@@ -326,7 +377,11 @@ export class Player {
     }
 
     const active = this.attackArea !== null && weapon.motion === 'corte';
-    this.slash.setVisible(active);
+    this.slash.setVisible(active || this.isParrying).setTint(this.isParrying ? 0xffd98a : 0xd6d9e0);
+    if (this.isParrying) {
+      // O brilho dura exatamente o tempo em que aparar funciona.
+      this.slash.setPosition(sprite.x + facing * 7, sprite.y - 3).setScale(facing * 0.6, 0.8).setAlpha(0.9);
+    }
     if (active && swing !== null) {
       const progress = (swing - weapon.windup) / weapon.active;
       this.slash

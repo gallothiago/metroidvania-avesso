@@ -14,6 +14,7 @@ const RAISED: Hold = { x: -3, y: -9, angle: -2.35 };
 const LANDED: Hold = { x: 9, y: 2, angle: 0.5 };
 const DRAWN_BACK: Hold = { x: -5, y: 1, angle: 0 };
 const THRUST: Hold = { x: 14, y: 0, angle: 0 };
+const GUARDING: Hold = { x: 9, y: -3, angle: -1.25 };
 const DRINKING: Hold = { x: 7, y: -7, angle: 0 };
 
 const SLEEVE = 0x5b566b;
@@ -53,6 +54,12 @@ export class WeaponSprite {
     this.place(x, y, facing, hold);
     // Em repouso, a arma longa passa por trás do corpo; no golpe, sempre pela frente.
     this.image.setVisible(true).setDepth(time === null && weapon.restBehind ? 9 : 11);
+  }
+
+  /** Arma atravessada na frente do corpo, para aparar. */
+  guard(x: number, y: number, facing: number): void {
+    this.place(x, y, facing, GUARDING);
+    this.image.setVisible(true).setDepth(11);
   }
 
   /** Só o braço, levando o frasco à altura do rosto. */
