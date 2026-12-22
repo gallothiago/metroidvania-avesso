@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { audio } from './audio/engine';
 import { GameScene } from './scenes/GameScene';
 
 /** Dentro de um iframe sem permissão, ler os controles lança erro e travaria o jogo. */
@@ -21,8 +22,12 @@ const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   physics: { default: 'arcade', arcade: { gravity: { x: 0, y: 700 } } },
   input: { gamepad: gamepadAllowed(), activePointers: 4 },
+  // O som é próprio, em src/audio.
+  audio: { noAudio: true },
   scene: [GameScene],
 });
 
+void audio.start();
+
 // Só no modo de desenvolvimento: permite inspecionar o jogo pelo console.
-if (import.meta.env.DEV) Object.assign(window, { game });
+if (import.meta.env.DEV) Object.assign(window, { game, audio });

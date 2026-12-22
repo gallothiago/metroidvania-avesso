@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { createFlaskArt, createHostArt, createPlayerArt, createSlashArt } from '../art/characterArt';
+import { audio } from '../audio/engine';
 import { createVaqueiroArt } from '../art/vaqueiroArt';
 import { createWeaponArt } from '../art/weaponArt';
 import { createWorldArt } from '../art/worldArt';
@@ -77,6 +78,11 @@ export class GameScene extends Phaser.Scene {
     // Se a aba ficar parada, o tempo não dá um salto quando ela volta.
     const delta = Math.min(frameDelta, 50);
     this.controls.update();
+    audio.listenerX = this.player.sprite.x;
+    if (this.controls.pressed.has('mute')) {
+      audio.toggleMute();
+      this.hud.drawSoundIcon();
+    }
 
     if (this.menu.isOpen) {
       this.updateMenu();
@@ -119,6 +125,9 @@ export class GameScene extends Phaser.Scene {
 
     this.cameras.main.setBounds(0, 0, width, height).centerOn(x, y);
     this.ambience.setWide(this.room.boss !== null);
+    // Na arena, só o silêncio até o chefe se mexer.
+    if (this.room.boss) audio.setMusic();
+    else audio.setMusic('ambiente', ...(this.room.lamp ? (['candeeiro'] as const) : []));
     this.cameras.main.fadeIn(220, 11, 6, 8);
     this.hud.showBoss(null);
     if (name !== this.roomName) {
@@ -161,7 +170,12 @@ export class GameScene extends Phaser.Scene {
     boss.update(this.player, delta);
     if (!wasAlive) return;
     const { breaksPoise, hitStop } = this.progress.weapon;
-    if (boss.tryTakeHit(this.player, this.progress.damage)) this.impact(breaksPoise ? 0.007 : 0.003, hitStop);
+    if (boss.state !== 'intro' && this.player.state !== 'dead') audio.setMusic('chefe');
+    if (boss.tryTakeHit(this.player, this.progress.damage)) {
+      this.impact(breaksPoise ? 0.007 : 0.003, hitStop);
+      audio.play(breaksPoise ? 'acertoPesado' : 'acerto');
+      if (boss.phaseTwo) audio.setIntensity(1.06);
+    }
     if (boss.health === 0) {
       this.winBossFight();
       return;
@@ -175,6 +189,7 @@ export class GameScene extends Phaser.Scene {
     this.progress.doubleJump = true;
     this.gainSaudade(VAQUEIRO_REWARD);
     this.hud.showBoss(null);
+    audio.setMusic('ambiente');
     this.impact(0.015, 350);
     this.cameras.main.flash(500, 213, 236, 242);
     this.showBanner('Salto Duplo\nPule de novo no ar', 4000);
@@ -186,6 +201,7 @@ export class GameScene extends Phaser.Scene {
       host.update(this.player, delta);
       if (host.tryTakeHit(this.player, this.progress.damage, breaksPoise)) {
         this.impact(breaksPoise ? 0.007 : 0.003, hitStop);
+        audio.play(breaksPoise ? 'acertoPesado' : 'acerto');
         if (host.state === 'dead') {
           this.defeated.add(host.key);
           this.gainSaudade(HOST_REWARD);
@@ -255,10 +271,14 @@ export class GameScene extends Phaser.Scene {
     if (lamp) this.restAtLamp();
     else if (lever) {
       this.progress.shortcutOpen = true;
+      audio.play('portao');
       room.openGate();
       this.cameras.main.shake(400, 0.004);
       saveProgress(this.progress);
-    } else if (door && doorData) this.enterRoom(doorData.to, doorData.arrive);
+    } else if (door && doorData) {
+      audio.play('porta');
+      this.enterRoom(doorData.to, doorData.arrive);
+    }
   }
 
   private showHint(at: Point, text: string, above = 46): void {
@@ -273,6 +293,7 @@ export class GameScene extends Phaser.Scene {
     this.defeated.clear();
     saveProgress(this.progress);
     this.physics.pause();
+    audio.play('descanso');
     this.menu.open();
   }
 
@@ -295,6 +316,7 @@ export class GameScene extends Phaser.Scene {
 
   private gainSaudade(amount: number): void {
     this.progress.saudade += amount;
+    audio.play('saudade');
     this.floatText(`+${amount}`, 900);
     saveProgress(this.progress);
   }
@@ -349,6 +371,8 @@ export class GameScene extends Phaser.Scene {
       this.progress.dropSaudade(this.room.id, this.safeSpot.x, this.safeSpot.y);
       this.showStain();
       this.deathText.setVisible(true);
+      audio.setMusic();
+      audio.play('morte', { vary: 0 });
       saveProgress(this.progress);
     }
     this.deadTime += delta;

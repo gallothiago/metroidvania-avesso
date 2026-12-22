@@ -1,0 +1,195 @@
+import { drive, envelope, filter, hiss, pluck, reverb, tone, type Ctx } from './synth';
+
+export interface Track {
+  /** Duração exata da volta, para repetir sem emenda. */
+  seconds: number;
+  tail: number;
+  peak: number;
+  draw: (ctx: Ctx, out: AudioNode) => void;
+}
+
+export type TrackName = 'ambiente' | 'candeeiro' | 'chefe';
+
+/** Frequência a partir do número da nota (69 = lá de 440 Hz). */
+const note = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
+
+/** Vento grave do Sertão, com um assobio que vai e vem e um sino muito longe. */
+const ambiente: Track = {
+  seconds: 24,
+  tail: 6,
+  peak: 0.5,
+  draw: (ctx, out) => {
+    const room = reverb(ctx, out, 3, 0.8);
+    // Cada rajada começa enquanto a anterior ainda morre.
+    for (let i = 0; i < 8; i++) {
+      const at = i * 3;
+      const high = 1 + ((i * 5) % 4) * 0.22;
+      hiss(ctx, out, { at, duration: 5.6, volume: 0.5, type: 'lowpass', from: 620 * high, to: 380, q: 0.4, attack: 2.4 });
+      hiss(ctx, out, { at: at + 0.7, duration: 4.4, volume: 0.28 * high, from: 620 * high, to: 480, q: 14, attack: 1.9 });
+      // As oitavas de cima deixam o grave audível também em caixas pequenas.
+      const drone = i % 4 === 3 ? 43.7 : 41.2;
+      [0.03, 0.03, 0.018].forEach((volume, octave) => tone(ctx, out, { at, duration: 5.8, from: drone * 2 ** octave, volume, attack: 2.6 }));
+    }
+    for (const [at, f] of [[5, 311], [17.5, 277]]) {
+      tone(ctx, room, { at, duration: 4.5, from: f, to: f * 0.99, volume: 0.05, attack: 0.02 });
+      tone(ctx, room, { at, duration: 3, from: f * 2.41, volume: 0.02, attack: 0.02 });
+    }
+  },
+};
+
+/** Viola solitária do Candeeiro, no modo misturado da música nordestina. */
+const candeeiro: Track = {
+  seconds: 25.6,
+  tail: 4,
+  peak: 0.5,
+  draw: (ctx, out) => {
+    const beat = 0.8;
+    const room = reverb(ctx, out, 2.4, 0.7);
+    const play = (step: number, midi: number, volume: number, length = 2.6) => {
+      pluck(ctx, out, step * beat, note(midi), length, volume, 0.9965);
+      pluck(ctx, room, step * beat, note(midi), length, volume * 0.6, 0.9965);
+      // Cordas em pares: a segunda, uma oitava acima, chega um pouco depois.
+      pluck(ctx, out, step * beat + 0.012, note(midi + 12), length * 0.8, volume * 0.35, 0.995);
+    };
+    for (const [step, midi] of [[0, 40], [4, 40], [8, 45], [12, 40], [16, 38], [20, 45], [24, 47], [28, 40]]) play(step, midi, 0.42, 3.4);
+    const melody = [
+      [1, 64], [1.5, 66], [2, 67], [3.5, 66], [5, 64], [5.5, 62], [6, 59],
+      [9, 64], [9.5, 66], [10, 70], [11, 71], [13, 67], [13.5, 66], [14, 64],
+      [17, 66], [17.5, 67], [18, 69], [19.5, 66], [21, 64], [21.5, 61], [22, 62],
+      [25, 59], [25.5, 62], [26, 66], [27, 64], [29, 59], [30, 64],
+    ];
+    for (const [step, midi] of melody) play(step, midi, 0.34);
+  },
+};
+
+const BPM = 138;
+const STEP = 60 / BPM / 4;
+const BARS = 16;
+
+/**
+ * Tema do Vaqueiro: guitarra distorcida e bateria pesada sobre a batida do baião,
+ * com triângulo e uma rabeca. Escala de mi com quarta aumentada, tensa e nordestina.
+ */
+const chefe: Track = {
+  seconds: BARS * 16 * STEP,
+  tail: 2.5,
+  peak: 0.8,
+  draw: (ctx, out) => {
+    const mix = ctx.createDynamicsCompressor();
+    mix.threshold.value = -16;
+    mix.ratio.value = 4;
+    mix.attack.value = 0.004;
+    mix.release.value = 0.12;
+    mix.connect(out);
+    const room = reverb(ctx, mix, 1.5, 0.35);
+
+    // Duas guitarras, uma de cada lado.
+    const guitars = [-0.75, 0.75].map((pan) => {
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = pan;
+      panner.connect(mix);
+      const level = ctx.createGain();
+      level.gain.value = 0.3;
+      level.connect(panner);
+      const cabinet = filter(ctx, filter(ctx, filter(ctx, level, 'highpass', 95), 'lowpass', 5000, 0.9), 'peaking', 1700, 0.8, 7);
+      return drive(ctx, cabinet, 9);
+    });
+    const bassBus = drive(ctx, filter(ctx, mix, 'lowpass', 900), 2.2);
+
+    const guitar = (step: number, midi: number, steps: number, volume = 0.3) => {
+      guitars.forEach((bus, side) => {
+        for (const interval of [0, 7, 12]) {
+          const osc = ctx.createOscillator();
+          osc.type = 'sawtooth';
+          osc.frequency.value = note(midi + interval);
+          osc.detune.value = (side ? 7 : -7) + interval * 0.3;
+          const at = step * STEP + side * 0.006;
+          const length = steps * STEP;
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0, at);
+          gain.gain.linearRampToValueAtTime(volume, at + 0.004);
+          gain.gain.setValueAtTime(volume, at + length * 0.75);
+          gain.gain.linearRampToValueAtTime(0, at + length);
+          osc.connect(gain).connect(bus);
+          osc.start(at);
+          osc.stop(at + length + 0.01);
+        }
+      });
+    };
+    const bass = (step: number, midi: number, steps: number) =>
+      tone(ctx, bassBus, { at: step * STEP, duration: steps * STEP * 1.1, from: note(midi), volume: 0.5, type: 'sawtooth', attack: 0.005 });
+    const kick = (step: number, volume = 1) => {
+      tone(ctx, mix, { at: step * STEP, duration: 0.24, from: 165, to: 42, volume, attack: 0.002 });
+      hiss(ctx, mix, { at: step * STEP, duration: 0.02, volume: 0.35 * volume, from: 3200 });
+    };
+    const snare = (step: number, volume = 0.6) => {
+      for (const bus of [mix, room]) hiss(ctx, bus, { at: step * STEP, duration: 0.19, volume, type: 'highpass', from: 1300 });
+      tone(ctx, mix, { at: step * STEP, duration: 0.12, from: 230, to: 150, volume: volume * 0.8 });
+    };
+    const triangle = (step: number, open: boolean) => {
+      for (const f of [4210, 6330]) tone(ctx, mix, { at: step * STEP, duration: open ? 0.22 : 0.045, from: f, volume: open ? 0.05 : 0.028 });
+    };
+    const crash = (step: number) => {
+      hiss(ctx, mix, { at: step * STEP, duration: 1.7, volume: 0.28, type: 'highpass', from: 4200 });
+    };
+    const tom = (step: number, f: number) => tone(ctx, mix, { at: step * STEP, duration: 0.26, from: f, to: f * 0.5, volume: 0.8 });
+    const fiddle = (step: number, midi: number, steps: number) => {
+      for (const bus of [mix, room]) {
+        const voice = filter(ctx, bus, 'peaking', 1500, 1.5, 7);
+        for (const detune of [1, 1.004]) {
+          tone(ctx, voice, { at: step * STEP, duration: steps * STEP * 1.15, from: note(midi) * detune, volume: 0.11, type: 'sawtooth', attack: 0.03, lowpass: 4200, vibrato: { rate: 5.8, depth: note(midi) * 0.009 } });
+        }
+      }
+    };
+
+    // Uma nota de base por compasso, em quatro partes de quatro compassos.
+    const roots = [40, 40, 43, 46, 40, 40, 38, 37, 40, 40, 43, 46, 45, 43, 42, 47];
+    const melody: [number, number, number][] = [
+      [0, 71, 6], [6, 70, 2], [8, 71, 3], [11, 74, 5], [16, 76, 6], [22, 74, 2], [24, 73, 3], [27, 71, 5],
+      [32, 70, 3], [35, 71, 3], [38, 73, 2], [40, 74, 6], [46, 73, 2], [48, 71, 3], [51, 70, 3], [54, 67, 2], [56, 64, 8],
+    ];
+
+    roots.forEach((root, bar) => {
+      const start = bar * 16;
+      const part = Math.floor(bar / 4);
+      const bridge = part === 3;
+      // O balanço do baião: 3 + 3 + 2.
+      if (bridge) {
+        guitar(start, root, 10);
+        guitar(start + 11, root, 2);
+        guitar(start + 14, root + 1, 2);
+        bass(start, root - 12, 10);
+        bass(start + 11, root - 12, 5);
+      } else {
+        for (const half of [0, 8]) {
+          guitar(start + half, root, 2.6);
+          guitar(start + half + 3, root, 1);
+          guitar(start + half + 4, root, 1);
+          guitar(start + half + 6, half ? root + 6 : root + 3, 1.7);
+          bass(start + half, root - 12, 3);
+          bass(start + half + 3, root - 12, 3);
+          bass(start + half + 6, root - 12 + (half ? 6 : 3), 2);
+        }
+      }
+
+      const kicks = bridge ? [0, 3, 6, 11, 14] : part === 2 ? [0, 2, 3, 6, 8, 10, 11, 14] : [0, 3, 6, 8, 11, 14];
+      kicks.forEach((step) => kick(start + step));
+      (bridge ? [8] : [4, 12]).forEach((step) => snare(start + step));
+      for (let step = 0; step < 16; step++) triangle(start + step, step % 4 === 2);
+      if (bar % 4 === 0) crash(start);
+      if (bar === 15) [8, 9, 10, 11, 12, 13, 14, 15].forEach((step, i) => tom(start + step, 210 - i * 15));
+      else if (bar % 4 === 3) [13, 14, 15].forEach((step) => snare(start + step, 0.4));
+
+      if (bridge) {
+        // Sino rachado marcando os compassos finais.
+        const bell = envelope(ctx, room, start * STEP, 1.7, 0.5);
+        for (const f of [note(root + 24), note(root + 24) * 1.19, note(root + 24) * 2.7]) tone(ctx, bell, { at: start * STEP, duration: 1.7, from: f, volume: 0.3 });
+      }
+    });
+    for (const part of [1, 2]) {
+      for (const [step, midi, steps] of melody) fiddle(part * 64 + step, part === 2 ? midi + (step >= 32 ? 0 : 5) : midi, steps);
+    }
+  },
+};
+
+export const TRACKS: Record<TrackName, Track> = { ambiente, candeeiro, chefe };

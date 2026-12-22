@@ -1,3 +1,5 @@
+import type { EffectName } from '../audio/effects';
+
 export type WeaponId = 'espada' | 'machado' | 'lanca';
 
 export interface Weapon {
@@ -17,6 +19,7 @@ export interface Weapon {
   breaksPoise: boolean;
   /** Pausa no impacto, em milissegundos. */
   hitStop: number;
+  swingSound: EffectName;
   /** 'corte' gira a arma de cima para a frente; 'estocada' a empurra em linha reta. */
   motion: 'corte' | 'estocada';
   /** Como a arma fica na mão fora do golpe: posição em relação ao corpo e ângulo em radianos. */
@@ -41,6 +44,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
     scaling: { forca: 4, destreza: 4 },
     breaksPoise: false,
     hitStop: 60,
+    swingSound: 'golpeEspada',
     motion: 'corte',
     // Guarda baixa, com a ponta perto do chão.
     rest: { x: 5, y: 3, angle: 0.28 },
@@ -59,6 +63,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
     scaling: { forca: 12, destreza: 0 },
     breaksPoise: true,
     hitStop: 110,
+    swingSound: 'golpeMachado',
     motion: 'corte',
     // Apoiado no ombro.
     rest: { x: 5, y: 1, angle: -2.8 },
@@ -77,6 +82,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
     scaling: { forca: 0, destreza: 9 },
     breaksPoise: false,
     hitStop: 60,
+    swingSound: 'golpeLanca',
     motion: 'estocada',
     // Em pé ao lado do corpo, como um cajado.
     rest: { x: 6, y: 0, angle: -1.44 },

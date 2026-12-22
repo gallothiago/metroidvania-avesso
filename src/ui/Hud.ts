@@ -1,6 +1,8 @@
 import * as Phaser from 'phaser';
 import { FLASK } from '../art/characterArt';
+import { audio } from '../audio/engine';
 import { PLAYER, type Player } from '../entities/Player';
+import { SOUND_ICON } from '../input/Controls';
 import type { Progress } from '../systems/Progress';
 import { WEAPONS, WEAPON_ORDER } from '../systems/Weapons';
 
@@ -18,6 +20,7 @@ export class Hud {
   private readonly stamina: Bar;
   private readonly saudade: Phaser.GameObjects.Text;
   private readonly weapons: Phaser.GameObjects.Text[];
+  private readonly soundIcon: Phaser.GameObjects.Graphics;
   private readonly flasks: Phaser.GameObjects.Image[];
   private readonly bossParts: Phaser.GameObjects.GameObject[];
   private readonly bossFill: Phaser.GameObjects.Rectangle;
@@ -34,6 +37,8 @@ export class Hud {
       .setOrigin(1, 0.5)
       .setScrollFactor(0)
       .setDepth(91);
+    this.soundIcon = scene.add.graphics().setScrollFactor(0).setDepth(91);
+    this.drawSoundIcon();
     this.weapons = WEAPON_ORDER.map(() =>
       scene.add.text(0, 44, '', { fontFamily: 'monospace', fontSize: '10px' }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(91),
     );
@@ -48,6 +53,27 @@ export class Hud {
     this.bossFill = scene.add.rectangle(60, 67, 200, 4, 0x9c2a26).setOrigin(0);
     this.bossParts = [bossName, bossBack, this.bossFill];
     for (const part of [bossName, bossBack, this.bossFill]) part.setScrollFactor(0).setDepth(91).setVisible(false);
+  }
+
+  /** Alto-falante com ondas, ou riscado quando está mudo. */
+  drawSoundIcon(): void {
+    const { x, y } = SOUND_ICON;
+    const g = this.soundIcon.clear().fillStyle(audio.muted ? 0x7d7362 : 0xa59c94);
+    g.fillRect(x - 6, y - 1, 3, 3);
+    g.fillRect(x - 3, y - 2, 1, 5);
+    g.fillRect(x - 2, y - 3, 1, 7);
+    g.fillRect(x - 1, y - 4, 1, 9);
+    if (audio.muted) {
+      g.fillStyle(0x9c2a26);
+      for (let i = 0; i < 5; i++) {
+        g.fillRect(x + 2 + i, y - 2 + i, 1, 1);
+        g.fillRect(x + 6 - i, y - 2 + i, 1, 1);
+      }
+      return;
+    }
+    g.fillRect(x + 2, y - 1, 1, 3);
+    g.fillRect(x + 4, y - 3, 1, 7);
+    g.fillRect(x + 6, y - 4, 1, 9);
   }
 
   /** Nome e vida do chefe, ou null fora da luta. */

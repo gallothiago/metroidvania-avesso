@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { INTOCADO, PlayerFrames, SLASH } from '../art/characterArt';
+import { audio } from '../audio/engine';
 import type { CombatAction, Controls } from '../input/Controls';
 import type { Progress } from '../systems/Progress';
 import { WEAPON_ORDER, type WeaponId } from '../systems/Weapons';
@@ -42,6 +43,9 @@ export class Player {
   private regenDelay = 0;
   private airJumpUsed = false;
   private drank = false;
+  private wasOnGround = true;
+  private stepTime = 0;
+  private soundedSwing = 0;
   /** Troca pedida no meio de um golpe, feita assim que ele termina. */
   private pendingWeapon: WeaponId | null = null;
   private buffered: { action: CombatAction; left: number } | null = null;
@@ -85,13 +89,18 @@ export class Player {
     this.updateBuffer(controls, delta);
     this.updateWeaponChoice(controls);
     this.updateStamina(delta);
+    this.updateFootsteps(delta);
 
     switch (this.state) {
       case 'free':
         this.updateFree(controls);
         break;
       case 'attack': {
-        const { windup, active, recovery } = this.progress.weapon;
+        const { windup, active, recovery, swingSound } = this.progress.weapon;
+        if (this.stateTime >= windup && this.soundedSwing !== this.swingId) {
+          this.soundedSwing = this.swingId;
+          audio.play(swingSound);
+        }
         if (this.body.blocked.down) this.body.setVelocityX(0);
         if (this.stateTime >= windup + active + recovery) this.setState('free');
         break;
@@ -122,6 +131,7 @@ export class Player {
     this.body.setVelocity(away * PLAYER.hurt.knockback, -90);
     this.invulnerable = PLAYER.hurt.invulnerable;
     this.setState(this.health === 0 ? 'dead' : 'hurt');
+    audio.play('ferido');
     return true;
   }
 
@@ -132,6 +142,7 @@ export class Player {
     this.buffered = null;
     this.invulnerable = PLAYER.hurt.invulnerable;
     this.setState(this.health === 0 ? 'dead' : 'hurt');
+    audio.play('ferido');
   }
 
   rest(): void {
@@ -146,6 +157,7 @@ export class Player {
     this.buffered = null;
     this.invulnerable = 0;
     this.facing = 1;
+    this.wasOnGround = true;
     this.setState('free');
     this.draw();
   }
@@ -166,11 +178,13 @@ export class Player {
     if (action === 'jump' && onGround) {
       this.buffered = null;
       this.body.setVelocityY(-PLAYER.jumpSpeed);
+      audio.play('pulo');
     } else if (action === 'jump' && this.progress.doubleJump && !this.airJumpUsed) {
       this.buffered = null;
       this.airJumpUsed = true;
       this.body.setVelocityY(-PLAYER.airJumpSpeed);
       this.puff();
+      audio.play('puloDuplo');
     } else if (action === 'attack' && this.stamina > 0) {
       this.spend(this.progress.weapon.stamina);
       this.swingId++;
@@ -179,10 +193,12 @@ export class Player {
       this.spend(PLAYER.dodge.stamina);
       this.invulnerable = Math.max(this.invulnerable, PLAYER.dodge.invulnerable);
       this.setState('dodge');
+      audio.play('esquiva');
     } else if (action === 'flask' && onGround && this.flasks > 0 && this.health < this.progress.maxHealth) {
       this.buffered = null;
       this.drank = false;
       this.setState('drink');
+      audio.play('gole');
     }
   }
 
@@ -194,6 +210,7 @@ export class Player {
       this.flasks--;
       this.healed = Math.min(heal, this.progress.maxHealth - this.health);
       this.health += this.healed;
+      audio.play('cura');
     }
     if (this.stateTime >= duration) this.setState('free');
   }
@@ -210,6 +227,7 @@ export class Player {
       if (pressed.has(action) && weapons.includes(WEAPON_ORDER[i])) this.pendingWeapon = WEAPON_ORDER[i];
     });
     if (this.pendingWeapon && this.state !== 'attack') {
+      if (this.pendingWeapon !== equipped) audio.play('arma');
       this.progress.equip(this.pendingWeapon);
       this.pendingWeapon = null;
       this.refreshWeapon();
@@ -227,6 +245,18 @@ export class Player {
     if (this.buffered && (this.buffered.left -= delta) <= 0) this.buffered = null;
     for (const action of ['jump', 'attack', 'dodge', 'flask'] as const) {
       if (controls.pressed.has(action)) this.buffered = { action, left: PLAYER.inputBuffer };
+    }
+  }
+
+  private updateFootsteps(delta: number): void {
+    const onGround = this.body.blocked.down;
+    if (onGround && !this.wasOnGround && this.state !== 'dead') audio.play('queda');
+    this.wasOnGround = onGround;
+    this.stepTime += delta;
+    if (this.state !== 'free' || !onGround || this.body.velocity.x === 0) this.stepTime = 160;
+    else if (this.stepTime >= 240) {
+      this.stepTime = 0;
+      audio.play('passo', { vary: 0.2 });
     }
   }
 

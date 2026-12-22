@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { audio } from '../audio/engine';
 import type { Controls } from '../input/Controls';
 import type { Attribute, Progress } from '../systems/Progress';
 import { WEAPONS } from '../systems/Weapons';
@@ -90,6 +91,7 @@ export class LampMenu {
     } else {
       const step = Number(controls.pressed.has('down')) - Number(controls.pressed.has('up'));
       this.selected = Phaser.Math.Wrap(this.selected + step, 0, ROWS.length);
+      if (step !== 0) audio.play('menu');
     }
 
     let leveled = false;
@@ -105,6 +107,7 @@ export class LampMenu {
         this.confirmingRestart = true;
       } else {
         leveled = this.progress.levelUp(action);
+        audio.play(leveled ? 'nivel' : 'negado');
       }
     }
     this.draw();

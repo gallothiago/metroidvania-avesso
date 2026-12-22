@@ -1,0 +1,172 @@
+import { drive, filter, hiss, pluck, reverb, tone, type Ctx } from './synth';
+
+interface Effect {
+  seconds: number;
+  /** Volume máximo, de 0 a 1. */
+  peak: number;
+  draw: (ctx: Ctx, out: AudioNode) => void;
+}
+
+/** Voz de criatura: rosnado grave, distorcido, que desliza de um tom a outro. */
+function growl(ctx: Ctx, out: AudioNode, at: number, duration: number, from: number, to: number, roughness: number): void {
+  const throat = drive(ctx, filter(ctx, out, 'lowpass', 1500), 4);
+  const mouth = filter(ctx, throat, 'peaking', 520, 2, 9);
+  for (const detune of [1, 1.013, 0.502]) {
+    tone(ctx, mouth, { at, duration, from: from * detune, to: to * detune, volume: 0.3, type: 'sawtooth', attack: duration * 0.25, vibrato: { rate: roughness, depth: from * 0.16 } });
+  }
+  hiss(ctx, mouth, { at, duration, volume: 0.25, from: 700, to: 350, q: 0.8, attack: duration * 0.3 });
+}
+
+const thud = (ctx: Ctx, out: AudioNode, at: number, from: number, volume: number, duration = 0.2) =>
+  tone(ctx, out, { at, duration, from, to: from * 0.35, volume });
+
+const EFFECTS_DATA = {
+  // Jogador
+  passo: { seconds: 0.12, peak: 0.16, draw: (c, o) => {
+    hiss(c, o, { duration: 0.07, volume: 0.5, from: 1400, to: 500, q: 0.6 });
+    thud(c, o, 0, 110, 0.5, 0.07);
+  } },
+  pulo: { seconds: 0.22, peak: 0.2, draw: (c, o) => hiss(c, o, { duration: 0.2, volume: 0.5, from: 500, to: 1500, attack: 0.03 }) },
+  puloDuplo: { seconds: 0.5, peak: 0.3, draw: (c, o) => {
+    hiss(c, o, { duration: 0.32, volume: 0.4, from: 700, to: 3200, attack: 0.03 });
+    tone(c, o, { duration: 0.45, from: 330, to: 660, volume: 0.25, type: 'triangle', attack: 0.02 });
+  } },
+  queda: { seconds: 0.2, peak: 0.28, draw: (c, o) => {
+    thud(c, o, 0, 130, 0.8, 0.14);
+    hiss(c, o, { duration: 0.16, volume: 0.35, from: 900, to: 300 });
+  } },
+  esquiva: { seconds: 0.4, peak: 0.3, draw: (c, o) => {
+    hiss(c, o, { duration: 0.34, volume: 0.6, from: 380, to: 1300, q: 0.8, attack: 0.08 });
+    thud(c, o, 0.2, 100, 0.35, 0.12);
+  } },
+  golpeEspada: { seconds: 0.24, peak: 0.34, draw: (c, o) => {
+    hiss(c, o, { duration: 0.17, volume: 0.6, from: 1300, to: 4200, q: 1.8, attack: 0.05 });
+    tone(c, o, { at: 0.03, duration: 0.18, from: 2900, to: 2500, volume: 0.035 });
+  } },
+  golpeMachado: { seconds: 0.42, peak: 0.46, draw: (c, o) => {
+    hiss(c, o, { duration: 0.32, volume: 0.8, from: 260, to: 1100, q: 1.4, attack: 0.1 });
+    tone(c, o, { duration: 0.3, from: 75, to: 140, volume: 0.4, attack: 0.12 });
+  } },
+  golpeLanca: { seconds: 0.22, peak: 0.32, draw: (c, o) => hiss(c, o, { duration: 0.17, volume: 0.6, from: 2400, to: 5200, q: 2.6, attack: 0.03 }) },
+  acerto: { seconds: 0.3, peak: 0.55, draw: (c, o) => {
+    hiss(c, o, { duration: 0.06, volume: 0.9, from: 2600, to: 900, q: 0.7 });
+    hiss(c, o, { at: 0.02, duration: 0.18, volume: 0.45, from: 700, to: 220, q: 1.2 });
+    thud(c, o, 0, 190, 0.9, 0.16);
+  } },
+  acertoPesado: { seconds: 0.5, peak: 0.75, draw: (c, o) => {
+    hiss(c, o, { duration: 0.08, volume: 1, from: 1900, to: 500, q: 0.6 });
+    for (let i = 0; i < 4; i++) hiss(c, o, { at: 0.02 + i * 0.022, duration: 0.035, volume: 0.6, from: 1600 - i * 250, q: 3 });
+    thud(c, o, 0, 130, 1, 0.38);
+  } },
+  ferido: { seconds: 0.45, peak: 0.6, draw: (c, o) => {
+    thud(c, o, 0, 220, 0.9, 0.2);
+    hiss(c, o, { duration: 0.12, volume: 0.6, from: 1500, to: 400 });
+    growl(c, o, 0.03, 0.32, 210, 120, 26);
+  } },
+  morte: { seconds: 3.4, peak: 0.7, draw: (c, o) => {
+    const room = reverb(c, o, 2.4, 0.9);
+    // Sino rachado.
+    [55, 110, 131, 164, 233, 311].forEach((f, i) => {
+      for (const out of [o, room]) tone(c, out, { duration: 3 - i * 0.3, from: f, to: f * 0.985, volume: 0.32 / (i + 1), attack: 0.006 });
+    });
+    hiss(c, room, { duration: 1.6, volume: 0.25, from: 900, to: 120, attack: 0.3 });
+  } },
+  gole: { seconds: 0.62, peak: 0.28, draw: (c, o) => {
+    for (let i = 0; i < 3; i++) tone(c, o, { at: 0.12 + i * 0.16, duration: 0.09, from: 240 + i * 30, to: 480 + i * 40, volume: 0.5, attack: 0.02 });
+    hiss(c, o, { duration: 0.08, volume: 0.2, from: 3200, q: 4 });
+  } },
+  cura: { seconds: 1.4, peak: 0.42, draw: (c, o) => {
+    const room = reverb(c, o, 1.2, 0.6);
+    for (let i = 0; i < 9; i++) tone(c, o, { at: i * 0.014, duration: 0.08 + i * 0.01, from: 3000 + ((i * 7919) % 3600), volume: 0.12 });
+    hiss(c, o, { duration: 0.09, volume: 0.4, type: 'highpass', from: 3800 });
+    [330, 415, 494, 659].forEach((f, i) => tone(c, room, { at: 0.05 + i * 0.06, duration: 1, from: f, volume: 0.28, type: 'triangle', attack: 0.04 }));
+  } },
+  saudade: { seconds: 1.3, peak: 0.3, draw: (c, o) => {
+    const room = reverb(c, o, 1.1, 0.8);
+    [494, 587, 740].forEach((f, i) => {
+      tone(c, o, { at: i * 0.08, duration: 0.6, from: f, to: f * 0.99, volume: 0.25, attack: 0.03 });
+      tone(c, room, { at: i * 0.08, duration: 0.8, from: f * 2, volume: 0.1, attack: 0.05 });
+    });
+  } },
+  // Candeeiro e menus
+  descanso: { seconds: 2.6, peak: 0.4, draw: (c, o) => {
+    const room = reverb(c, o, 1.8, 0.7);
+    hiss(c, o, { duration: 0.5, volume: 0.35, from: 300, to: 1100, attack: 0.15 });
+    [165, 247, 330, 415].forEach((f, i) => {
+      pluck(c, o, 0.1 + i * 0.13, f, 2, 0.4);
+      pluck(c, room, 0.1 + i * 0.13, f, 2, 0.3);
+    });
+  } },
+  nivel: { seconds: 2, peak: 0.45, draw: (c, o) => {
+    const room = reverb(c, o, 1.6, 0.7);
+    [165, 208, 247, 330, 494].forEach((f, i) => {
+      tone(c, room, { at: i * 0.07, duration: 1.4, from: f, volume: 0.25, type: 'triangle', attack: 0.05 });
+      pluck(c, o, i * 0.07, f * 2, 1.2, 0.3);
+    });
+  } },
+  menu: { seconds: 0.08, peak: 0.14, draw: (c, o) => pluck(c, o, 0, 520, 0.07, 0.6) },
+  negado: { seconds: 0.2, peak: 0.24, draw: (c, o) => tone(c, o, { duration: 0.17, from: 120, to: 90, volume: 0.6, type: 'square', lowpass: 600 }) },
+  portao: { seconds: 1.3, peak: 0.55, draw: (c, o) => {
+    for (let i = 0; i < 9; i++) {
+      tone(c, o, { at: i * 0.075, duration: 0.09, from: 310 + (i % 3) * 47, volume: 0.22, type: 'square', lowpass: 1700 });
+      hiss(c, o, { at: i * 0.075, duration: 0.06, volume: 0.3, from: 2100, q: 3 });
+    }
+    thud(c, o, 0.74, 95, 1, 0.45);
+    hiss(c, o, { at: 0.74, duration: 0.3, volume: 0.5, from: 900, to: 200 });
+  } },
+  porta: { seconds: 1.4, peak: 0.5, draw: (c, o) => {
+    const room = reverb(c, o, 1.2, 0.8);
+    tone(c, o, { duration: 0.6, from: 95, to: 150, volume: 0.3, type: 'sawtooth', lowpass: 700, attack: 0.15, vibrato: { rate: 13, depth: 12 } });
+    thud(c, room, 0.55, 85, 1, 0.5);
+  } },
+  arma: { seconds: 0.25, peak: 0.24, draw: (c, o) => {
+    hiss(c, o, { duration: 0.12, volume: 0.4, from: 1200, to: 3400, q: 1.5, attack: 0.04 });
+    tone(c, o, { at: 0.08, duration: 0.14, from: 1870, volume: 0.1 });
+    tone(c, o, { at: 0.08, duration: 0.1, from: 2790, volume: 0.06 });
+  } },
+  // Hospedeiro
+  avisoHospedeiro: { seconds: 0.62, peak: 0.42, draw: (c, o) => growl(c, o, 0, 0.58, 90, 240, 31) },
+  garra: { seconds: 0.26, peak: 0.42, draw: (c, o) => {
+    for (let i = 0; i < 3; i++) hiss(c, o, { at: i * 0.022, duration: 0.15, volume: 0.5, from: 900 + i * 300, to: 3000, q: 2, attack: 0.03 });
+  } },
+  morteHospedeiro: { seconds: 1.3, peak: 0.5, draw: (c, o) => {
+    const room = reverb(c, o, 1, 0.6);
+    growl(c, o, 0, 0.9, 260, 62, 22);
+    hiss(c, room, { at: 0.3, duration: 0.8, volume: 0.35, from: 2600, to: 500, attack: 0.2 });
+  } },
+  // Vaqueiro
+  casco: { seconds: 0.22, peak: 0.42, draw: (c, o) => {
+    thud(c, o, 0, 120, 1, 0.16);
+    hiss(c, o, { duration: 0.05, volume: 0.5, from: 1100, q: 1.4 });
+  } },
+  bufada: { seconds: 1, peak: 0.62, draw: (c, o) => {
+    hiss(c, o, { duration: 0.35, volume: 0.7, from: 1300, to: 500, q: 0.9, attack: 0.05 });
+    growl(c, o, 0.1, 0.8, 62, 98, 17);
+  } },
+  laco: { seconds: 0.62, peak: 0.36, draw: (c, o) => {
+    for (let i = 0; i < 3; i++) hiss(c, o, { at: i * 0.19, duration: 0.2, volume: 0.5, from: 500, to: 1600, q: 2.5, attack: 0.09 });
+  } },
+  estalo: { seconds: 0.5, peak: 0.75, draw: (c, o) => {
+    const room = reverb(c, o, 0.5, 0.5);
+    hiss(c, o, { duration: 0.05, volume: 1, type: 'highpass', from: 2200, attack: 0.001 });
+    hiss(c, room, { duration: 0.07, volume: 0.8, from: 3000, attack: 0.001 });
+  } },
+  pisada: { seconds: 0.9, peak: 0.85, draw: (c, o) => {
+    thud(c, o, 0, 105, 1.2, 0.6);
+    hiss(c, o, { duration: 0.5, volume: 0.6, from: 700, to: 130, q: 0.5 });
+  } },
+  parede: { seconds: 1.1, peak: 0.85, draw: (c, o) => {
+    thud(c, o, 0, 90, 1.2, 0.7);
+    for (let i = 0; i < 7; i++) hiss(c, o, { at: i * 0.045 + (i % 2) * 0.02, duration: 0.12, volume: 0.6 / (1 + i * 0.4), from: 1100 - i * 110, q: 1.2 });
+  } },
+  morteVaqueiro: { seconds: 4, peak: 0.85, draw: (c, o) => {
+    const room = reverb(c, o, 2.6, 0.9);
+    growl(c, o, 0, 2.2, 150, 34, 14);
+    growl(c, room, 0.2, 2.4, 225, 40, 19);
+    thud(c, o, 1.7, 80, 1.1, 0.9);
+    hiss(c, room, { at: 1.2, duration: 2.4, volume: 0.4, from: 5000, to: 400, attack: 0.6 });
+  } },
+} satisfies Record<string, Effect>;
+
+export type EffectName = keyof typeof EFFECTS_DATA;
+export const EFFECTS: Record<EffectName, Effect> = EFFECTS_DATA;

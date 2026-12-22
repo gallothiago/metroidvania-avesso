@@ -1,12 +1,19 @@
 import * as Phaser from 'phaser';
 
 export type CombatAction = 'jump' | 'attack' | 'dodge' | 'flask';
-export type Action = CombatAction | 'swap' | 'weapon1' | 'weapon2' | 'weapon3' | 'interact' | 'confirm' | 'up' | 'down';
+export type Action = CombatAction | 'swap' | 'weapon1' | 'weapon2' | 'weapon3' | 'mute' | 'interact' | 'confirm' | 'up' | 'down';
 type Button = CombatAction | 'swap' | 'interact' | 'left' | 'right';
 
 const DEADZONE = 0.3;
 const BUTTON_RADIUS = 21;
-const ACTIONS: Action[] = ['jump', 'attack', 'dodge', 'flask', 'swap', 'weapon1', 'weapon2', 'weapon3', 'interact', 'confirm', 'up', 'down'];
+const ACTIONS: Action[] = ['jump', 'attack', 'dodge', 'flask', 'swap', 'weapon1', 'weapon2', 'weapon3', 'mute', 'interact', 'confirm', 'up', 'down'];
+
+/** Canto do ícone de som, no alto à direita. */
+export const SOUND_ICON = { x: 306, y: 32, reach: 13 };
+
+function isOverSoundIcon({ x, y }: { x: number; y: number }): boolean {
+  return Math.abs(x - SOUND_ICON.x) <= SOUND_ICON.reach && Math.abs(y - SOUND_ICON.y) <= SOUND_ICON.reach;
+}
 
 interface TouchButton {
   button: Button;
@@ -27,7 +34,7 @@ export class Controls {
   private readonly touchButtons: TouchButton[] = [];
 
   constructor(private readonly scene: Phaser.Scene) {
-    this.keys = scene.input.keyboard!.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S,SPACE,ENTER,J,K,E,Q,F,SHIFT,ONE,TWO,THREE') as Record<
+    this.keys = scene.input.keyboard!.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S,SPACE,ENTER,J,K,E,Q,F,M,SHIFT,ONE,TWO,THREE') as Record<
       string,
       Phaser.Input.Keyboard.Key
     >;
@@ -72,6 +79,7 @@ export class Controls {
       weapon1: k.ONE.isDown,
       weapon2: k.TWO.isDown,
       weapon3: k.THREE.isDown,
+      mute: k.M.isDown || this.scene.input.manager.pointers.some((p) => p.isDown && isOverSoundIcon(p)),
       swap: k.Q.isDown || !!pad?.R1 || this.touching('swap'),
       interact: k.E.isDown || !!pad?.Y || this.touching('interact'),
       confirm: k.SPACE.isDown || k.ENTER.isDown || k.J.isDown || !!pad?.A,
@@ -89,7 +97,7 @@ export class Controls {
 
   private mouseAttack(): boolean {
     const mouse = this.scene.input.mousePointer;
-    return mouse.leftButtonDown() && !mouse.wasTouch && !this.touchButtons.some((b) => this.isOver(mouse, b));
+    return mouse.leftButtonDown() && !mouse.wasTouch && !isOverSoundIcon(mouse) && !this.touchButtons.some((b) => this.isOver(mouse, b));
   }
 
   private addTouchButton(button: Button, x: number, y: number, label: string): void {

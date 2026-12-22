@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { Frames, VAQUEIRO } from '../art/vaqueiroArt';
+import { audio } from '../audio/engine';
 import { bodyArea } from './geometry';
 import type { Player } from './Player';
 
@@ -42,6 +43,7 @@ export class Vaqueiro {
   private stunTime = 0;
   private recoveryTime = 0;
   private flash = 0;
+  private hoofTime = 0;
   private lastSwingId = 0;
   private landedHit = false;
   private readonly waves: Wave[] = [];
@@ -68,7 +70,7 @@ export class Vaqueiro {
     return this.sprite.body as Phaser.Physics.Arcade.Body;
   }
 
-  private get phaseTwo(): boolean {
+  get phaseTwo(): boolean {
     return this.health <= BOSS.maxHealth / 2;
   }
 
@@ -104,7 +106,7 @@ export class Vaqueiro {
         if (this.chargesLeft > 0) {
           this.facing = Math.sign(dx) || this.facing;
           this.landedHit = false;
-          this.setState('windup');
+          this.warn();
         } else this.setState('walk');
         break;
       case 'whip':
@@ -117,6 +119,7 @@ export class Vaqueiro {
         this.body.setVelocityX(0);
         break;
     }
+    this.updateHooves(delta);
     this.updateWaves(delta);
     this.draw();
   }
@@ -153,6 +156,7 @@ export class Vaqueiro {
     if (this.health === 0) {
       this.setState('dead');
       this.clearWaves();
+      audio.play('morteVaqueiro', { vary: 0 });
       this.scene.tweens.add({ targets: this.sprite, alpha: 0, delay: 500, duration: 1400 });
     }
     return true;
@@ -171,14 +175,30 @@ export class Vaqueiro {
     this.attack = this.lastAttack = Phaser.Utils.Array.GetRandom(fresh.length > 0 ? fresh : options);
     this.chargesLeft = this.attack === 'charge' ? (this.phaseTwo ? 2 : 1) : 0;
     this.landedHit = false;
+    this.warn();
+  }
+
+  private warn(): void {
     this.setState('windup');
+    audio.play(this.attack === 'whip' ? 'laco' : 'bufada', { x: this.sprite.x });
+  }
+
+  private updateHooves(delta: number): void {
+    const moving = this.body.velocity.x !== 0 && (this.state === 'walk' || this.state === 'charge');
+    this.hoofTime += delta;
+    if (!moving || this.hoofTime < (this.state === 'charge' ? 115 : 280)) return;
+    this.hoofTime = 0;
+    audio.play('casco', { x: this.sprite.x, volume: this.state === 'charge' ? 1 : 0.5, vary: 0.15 });
   }
 
   private strike(): void {
     if (this.attack === 'stomp') {
       this.stomp();
       this.recover(BOSS.stomp.recovery);
-    } else this.setState(this.attack);
+    } else {
+      this.setState(this.attack);
+      if (this.attack === 'whip') audio.play('estalo', { x: this.sprite.x });
+    }
   }
 
   private stomp(): void {
@@ -191,6 +211,7 @@ export class Vaqueiro {
       this.waves.push({ shape, direction });
     }
     this.scene.cameras.main.shake(160, 0.008);
+    audio.play('pisada', { x: this.sprite.x });
   }
 
   private hitWall(): void {
@@ -198,6 +219,7 @@ export class Vaqueiro {
     const { stun, stunBetween } = BOSS.charge;
     this.stunTime = this.chargesLeft > 0 ? stunBetween : stun;
     this.scene.cameras.main.shake(200, 0.012);
+    audio.play('parede', { x: this.sprite.x });
     this.setState('stun');
   }
 

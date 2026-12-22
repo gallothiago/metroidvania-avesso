@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { HOSPEDEIRO, HostFrames, SLASH } from '../art/characterArt';
+import { audio } from '../audio/engine';
 import { bodyArea } from './geometry';
 import type { Player } from './Player';
 
@@ -81,6 +82,7 @@ export class Host {
           if (dy < 24) {
             this.windup = Phaser.Utils.Array.GetRandom(HOST.windups);
             this.setState('windup');
+            audio.play('avisoHospedeiro', { x: this.sprite.x, vary: 0.12 });
           }
         } else {
           this.facing = Math.sign(dx);
@@ -92,6 +94,7 @@ export class Host {
         if (this.stateTime >= this.windup) {
           this.landedHit = false;
           this.setState('attack');
+          audio.play('garra', { x: this.sprite.x });
         }
         break;
       case 'attack':
@@ -135,6 +138,7 @@ export class Host {
     this.flash = 90;
     if (this.health === 0) {
       this.setState('dead');
+      audio.play('morteHospedeiro', { x: this.sprite.x, vary: 0.12 });
     } else if (breaksPoise || (this.state !== 'windup' && this.state !== 'attack')) {
       // Quem já começou a atacar só é interrompido por armas pesadas.
       this.body.setVelocityX(player.facing * HOST.hurt.knockback);

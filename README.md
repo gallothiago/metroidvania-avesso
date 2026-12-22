@@ -25,6 +25,7 @@ O terminal mostra um endereço "Network": abra-o no celular, na mesma rede Wi-Fi
 | Esquivar | K ou Shift           | B / Círculo                   | Botão `»`      |
 | Trocar de arma | Q, ou 1, 2 e 3  | RB / R1                       | Botão `⇄`      |
 | Frasco de Luz | F                | LB / L1                       | Botão `+`      |
+| Som ligado ou mudo | M ou clique no ícone  | Não tem                       | Ícone no alto  |
 | Descansar ou abrir | E, perto do Candeeiro ou da alavanca | Y / Triângulo               | Botão `☼`      |
 
 ## Combate
@@ -76,6 +77,7 @@ Os números ficam em `PLAYER` (`src/entities/Player.ts`), `HOST` (`src/entities/
 - `src/main.ts`: configuração do jogo (resolução base de 320x180)
 - `src/input/Controls.ts`: teclado, controle e toque numa única leitura
 - `src/entities/`: jogador e inimigos
+- `src/audio/`: efeitos e músicas originais, criados por código ao abrir o jogo
 - `src/art/`: pixel art desenhada por código
 - `src/world/`: salas, céu, luz e escuridão
 - `src/systems/`: Saudade, níveis, armas e salvamento
