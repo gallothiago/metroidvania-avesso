@@ -3,7 +3,8 @@ import { TRACKS, type TrackName } from './music';
 import { render } from './synth';
 
 const MUTE_KEY = 'metroidvania-avesso:mudo';
-const VOLUME = { effects: 0.9, ambiente: 0.4, rio: 0.42, orla: 0.42, candeeiro: 0.42, chefe: 0.5 };
+const VOLUME = { effects: 0.9, ambiente: 0.4, rio: 0.42, orla: 0.42, candeeiro: 0.42, chefe: 0.5, carranca: 0.5 };
+const BOSS_TRACKS: TrackName[] = ['chefe', 'carranca'];
 /** Distância, em pixels, em que um som do cenário já quase não se ouve. */
 const HEARING = 260;
 
@@ -84,8 +85,9 @@ class AudioEngine {
 
   /** Acelera a música do chefe na segunda fase. */
   setIntensity(rate: number): void {
-    const track = this.playing.get('chefe');
-    if (track && this.ctx) track.source.playbackRate.setTargetAtTime(rate, this.ctx.currentTime, 0.4);
+    for (const name of BOSS_TRACKS) {
+      if (this.ctx) this.playing.get(name)?.source.playbackRate.setTargetAtTime(rate, this.ctx.currentTime, 0.4);
+    }
   }
 
   toggleMute(): void {
@@ -115,7 +117,7 @@ class AudioEngine {
       source.loop = true;
       const gain = ctx.createGain();
       gain.gain.value = 0;
-      gain.gain.setTargetAtTime(VOLUME[name], ctx.currentTime, name === 'chefe' ? 0.05 : 1.2);
+      gain.gain.setTargetAtTime(VOLUME[name], ctx.currentTime, BOSS_TRACKS.includes(name) ? 0.05 : 1.2);
       source.connect(gain).connect(master);
       source.start();
       this.playing.set(name, { source, gain });

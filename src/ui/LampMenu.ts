@@ -13,7 +13,7 @@ const ROWS: { action: Action; label: string }[] = [
   { action: 'destreza', label: 'Destreza' },
   { action: 'levantar', label: 'Levantar' },
   { action: 'viajar', label: 'Viajar' },
-  { action: 'chefe', label: 'Enfrentar o Vaqueiro de novo' },
+  { action: 'chefe', label: 'Enfrentar um chefe de novo' },
 ];
 const ROW_TOP = 57;
 const ROW_HEIGHT = 20;
@@ -116,11 +116,11 @@ export class LampMenu {
 
   /** Só dá para repetir um chefe já vencido. */
   private isAvailable(row: number): boolean {
-    return ROWS[row].action !== 'chefe' || this.progress.vaqueiroDefeated;
+    return ROWS[row].action !== 'chefe' || this.progress.defeatedBosses.length > 0;
   }
 
   private layout(): void {
-    const height = this.progress.vaqueiroDefeated ? TIGHT_ROW_HEIGHT : ROW_HEIGHT;
+    const height = this.progress.defeatedBosses.length > 0 ? TIGHT_ROW_HEIGHT : ROW_HEIGHT;
     let y = ROW_TOP;
     this.rows.forEach((row, i) => {
       const visible = this.isAvailable(i);

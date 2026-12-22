@@ -34,11 +34,15 @@ export function loadProgress(): Progress {
     progress.shortcutOpen = data.shortcutOpen;
     progress.stain = data.stain;
     // Campos que não existiam nos primeiros salvamentos.
-    progress.vaqueiroDefeated = data.vaqueiroDefeated ?? false;
+    progress.defeatedBosses.push(...(data.defeatedBosses ?? (data.vaqueiroDefeated ? ['vaqueiro'] : [])));
     progress.doubleJump = data.doubleJump ?? false;
     progress.lampRoom = data.lampRoom ?? 'pouso';
     progress.memories.push(...(data.memories ?? []));
     progress.lamps.push(...(data.lamps ?? [progress.lampRoom]).filter((room: RoomId) => !progress.lamps.includes(room)));
+    progress.dive = data.dive ?? false;
+    progress.hasMap = data.hasMap ?? false;
+    progress.maps.push(...(data.maps ?? []));
+    progress.visited.push(...(data.visited ?? progress.lamps));
     progress.fragments = data.fragments ?? 0;
     Object.assign(progress.weaponLevels, data.weaponLevels);
     progress.amulets.push(...(data.amulets ?? []));

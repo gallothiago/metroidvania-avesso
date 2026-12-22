@@ -35,6 +35,7 @@ export interface CharacterActions {
   equipWeapon(id: (typeof WEAPON_ORDER)[number]): void;
   /** Vida e fôlego máximos podem mudar com os amuletos. */
   changed(): void;
+  openMap(): void;
   quit(): void;
 }
 
@@ -43,6 +44,8 @@ export class CharacterMenu {
   isOpen = false;
   private tab = 0;
   private selected = 0;
+  /** Primeira linha à vista, quando a lista não cabe inteira. */
+  private top = 0;
   private rows: Row[] = [];
   private readonly layer: Phaser.GameObjects.Container;
   private readonly tabs: { box: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }[];
@@ -112,7 +115,8 @@ export class CharacterMenu {
       this.refresh();
       return;
     }
-    const tapped = this.rows.findIndex((_, i) => isInside({ ...ROW, y: ROW.y + i * ROW.height }, tap));
+    const line = this.lines.findIndex((_, i) => i + this.top < this.rows.length && isInside({ ...ROW, y: ROW.y + i * ROW.height }, tap));
+    const tapped = line < 0 ? -1 : line + this.top;
     const step = Number(pressed.has('down')) - Number(pressed.has('up'));
     if (step !== 0 || (tapped >= 0 && tapped !== this.selected)) {
       this.selected = tapped >= 0 ? tapped : Phaser.Math.Wrap(this.selected + step, 0, this.rows.length);
@@ -206,6 +210,18 @@ export class CharacterMenu {
           });
         }
         if (p.doubleJump) rows.push({ label: 'Salto Duplo', title: 'Salto Duplo', text: 'Pule de novo no ar.\n\nArrancado do Vaqueiro de Couro Vivo.' });
+        if (p.dive) rows.push({ label: 'Mergulho', title: 'Mergulho', text: 'Nade e respire na água funda. Cima e baixo escolhem a altura.\n\nA última coisa que a Carranca soltou.' });
+        if (p.hasMap) {
+          rows.push({
+            label: 'Mapa do Avesso',
+            title: 'Mapa do Avesso',
+            text: `Desenha sozinho as salas por onde você passa.\n\n${use} para abrir.${this.touch ? '' : ' Fora daqui, use N.'}`,
+            choose: () => {
+              this.close();
+              this.actions.openMap();
+            },
+          });
+        }
         return rows;
       }
       case 'Memórias': {
@@ -247,15 +263,18 @@ export class CharacterMenu {
   }
 
   private draw(): void {
+    // A lista anda antes de a escolha chegar na ponta, para mostrar que há mais.
+    this.top = Phaser.Math.Clamp(this.top, this.selected - ROWS + 2, this.selected - 1);
+    this.top = Phaser.Math.Clamp(this.top, 0, Math.max(0, this.rows.length - ROWS));
     this.tabs.forEach(({ box, label }, i) => {
       box.setFillStyle(i === this.tab ? COLORS.selected : COLORS.row);
       label.setColor(i === this.tab ? COLORS.gold : COLORS.muted);
     });
     this.lines.forEach(({ box, label, value }, i) => {
-      const row = this.rows[i];
+      const row = this.rows[i + this.top];
       for (const part of [box, label, value]) part.setVisible(!!row);
       if (!row) return;
-      box.setFillStyle(i === this.selected ? COLORS.selected : COLORS.row);
+      box.setFillStyle(i + this.top === this.selected ? COLORS.selected : COLORS.row);
       label.setText(row.label).setColor(row.active ? COLORS.gold : COLORS.plain);
       value.setText(row.value ?? '').setColor(row.active ? COLORS.gold : COLORS.saudade);
     });

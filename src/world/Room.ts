@@ -1,4 +1,6 @@
 import * as Phaser from 'phaser';
+import type { Boss } from '../entities/Boss';
+import { Carranca } from '../entities/Carranca';
 import type { Enemy, EnemySpot } from '../entities/Enemy';
 import { Espinheiro } from '../entities/Espinheiro';
 import { Host } from '../entities/Host';
@@ -8,6 +10,7 @@ import type { Player } from '../entities/Player';
 import { Vaqueiro } from '../entities/Vaqueiro';
 import { WeaponPickup } from '../entities/WeaponPickup';
 import { FLASK } from '../art/characterArt';
+import type { AmuletId } from '../systems/Items';
 import { FLASK_KEY, type Progress } from '../systems/Progress';
 import { River } from './River';
 import { ROOMS, TILE, WEAPON_SYMBOLS, type Exit, type Region, type RoomId, type TilePosition } from './rooms';
@@ -26,6 +29,8 @@ export interface Point {
 export interface Treasure extends Point {
   key: string;
   kind: 'lembranca' | 'frasco' | 'amuleto';
+  /** Qual amuleto, quando é um. */
+  amulet?: AmuletId;
   parts: (Phaser.GameObjects.Shape | Phaser.GameObjects.Image)[];
 }
 
@@ -43,9 +48,7 @@ export class Room {
   gate: Phaser.GameObjects.Image | null = null;
   door: Point | null = null;
   readonly treasures: Treasure[] = [];
-  boss: Vaqueiro | null = null;
-  /** A proa da próxima chefe, que por enquanto só dorme. */
-  omen: Point | null = null;
+  boss: Boss | null = null;
   readonly residents: (Point & { id: NpcId; image: Phaser.GameObjects.Image })[] = [];
   readonly notes: (Point & { keys: string; touch: string })[] = [];
   /** Jangada que leva a outros Candeeiros. */
@@ -89,7 +92,7 @@ export class Room {
     this.river = new River(scene, currents);
 
     const bodies: Phaser.GameObjects.GameObject[] = [player.sprite, ...this.enemies.map((e) => e.sprite)];
-    if (this.boss) bodies.push(this.boss.sprite);
+    if (this.boss instanceof Vaqueiro) bodies.push(this.boss.sprite);
     const holds: Phaser.Types.Physics.Arcade.ArcadePhysicsCallback = (body, tile) =>
       body !== player.sprite || !(tile instanceof Phaser.Tilemaps.Tile) || !player.isDroppingThrough(tile.pixelY);
     this.colliders.push(scene.physics.add.collider(bodies, this.layer, undefined, holds));
@@ -227,7 +230,10 @@ export class Room {
         break;
       }
       case 'V':
-        if (!progress.vaqueiroDefeated) this.boss = new Vaqueiro(scene, x, floor);
+        if (!progress.defeatedBosses.includes('vaqueiro')) this.boss = new Vaqueiro(scene, x, floor);
+        break;
+      case 'W':
+        if (!progress.defeatedBosses.includes('carranca')) this.boss = new Carranca(scene, x, floor, this.width);
         break;
       case 'O': {
         const key = `${this.id}:${at.col},${at.row}`;
@@ -261,14 +267,21 @@ export class Room {
         prop(ChicoProps.reeds, mirrored);
         break;
       case 'K':
-        this.omen = { x: x - 60, y: floor };
+        this.door = { x: x - 20, y: floor };
+        if (progress.defeatedBosses.includes('carranca')) {
+          // Vazia, a proa é só madeira.
+          prop(ChicoProps.carranca).setDepth(-1).setTint(0x6d6a76);
+          break;
+        }
         prop(ChicoProps.carranca).setDepth(-1);
         this.props.push(addLight(scene, x - 20, floor - 82, 0x58e0c8, 0.5, 0.45));
         break;
-      case 'I': {
-        if (progress.amulets.includes('patua')) break;
+      case 'I':
+      case 'Y': {
+        const amulet = symbol === 'I' ? 'patua' : 'medalha';
+        if (progress.amulets.includes(amulet)) break;
         const shape = scene.add.image(x, floor - 10, MaceioProps.amulet);
-        this.addTreasure({ x, y: floor - 10, key: 'patua', kind: 'amuleto' }, 0xffa648, shape);
+        this.addTreasure({ x, y: floor - 10, key: amulet, kind: 'amuleto', amulet }, 0xffa648, shape);
         break;
       }
       case 'C':

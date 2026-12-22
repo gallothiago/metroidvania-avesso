@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { Frames, VAQUEIRO } from '../art/vaqueiroArt';
 import { audio } from '../audio/engine';
+import type { Boss } from './Boss';
 import { PARRY, showWarning, WARNING_COLOR } from './Enemy';
 import { bodyArea } from './geometry';
 import type { Player } from './Player';
@@ -31,7 +32,9 @@ interface Wave {
  * investida (role através e puna quando ele bate na parede), laço (pule ou role)
  * e pisada (pule as ondas). Com meia vida ele acelera e investe duas vezes.
  */
-export class Vaqueiro {
+export class Vaqueiro implements Boss {
+  readonly id = 'vaqueiro';
+  readonly maxHealth = BOSS.maxHealth;
   readonly sprite: Phaser.GameObjects.Sprite;
   health = BOSS.maxHealth;
   state: State = 'intro';

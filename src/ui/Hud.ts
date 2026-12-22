@@ -2,7 +2,7 @@ import * as Phaser from 'phaser';
 import { FLASK } from '../art/characterArt';
 import { audio } from '../audio/engine';
 import type { Player } from '../entities/Player';
-import { MENU_ICON, SOUND_ICON } from '../input/Controls';
+import { MAP_ICON, MENU_ICON, SOUND_ICON } from '../input/Controls';
 import type { Progress } from '../systems/Progress';
 import { WEAPONS, WEAPON_ORDER } from '../systems/Weapons';
 
@@ -23,6 +23,8 @@ export class Hud {
   private readonly soundIcon: Phaser.GameObjects.Graphics;
   private readonly flasks: Phaser.GameObjects.Image[] = [];
   private readonly bossParts: Phaser.GameObjects.GameObject[];
+  private readonly bossName: Phaser.GameObjects.Text;
+  private readonly mapIcon: Phaser.GameObjects.Graphics;
   private readonly bossFill: Phaser.GameObjects.Rectangle;
 
   constructor(
@@ -42,17 +44,21 @@ export class Hud {
     // Três riscos: a ficha do personagem.
     const menuIcon = scene.add.graphics().setScrollFactor(0).setDepth(91).fillStyle(0xa59c94);
     for (const dy of [-4, 0, 4]) menuIcon.fillRect(MENU_ICON.x - 5, MENU_ICON.y + dy - 1, 11, 2);
+    // Folha dobrada em três: o mapa.
+    this.mapIcon = scene.add.graphics().setScrollFactor(0).setDepth(91);
+    for (let i = 0; i < 3; i++) this.mapIcon.fillStyle(i % 2 ? 0x7d7362 : 0xa59c94).fillRect(MAP_ICON.x - 6 + i * 4, MAP_ICON.y - 5 + (i % 2), 4, 9);
+    this.mapIcon.fillStyle(0x9c2a26).fillRect(MAP_ICON.x + 3, MAP_ICON.y - 2, 2, 2);
     this.weapons = WEAPON_ORDER.map(() =>
       scene.add.text(0, 44, '', { fontFamily: 'monospace', fontSize: '10px', stroke: '#0b0a12', strokeThickness: 3 }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(91),
     );
 
-    const bossName = scene.add
-      .text(160, 58, 'Vaqueiro de Couro Vivo', { fontFamily: 'serif', fontSize: '11px', color: '#e3d3b4' })
+    this.bossName = scene.add
+      .text(160, 58, '', { fontFamily: 'serif', fontSize: '11px', color: '#e3d3b4' })
       .setOrigin(0.5);
     const bossBack = scene.add.rectangle(59, 66, 202, 6, 0x000000, 0.6).setOrigin(0);
     this.bossFill = scene.add.rectangle(60, 67, 200, 4, 0x9c2a26).setOrigin(0);
-    this.bossParts = [bossName, bossBack, this.bossFill];
-    for (const part of [bossName, bossBack, this.bossFill]) part.setScrollFactor(0).setDepth(91).setVisible(false);
+    this.bossParts = [this.bossName, bossBack, this.bossFill];
+    for (const part of [this.bossName, bossBack, this.bossFill]) part.setScrollFactor(0).setDepth(91).setVisible(false);
   }
 
   /** Alto-falante com ondas, ou riscado quando está mudo. */
@@ -77,14 +83,17 @@ export class Hud {
   }
 
   /** Nome e vida do chefe, ou null fora da luta. */
-  showBoss(ratio: number | null): void {
+  showBoss(ratio: number | null, name = ''): void {
     for (const part of this.bossParts) (part as Phaser.GameObjects.Rectangle).setVisible(ratio !== null);
-    if (ratio !== null) this.bossFill.setScale(ratio, 1);
+    if (ratio === null) return;
+    this.bossFill.setScale(ratio, 1);
+    this.bossName.setText(name);
   }
 
   update(player: Player): void {
     this.setBar(this.health, player.health, this.progress.maxHealth);
     this.setBar(this.stamina, player.stamina, this.progress.maxStamina);
+    this.mapIcon.setVisible(this.progress.hasMap);
     this.saudade.setText(`◆ ${this.progress.saudade}`);
     while (this.flasks.length < this.progress.maxFlasks) {
       const x = 12 + this.flasks.length * 11;

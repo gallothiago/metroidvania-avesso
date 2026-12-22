@@ -1,19 +1,22 @@
 import * as Phaser from 'phaser';
 
 export type CombatAction = 'jump' | 'attack' | 'dodge' | 'flask' | 'parry' | 'drop';
-export type Action = CombatAction | 'swap' | 'weapon1' | 'weapon2' | 'weapon3' | 'mute' | 'menu' | 'interact' | 'confirm' | 'up' | 'down' | 'left' | 'right';
+export type Action = CombatAction | 'swap' | 'weapon1' | 'weapon2' | 'weapon3' | 'mute' | 'menu' | 'map' | 'interact' | 'confirm' | 'up' | 'down' | 'left' | 'right';
 type Button = CombatAction | 'swap' | 'interact' | 'left' | 'right';
 
 const DEADZONE = 0.3;
 /** Para descer, o analógico precisa ir bem para baixo, e não só um pouco torto. */
 const STICK_DOWN = 0.6;
 const BUTTON_RADIUS = 21;
-const ACTIONS: Action[] = ['jump', 'attack', 'dodge', 'flask', 'parry', 'drop', 'swap', 'weapon1', 'weapon2', 'weapon3', 'mute', 'menu', 'interact', 'confirm', 'up', 'down', 'left', 'right'];
+const ACTIONS: Action[] = ['jump', 'attack', 'dodge', 'flask', 'parry', 'drop', 'swap', 'weapon1', 'weapon2', 'weapon3', 'mute', 'menu', 'map', 'interact', 'confirm', 'up', 'down', 'left', 'right'];
 
 /** Canto do ícone de som, no alto à direita. */
 export const SOUND_ICON = { x: 306, y: 32 };
 /** Ícone que abre a ficha do personagem, ao lado do som. */
 export const MENU_ICON = { x: 281, y: 32 };
+/** Ícone do mapa, que aparece depois que a Cartógrafa o entrega. */
+export const MAP_ICON = { x: 256, y: 32 };
+const ICONS = [SOUND_ICON, MENU_ICON, MAP_ICON];
 const ICON_REACH = 12;
 
 interface Point {
@@ -36,6 +39,8 @@ interface TouchButton {
 export class Controls {
   /** -1 (esquerda), 0 (parado) ou 1 (direita). */
   moveX = 0;
+  /** -1 (para cima), 0 ou 1 (para baixo). Usado na água e no mapa. */
+  moveY = 0;
   /** Ações apertadas exatamente neste quadro. */
   readonly pressed = new Set<Action>();
   /** Onde o dedo ou o mouse encostou exatamente neste quadro, ou null. Usado pelos menus. */
@@ -52,7 +57,7 @@ export class Controls {
     /** Fora do jogo em si, os botões de toque só atrapalham. */
     withTouchButtons = true,
   ) {
-    this.keys = scene.input.keyboard!.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S,SPACE,ENTER,J,K,L,E,Q,F,M,I,TAB,ESC,SHIFT,ONE,TWO,THREE') as Record<
+    this.keys = scene.input.keyboard!.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S,SPACE,ENTER,J,K,L,E,Q,F,M,N,I,TAB,ESC,SHIFT,ONE,TWO,THREE') as Record<
       string,
       Phaser.Input.Keyboard.Key
     >;
@@ -113,6 +118,8 @@ export class Controls {
       mute: k.M.isDown || onIcon(SOUND_ICON),
       // O 9 é o botão Start ou Options.
       menu: k.TAB.isDown || k.I.isDown || k.ESC.isDown || !!pad?.buttons[9]?.pressed || onIcon(MENU_ICON),
+      // O 8 é o botão Select ou Share.
+      map: k.N.isDown || !!pad?.buttons[8]?.pressed || onIcon(MAP_ICON),
       swap: k.Q.isDown || !!pad?.R1 || this.touching('swap'),
       interact: k.E.isDown || !!pad?.Y || this.touching('interact'),
       confirm: k.SPACE.isDown || k.ENTER.isDown || k.J.isDown || !!pad?.A,
@@ -121,6 +128,8 @@ export class Controls {
       right,
       down: k.DOWN.isDown || k.S.isDown || !!pad?.down || stickY > DEADZONE,
     };
+
+    this.moveY = Number(down.down || this.touching('drop')) - Number(down.up || down.jump);
 
     this.pressed.clear();
     for (const action of ACTIONS) {
@@ -132,7 +141,7 @@ export class Controls {
 
   private mouseAttack(): boolean {
     const mouse = this.scene.input.mousePointer;
-    return mouse.leftButtonDown() && !mouse.wasTouch && ![SOUND_ICON, MENU_ICON].some((icon) => isOverIcon(icon, mouse)) && !this.touchButtons.some((b) => this.isOver(mouse, b));
+    return mouse.leftButtonDown() && !mouse.wasTouch && !ICONS.some((icon) => isOverIcon(icon, mouse)) && !this.touchButtons.some((b) => this.isOver(mouse, b));
   }
 
   private mouseParry(): boolean {

@@ -1,4 +1,4 @@
-export type AmuletId = 'figa' | 'santinho' | 'concha' | 'patua';
+export type AmuletId = 'figa' | 'santinho' | 'concha' | 'patua' | 'medalha';
 
 export interface Amulet {
   name: string;
@@ -8,7 +8,7 @@ export interface Amulet {
   price?: number;
 }
 
-export const AMULET_ORDER: AmuletId[] = ['figa', 'santinho', 'concha', 'patua'];
+export const AMULET_ORDER: AmuletId[] = ['figa', 'santinho', 'concha', 'patua', 'medalha'];
 export const AMULET_SLOTS = 2;
 
 export const AMULETS: Record<AmuletId, Amulet> = {
@@ -35,10 +35,15 @@ export const AMULETS: Record<AmuletId, Amulet> = {
     effect: 'Você sofre 12% menos dano.',
     story: 'Costurado à mão. O que há dentro ainda se mexe.',
   },
+  medalha: {
+    name: 'Medalha do altar',
+    effect: 'Aparar na hora certa cura 8 de vida.',
+    story: 'Ficou no fundo do rio com a igreja. Ainda está morna.',
+  },
 };
 
 /** Efeitos dos amuletos em números, usados pelo combate. */
-export const AMULET_EFFECTS = { figa: 1.2, santinho: 15, concha: 0.7, patua: 0.88 };
+export const AMULET_EFFECTS = { figa: 1.2, santinho: 15, concha: 0.7, patua: 0.88, medalha: 8 };
 
 export const FRAGMENT = {
   name: 'Fragmento do Avesso',
@@ -68,6 +73,10 @@ export const MEMORIES: Record<string, { title: string; text: string }> = {
   'cacimba:19,3': {
     title: 'Foto molhada',
     text: 'Uma família na feira. Todos têm rosto, menos um. No verso: “esse aqui ninguém lembra quem é”.',
+  },
+  'igreja:32,12': {
+    title: 'Página do batistério',
+    text: '“Batizados do mês: Rosa, filha da barqueira. A água da pia subiu sozinha até o teto. Ninguém quis enxugar.”',
   },
   'mastros:23,10': {
     title: 'Caderno da barqueira',

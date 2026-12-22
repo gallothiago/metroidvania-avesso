@@ -8,7 +8,7 @@ export interface Track {
   draw: (ctx: Ctx, out: AudioNode) => void;
 }
 
-export type TrackName = 'ambiente' | 'candeeiro' | 'rio' | 'orla' | 'chefe';
+export type TrackName = 'ambiente' | 'candeeiro' | 'rio' | 'orla' | 'chefe' | 'carranca';
 
 /** Frequência a partir do número da nota (69 = lá de 440 Hz). */
 const note = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
@@ -133,6 +133,77 @@ const rio: Track = {
   },
 };
 
+/** Banda dos chefes: guitarras distorcidas, baixo, bateria, triângulo e rabeca. `beat` é a duração de um passo, em segundos. */
+function createBand(ctx: Ctx, out: AudioNode, beat: number) {
+  const mix = ctx.createDynamicsCompressor();
+  mix.threshold.value = -16;
+  mix.ratio.value = 4;
+  mix.attack.value = 0.004;
+  mix.release.value = 0.12;
+  mix.connect(out);
+  const room = reverb(ctx, mix, 1.5, 0.35);
+
+  // Duas guitarras, uma de cada lado.
+  const guitars = [-0.75, 0.75].map((pan) => {
+    const panner = ctx.createStereoPanner();
+    panner.pan.value = pan;
+    panner.connect(mix);
+    const level = ctx.createGain();
+    level.gain.value = 0.3;
+    level.connect(panner);
+    const cabinet = filter(ctx, filter(ctx, filter(ctx, level, 'highpass', 95), 'lowpass', 5000, 0.9), 'peaking', 1700, 0.8, 7);
+    return drive(ctx, cabinet, 9);
+  });
+  const bassBus = drive(ctx, filter(ctx, mix, 'lowpass', 900), 2.2);
+
+  const guitar = (step: number, midi: number, steps: number, volume = 0.3) => {
+    guitars.forEach((bus, side) => {
+      for (const interval of [0, 7, 12]) {
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.value = note(midi + interval);
+        osc.detune.value = (side ? 7 : -7) + interval * 0.3;
+        const at = step * beat + side * 0.006;
+        const length = steps * beat;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0, at);
+        gain.gain.linearRampToValueAtTime(volume, at + 0.004);
+        gain.gain.setValueAtTime(volume, at + length * 0.75);
+        gain.gain.linearRampToValueAtTime(0, at + length);
+        osc.connect(gain).connect(bus);
+        osc.start(at);
+        osc.stop(at + length + 0.01);
+      }
+    });
+  };
+  const bass = (step: number, midi: number, steps: number) =>
+    tone(ctx, bassBus, { at: step * beat, duration: steps * beat * 1.1, from: note(midi), volume: 0.5, type: 'sawtooth', attack: 0.005 });
+  const kick = (step: number, volume = 1) => {
+    tone(ctx, mix, { at: step * beat, duration: 0.24, from: 165, to: 42, volume, attack: 0.002 });
+    hiss(ctx, mix, { at: step * beat, duration: 0.02, volume: 0.35 * volume, from: 3200 });
+  };
+  const snare = (step: number, volume = 0.6) => {
+    for (const bus of [mix, room]) hiss(ctx, bus, { at: step * beat, duration: 0.19, volume, type: 'highpass', from: 1300 });
+    tone(ctx, mix, { at: step * beat, duration: 0.12, from: 230, to: 150, volume: volume * 0.8 });
+  };
+  const triangle = (step: number, open: boolean) => {
+    for (const f of [4210, 6330]) tone(ctx, mix, { at: step * beat, duration: open ? 0.22 : 0.045, from: f, volume: open ? 0.05 : 0.028 });
+  };
+  const crash = (step: number) => {
+    hiss(ctx, mix, { at: step * beat, duration: 1.7, volume: 0.28, type: 'highpass', from: 4200 });
+  };
+  const tom = (step: number, f: number) => tone(ctx, mix, { at: step * beat, duration: 0.26, from: f, to: f * 0.5, volume: 0.8 });
+  const fiddle = (step: number, midi: number, steps: number) => {
+    for (const bus of [mix, room]) {
+      const voice = filter(ctx, bus, 'peaking', 1500, 1.5, 7);
+      for (const detune of [1, 1.004]) {
+        tone(ctx, voice, { at: step * beat, duration: steps * beat * 1.15, from: note(midi) * detune, volume: 0.11, type: 'sawtooth', attack: 0.03, lowpass: 4200, vibrato: { rate: 5.8, depth: note(midi) * 0.009 } });
+      }
+    }
+  };
+  return { mix, room, guitar, bass, kick, snare, triangle, crash, tom, fiddle };
+}
+
 const BPM = 138;
 const STEP = 60 / BPM / 4;
 const BARS = 16;
@@ -146,72 +217,7 @@ const chefe: Track = {
   tail: 2.5,
   peak: 0.8,
   draw: (ctx, out) => {
-    const mix = ctx.createDynamicsCompressor();
-    mix.threshold.value = -16;
-    mix.ratio.value = 4;
-    mix.attack.value = 0.004;
-    mix.release.value = 0.12;
-    mix.connect(out);
-    const room = reverb(ctx, mix, 1.5, 0.35);
-
-    // Duas guitarras, uma de cada lado.
-    const guitars = [-0.75, 0.75].map((pan) => {
-      const panner = ctx.createStereoPanner();
-      panner.pan.value = pan;
-      panner.connect(mix);
-      const level = ctx.createGain();
-      level.gain.value = 0.3;
-      level.connect(panner);
-      const cabinet = filter(ctx, filter(ctx, filter(ctx, level, 'highpass', 95), 'lowpass', 5000, 0.9), 'peaking', 1700, 0.8, 7);
-      return drive(ctx, cabinet, 9);
-    });
-    const bassBus = drive(ctx, filter(ctx, mix, 'lowpass', 900), 2.2);
-
-    const guitar = (step: number, midi: number, steps: number, volume = 0.3) => {
-      guitars.forEach((bus, side) => {
-        for (const interval of [0, 7, 12]) {
-          const osc = ctx.createOscillator();
-          osc.type = 'sawtooth';
-          osc.frequency.value = note(midi + interval);
-          osc.detune.value = (side ? 7 : -7) + interval * 0.3;
-          const at = step * STEP + side * 0.006;
-          const length = steps * STEP;
-          const gain = ctx.createGain();
-          gain.gain.setValueAtTime(0, at);
-          gain.gain.linearRampToValueAtTime(volume, at + 0.004);
-          gain.gain.setValueAtTime(volume, at + length * 0.75);
-          gain.gain.linearRampToValueAtTime(0, at + length);
-          osc.connect(gain).connect(bus);
-          osc.start(at);
-          osc.stop(at + length + 0.01);
-        }
-      });
-    };
-    const bass = (step: number, midi: number, steps: number) =>
-      tone(ctx, bassBus, { at: step * STEP, duration: steps * STEP * 1.1, from: note(midi), volume: 0.5, type: 'sawtooth', attack: 0.005 });
-    const kick = (step: number, volume = 1) => {
-      tone(ctx, mix, { at: step * STEP, duration: 0.24, from: 165, to: 42, volume, attack: 0.002 });
-      hiss(ctx, mix, { at: step * STEP, duration: 0.02, volume: 0.35 * volume, from: 3200 });
-    };
-    const snare = (step: number, volume = 0.6) => {
-      for (const bus of [mix, room]) hiss(ctx, bus, { at: step * STEP, duration: 0.19, volume, type: 'highpass', from: 1300 });
-      tone(ctx, mix, { at: step * STEP, duration: 0.12, from: 230, to: 150, volume: volume * 0.8 });
-    };
-    const triangle = (step: number, open: boolean) => {
-      for (const f of [4210, 6330]) tone(ctx, mix, { at: step * STEP, duration: open ? 0.22 : 0.045, from: f, volume: open ? 0.05 : 0.028 });
-    };
-    const crash = (step: number) => {
-      hiss(ctx, mix, { at: step * STEP, duration: 1.7, volume: 0.28, type: 'highpass', from: 4200 });
-    };
-    const tom = (step: number, f: number) => tone(ctx, mix, { at: step * STEP, duration: 0.26, from: f, to: f * 0.5, volume: 0.8 });
-    const fiddle = (step: number, midi: number, steps: number) => {
-      for (const bus of [mix, room]) {
-        const voice = filter(ctx, bus, 'peaking', 1500, 1.5, 7);
-        for (const detune of [1, 1.004]) {
-          tone(ctx, voice, { at: step * STEP, duration: steps * STEP * 1.15, from: note(midi) * detune, volume: 0.11, type: 'sawtooth', attack: 0.03, lowpass: 4200, vibrato: { rate: 5.8, depth: note(midi) * 0.009 } });
-        }
-      }
-    };
+    const { room, guitar, bass, kick, snare, triangle, crash, tom, fiddle } = createBand(ctx, out, STEP);
 
     // Uma nota de base por compasso, em quatro partes de quatro compassos.
     const roots = [40, 40, 43, 46, 40, 40, 38, 37, 40, 40, 43, 46, 45, 43, 42, 47];
@@ -263,4 +269,59 @@ const chefe: Track = {
   },
 };
 
-export const TRACKS: Record<TrackName, Track> = { orla, ambiente, candeeiro, rio, chefe };
+const SLOW_STEP = 60 / 98 / 4;
+const SLOW_BARS = 12;
+
+/** Tema da Carranca: rock arrastado sobre a batida do maracatu, com agogô e o coro do rio. */
+const carranca: Track = {
+  seconds: SLOW_BARS * 16 * SLOW_STEP,
+  tail: 3,
+  peak: 0.8,
+  draw: (ctx, out) => {
+    const { mix, room, guitar, bass, kick, snare, crash, tom, fiddle } = createBand(ctx, out, SLOW_STEP);
+    const bell = (step: number, high: boolean) => {
+      const f = high ? 1318 : 988;
+      for (const partial of [1, 2.76]) tone(ctx, mix, { at: step * SLOW_STEP, duration: 0.16, from: f * partial, volume: 0.07 / partial, attack: 0.002 });
+    };
+    const choir = (step: number, midi: number, steps: number) => {
+      for (const detune of [0.994, 1, 1.007]) {
+        const voice = filter(ctx, room, 'peaking', 640, 2, 9);
+        tone(ctx, voice, { at: step * SLOW_STEP, duration: steps * SLOW_STEP, from: note(midi) * detune, volume: 0.12, type: 'sawtooth', lowpass: 1000, attack: 0.25, vibrato: { rate: 4.6, depth: note(midi) * 0.007 } });
+      }
+    };
+    const roots = [38, 38, 39, 38, 38, 38, 41, 39, 34, 36, 38, 39];
+    roots.forEach((root, bar) => {
+      const start = bar * 16;
+      const bridge = bar >= 8;
+      if (bridge) {
+        guitar(start, root, 7);
+        guitar(start + 8, root + 7, 3.5);
+        guitar(start + 12, root + 6, 3.5);
+        bass(start, root - 12, 8);
+        bass(start + 8, root - 12, 8);
+      } else {
+        // O peso cai adiantado, como a virada das alfaias.
+        for (const [step, interval, steps] of [[0, 0, 2.6], [3, 0, 1], [4, 0, 1], [6, 1, 2.6], [10, 0, 1.6], [12, 5, 1.6], [14, bar % 2 ? 6 : 3, 1.6]]) {
+          guitar(start + step, root + interval, steps);
+          bass(start + step, root + interval - 12, steps);
+        }
+      }
+      for (const step of [0, 3, 6, 10, 12]) {
+        kick(start + step, step === 3 || step === 10 ? 0.6 : 1);
+        tom(start + step, step === 0 || step === 6 ? 92 : 124);
+      }
+      for (const step of [2, 5, 7, 9, 11, 13, 15]) snare(start + step, 0.13);
+      snare(start + 8, 0.6);
+      [0, 2, 3, 6, 8, 10, 11, 14].forEach((step, i) => bell(start + step, i % 3 === 0));
+      if (bar % 4 === 0) crash(start);
+      if (bar % 4 === 3) [12, 13, 14, 15].forEach((step, i) => tom(start + step, 190 - i * 22));
+    });
+    for (const [step, midi, steps] of [[0, 50, 14], [16, 53, 10], [28, 51, 20], [128, 58, 14], [144, 60, 14], [160, 62, 14], [176, 63, 14]]) {
+      choir(step, midi, steps);
+      choir(step, midi - 12, steps);
+    }
+    for (const [step, midi, steps] of [[64, 74, 6], [70, 75, 2], [72, 74, 4], [76, 72, 4], [80, 69, 10], [92, 67, 4], [96, 65, 6], [102, 67, 2], [104, 69, 6], [112, 70, 6], [118, 69, 4], [122, 65, 6]]) fiddle(step, midi, steps);
+  },
+};
+
+export const TRACKS: Record<TrackName, Track> = { orla, ambiente, candeeiro, rio, chefe, carranca };

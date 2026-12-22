@@ -4,10 +4,10 @@ import type { NpcId } from '../art/maceioArt';
 import { audio } from '../audio/engine';
 import type { TrackName } from '../audio/music';
 import { Player, PLAYER_FEET } from '../entities/Player';
-import { BOSS } from '../entities/Vaqueiro';
+import { BOSS_ORDER, BOSSES, type BossId } from '../entities/Boss';
 import { Stain } from '../entities/Stain';
 import { Controls } from '../input/Controls';
-import { MEMORY_REWARD, VAQUEIRO_REWARD, type Progress } from '../systems/Progress';
+import { MEMORY_REWARD, type Progress } from '../systems/Progress';
 import { AMULET_ORDER, AMULETS, DAMAGE_PER_WEAPON_LEVEL, forgeCost, FRAGMENT, MAX_WEAPON_LEVEL, MEMORIES } from '../systems/Items';
 import { loadProgress, saveProgress } from '../systems/Save';
 import { WEAPONS } from '../systems/Weapons';
@@ -16,11 +16,12 @@ import { ChoiceMenu, type Choice } from '../ui/ChoiceMenu';
 import { Dialogue } from '../ui/Dialogue';
 import { Hud } from '../ui/Hud';
 import { LampMenu } from '../ui/LampMenu';
+import { MapScreen } from '../ui/MapScreen';
 import { addLight, Ambience } from '../world/Ambience';
 import { RESIDENTS } from '../world/hub';
 import { Room, type Point } from '../world/Room';
 import { RIVER } from '../world/River';
-import { lampTile, ROOMS, TILE, type Region, type RoomId, type TilePosition } from '../world/rooms';
+import { lampTile, REGION_NAMES, ROOMS, TILE, type Region, type RoomId, type TilePosition } from '../world/rooms';
 
 /** Onde a jangada deixa quem começa um jogo novo. */
 const FIRST_ROOM: RoomId = 'praia';
@@ -31,11 +32,9 @@ const CRITICAL_HIT_STOP = 130;
 const DEATH_DELAY = 1800;
 const PIT_DAMAGE = 25;
 const REACH = 18;
-const REGIONS: Record<Region, { name: string; music: TrackName }> = {
-  maceio: { name: 'Maceió', music: 'orla' },
-  sertao: { name: 'Sertão', music: 'ambiente' },
-  chico: { name: 'Velho Chico', music: 'rio' },
-};
+const REGION_MUSIC: Record<Region, TrackName> = { maceio: 'orla', sertao: 'ambiente', chico: 'rio' };
+/** Preço do contorno de cada região na Cartógrafa. */
+const MAP_PRICES: Partial<Record<Region, number>> = { sertao: 120, chico: 160 };
 
 /** O jogo em si: monta as salas, liga uma na outra e junta combate, Candeeiro e salvamento. */
 export class GameScene extends Phaser.Scene {
@@ -51,6 +50,7 @@ export class GameScene extends Phaser.Scene {
   private character!: CharacterMenu;
   private choices!: ChoiceMenu;
   private dialogue!: Dialogue;
+  private map!: MapScreen;
   /** Quantas vezes o jogador já conversou com cada morador nesta sessão. */
   private readonly talks = new Map<NpcId, number>();
   private hint!: Phaser.GameObjects.Text;
@@ -89,6 +89,7 @@ export class GameScene extends Phaser.Scene {
     this.menu = new LampMenu(this, this.progress);
     this.choices = new ChoiceMenu(this);
     this.dialogue = new Dialogue(this);
+    this.map = new MapScreen(this, this.progress, Controls.hasTouch(this));
     this.character = new CharacterMenu(this, this.progress, Controls.hasTouch(this), {
       equipWeapon: (id) => {
         this.progress.equip(id);
@@ -99,6 +100,7 @@ export class GameScene extends Phaser.Scene {
         this.hud.drawSoundIcon();
         saveProgress(this.progress);
       },
+      openMap: () => this.openMap(),
       quit: () => {
         this.physics.resume();
         this.scene.start('title');
@@ -139,8 +141,16 @@ export class GameScene extends Phaser.Scene {
       this.character.open();
       return;
     }
+    if (this.controls.pressed.has('map') && this.player.state === 'free') {
+      if (this.progress.hasMap) {
+        this.physics.pause();
+        this.openMap();
+        return;
+      }
+      if (!Controls.hasTouch(this)) this.showBanner('Você ainda não tem mapa\nFale com a Cartógrafa, na orla', 1800);
+    }
     this.player.onThinPlatform = this.room.isOnThinPlatform(this.player.body);
-    this.controls.showTouchButton('drop', this.player.onThinPlatform);
+    this.controls.showTouchButton('drop', this.player.onThinPlatform || (this.player.waterSurface !== null && this.progress.dive));
     this.player.update(this.controls, delta);
     if (this.player.healed > 0) this.showHeal(this.player.healed);
     this.updateRiver(delta);
@@ -160,6 +170,8 @@ export class GameScene extends Phaser.Scene {
   private enterRoom(id: RoomId, at: TilePosition): void {
     if (this.roomName) this.room.destroy();
     this.room = new Room(this, id, this.player, this.progress, this.defeated);
+    if (!this.progress.visited.includes(id)) this.progress.visited.push(id);
+    this.player.waterSurface = null;
     const { width, height, name, region } = this.room;
     this.physics.world.setBounds(0, 0, width, height);
 
@@ -174,17 +186,17 @@ export class GameScene extends Phaser.Scene {
 
     this.cameras.main.setBounds(0, 0, width, height).centerOn(x, y);
     this.ambience.setRegion(region);
-    this.ambience.setWide(this.room.boss !== null || region === 'maceio');
+    this.ambience.setWide(this.room.boss !== null || region === 'maceio' || Number.isFinite(this.room.river.surface));
     // Na arena, só o silêncio até o chefe se mexer.
     if (this.room.boss) audio.setMusic();
-    else audio.setMusic(REGIONS[region].music, ...(this.room.lamp ? (['candeeiro'] as const) : []));
+    else audio.setMusic(REGION_MUSIC[region], ...(this.room.lamp ? (['candeeiro'] as const) : []));
     this.cameras.main.fadeIn(220, 11, 6, 8);
     this.hud.showBoss(null);
     if (name !== this.roomName) {
       this.roomName = name;
       // Ao mudar de região, o nome dela vem antes.
       if (region === this.region) this.showBanner(name, 1300);
-      else this.showBanner(`${REGIONS[region].name}\n${name}`, 2600);
+      else this.showBanner(`${REGION_NAMES[region]}\n${name}`, 2600);
       this.region = region;
     }
   }
@@ -223,38 +235,39 @@ export class GameScene extends Phaser.Scene {
     boss.update(this.player, delta);
     if (!wasAlive) return;
     const { breaksPoise, hitStop } = this.progress.weapon;
-    if (boss.state !== 'intro' && this.player.state !== 'dead') audio.setMusic('chefe');
+    if (boss.state !== 'intro' && this.player.state !== 'dead') audio.setMusic(BOSSES[boss.id].music);
     const result = boss.tryTakeHit(this.player, this.progress.damage);
-    if (result) {
-      this.showHit(result === 'critical', breaksPoise, hitStop);
-      if (boss.phaseTwo) audio.setIntensity(1.06);
-    }
+    if (result) this.showHit(result === 'critical', breaksPoise, hitStop);
+    if (boss.phaseTwo) audio.setIntensity(1.06);
     if (boss.health === 0) {
-      this.winBossFight();
+      this.winBossFight(boss.id);
       return;
     }
     if (boss.tryHit(this.player)) this.impact(0.012, HURT_HIT_STOP);
-    this.hud.showBoss(boss.state === 'intro' ? null : boss.health / BOSS.maxHealth);
+    this.hud.showBoss(boss.state === 'intro' ? null : boss.health / boss.maxHealth, BOSSES[boss.id].name);
   }
 
-  private winBossFight(): void {
-    const firstWin = !this.progress.doubleJump;
-    this.progress.vaqueiroDefeated = true;
-    this.progress.doubleJump = true;
+  private winBossFight(id: BossId): void {
+    const { power, reward, again } = BOSSES[id];
+    const firstWin = !this.progress[power.key];
+    this.progress.defeatedBosses.push(id);
+    this.progress[power.key] = true;
     // A recompensa vale uma vez só; repetir a luta é pelo desafio.
-    if (firstWin) this.gainSaudade(VAQUEIRO_REWARD);
+    if (firstWin) this.gainSaudade(reward);
     else saveProgress(this.progress);
     this.hud.showBoss(null);
-    audio.setMusic('ambiente');
+    audio.setMusic(REGION_MUSIC[this.room.region]);
     this.impact(0.015, 350);
     this.cameras.main.flash(500, 213, 236, 242);
-    this.showBanner(firstWin ? 'Salto Duplo\nPule de novo no ar' : 'O Vaqueiro caiu de novo', 4000);
+    this.showBanner(firstWin ? `${power.name}\n${power.text}` : again, 4000);
   }
 
   private updateRiver(delta: number): void {
     const { player, room } = this;
     room.update(delta, player.sprite.x);
-    const water = player.state === 'dead' ? null : room.river.at(player.body);
+    const water = room.river.at(player.body);
+    player.waterSurface = water === 'funda' ? room.river.surface : null;
+    if (player.state === 'dead') return;
     if (water === 'corre') player.drift((room.river.direction * RIVER.push * delta) / 1000);
     else if (water === 'sobe') player.lift(RIVER.lift, delta);
     if (water && !this.wasInWater) audio.play('mergulho');
@@ -372,14 +385,14 @@ export class GameScene extends Phaser.Scene {
     const key = Controls.hasTouch(this) ? '☼' : 'E';
     if (lamp) this.showHint(lamp, `${key}: descansar`);
     else if (lever) this.showHint(lever, `${key}: abrir`);
-    else if (door && doorData) this.showHint(door, `${key}: ${doorData.label}`, 60);
+    else if (door && doorData) this.showHint(door, `${key}: ${room.id === 'leito' && this.progress.defeatedBosses.includes('carranca') ? 'descer ao casco' : doorData.label}`, room.id === 'leito' ? 30 : 60);
     else if (resident) this.showHint(resident, `${key}: ${resident.id === 'radio' ? 'escutar' : 'falar'}`);
     else if (note) this.showHint(note, Controls.hasTouch(this) ? note.touch : note.keys, 32);
     else if (raft) this.showHint(raft, `${key}: viajar`, 92);
     else if (ready && room.gate && Math.abs(x - room.gate.x) < 24) {
       if (x > room.gate.x) this.showHint({ x: room.gate.x + 60, y: player.body.bottom }, 'Só abre do outro lado');
       else this.hint.setVisible(false);
-    } else if (near(room.omen, 40)) this.showHint(room.omen!, 'A Carranca ainda dorme', 20);
+    } else if (player.waterSurface !== null && !this.progress.dive) this.showHint({ x, y: player.body.top }, 'Fundo demais para você', 12);
     else this.hint.setVisible(false);
 
     if (!this.controls.pressed.has('interact')) return;
@@ -416,14 +429,15 @@ export class GameScene extends Phaser.Scene {
 
   /** Atualiza o menu ou a conversa que estiver aberta. Devolve true enquanto o jogo deve ficar parado. */
   private updateMenus(delta: number): boolean {
-    const { character, choices, dialogue, menu, controls } = this;
+    const { character, choices, dialogue, map, menu, controls } = this;
     if (menu.isOpen) this.updateMenu();
     else if (character.isOpen) character.update(controls);
     else if (dialogue.isOpen) dialogue.update(controls, delta);
+    else if (map.isOpen) map.update(controls, delta);
     else if (choices.isOpen) choices.update(controls);
     else return false;
     if (!this.scene.isActive()) return true;
-    if (![menu, character, choices, dialogue].some((m) => m.isOpen)) this.physics.resume();
+    if (![menu, character, choices, dialogue, map].some((m) => m.isOpen)) this.physics.resume();
     this.hud.update(this.player);
     return true;
   }
@@ -436,6 +450,7 @@ export class GameScene extends Phaser.Scene {
     this.dialogue.open(name, talks[Math.min(count, talks.length - 1)], () => {
       if (service === 'forja') this.openForge();
       else if (service === 'loja') this.openShop();
+      else if (service === 'mapas') this.openMapShop();
     });
   }
 
@@ -510,6 +525,68 @@ export class GameScene extends Phaser.Scene {
     }));
   }
 
+  private openMap(): void {
+    this.map.open(this.room.id, this.player.sprite.x, this.player.sprite.y);
+  }
+
+  /** O mapa em si é presente; os contornos das regiões custam Saudade. */
+  private openMapShop(): void {
+    const { progress } = this;
+    if (!progress.hasMap) {
+      progress.hasMap = true;
+      audio.play('nivel');
+      this.showBanner(`Mapa do Avesso\n${Controls.hasTouch(this) ? 'Toque no ícone do mapa, no alto' : 'Abra com N, ou Select no controle'}`, 3200);
+      saveProgress(progress);
+      return;
+    }
+    this.choices.open(() => ({
+      title: 'Papéis da Cartógrafa',
+      subtitle: `Saudade: ${progress.saudade}`,
+      choices: [
+        ...Object.entries(MAP_PRICES).map(([key, price]): Choice => {
+          const region = key as Region;
+          const owned = progress.maps.includes(region);
+          return {
+            label: `Contorno: ${REGION_NAMES[region]}`,
+            value: owned ? 'já é seu' : `${price}`,
+            detail: 'Mostra as salas que você ainda não achou.',
+            disabled: owned || progress.saudade < price,
+            choose: () => {
+              progress.saudade -= price;
+              progress.maps.push(region);
+              audio.play('saudade');
+              saveProgress(progress);
+              return true;
+            },
+          };
+        }),
+        { label: 'Sair', choose: () => false },
+      ],
+    }));
+  }
+
+  /** Lutas já vencidas, para repetir pelo desafio. */
+  private openBosses(): void {
+    this.physics.pause();
+    const { progress } = this;
+    this.choices.open(() => ({
+      title: 'Quem você quer enfrentar?',
+      subtitle: 'O que você ganhou continua seu.',
+      choices: [
+        ...BOSS_ORDER.filter((id) => progress.defeatedBosses.includes(id)).map((id): Choice => ({
+          label: BOSSES[id].name,
+          choose: () => {
+            progress.defeatedBosses.splice(progress.defeatedBosses.indexOf(id), 1);
+            saveProgress(progress);
+            this.enterRoom(BOSSES[id].arena, BOSSES[id].arrive);
+            return false;
+          },
+        })),
+        { label: 'Ficar aqui', choose: () => false },
+      ],
+    }));
+  }
+
   /** As jangadas ligam os Candeeiros já acesos. */
   private openTravel(): void {
     this.physics.pause();
@@ -521,7 +598,7 @@ export class GameScene extends Phaser.Scene {
           .filter((room) => room !== this.room.id)
           .map((room): Choice => ({
             label: ROOMS[room].name,
-            value: REGIONS[ROOMS[room].region ?? 'sertao'].name,
+            value: REGION_NAMES[ROOMS[room].region ?? 'sertao'],
             choose: () => {
               audio.play('mergulho');
               this.enterRoom(room, lampTile(room));
@@ -546,10 +623,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (result === 'chefe') {
-      this.progress.vaqueiroDefeated = false;
-      saveProgress(this.progress);
-      this.physics.resume();
-      this.enterRoom('curral', { col: 4, row: 8 });
+      this.openBosses();
       return;
     }
     if (result === 'nivel') {
@@ -588,9 +662,10 @@ export class GameScene extends Phaser.Scene {
         const memory = MEMORIES[treasure.key];
         if (memory) this.showBanner(`${memory.title}\nLeia em Memórias, na sua ficha`, 2600);
       } else if (treasure.kind === 'amuleto') {
-        this.progress.addAmulet('patua');
+        const id = treasure.amulet!;
+        this.progress.addAmulet(id);
         audio.play('nivel');
-        this.showBanner(`${AMULETS.patua.name}\n${AMULETS.patua.effect}`, 3000);
+        this.showBanner(`${AMULETS[id].name}\n${AMULETS[id].effect}`, 3000);
         saveProgress(this.progress);
       } else {
         this.player.flasks++;

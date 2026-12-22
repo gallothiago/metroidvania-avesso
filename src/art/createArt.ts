@@ -1,4 +1,5 @@
 import type * as Phaser from 'phaser';
+import { createCarrancaArt } from './carrancaArt';
 import { createFlaskArt, createHostArt, createPlayerArt, createSlashArt } from './characterArt';
 import { createChicoArt } from './chicoArt';
 import { createMaceioArt } from './maceioArt';
@@ -15,6 +16,7 @@ export function createArt(scene: Phaser.Scene): void {
     createHostArt,
     createSertaoEnemyArt,
     createChicoArt,
+    createCarrancaArt,
     createMaceioArt,
     createSlashArt,
     createFlaskArt,

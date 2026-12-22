@@ -5,6 +5,7 @@ export const REMEIRO = 'remeiro';
 export const RemeiroFrames = { walk: [0, 1, 2, 3], raise: [4, 5], chop: 6, sweepBack: [7, 8], sweep: 9, recovery: 10, hurt: 11 };
 export const WATER_ACROSS = 'agua-corre';
 export const WATER_UP = 'agua-sobe';
+export const WATER_DEEP = 'agua-funda';
 export const ChicoProps = { boat: 'barco-na-arvore', reeds: 'junco', carranca: 'carranca' } as const;
 
 const OUTLINE = '#040308';
@@ -62,6 +63,16 @@ export function createChicoArt(scene: Phaser.Scene): void {
         px(color, x, y, 1, length);
         px(color, x, y - 64, 1, length);
       }
+    },
+  });
+
+  createSheet(scene, {
+    key: WATER_DEEP,
+    width: 96,
+    height: 96,
+    draw: ({ px }) => {
+      px('#0f3442', 0, 0, 96, 96);
+      for (let n = 0; n < 60; n++) px(n % 5 === 0 ? '#3f8a90' : n % 2 ? '#174a58' : '#0b2934', noise(n, 21) * 84, noise(n, 22) * 96, 5 + noise(n, 23) * 8, 1);
     },
   });
 

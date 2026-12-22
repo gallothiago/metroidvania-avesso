@@ -22,6 +22,8 @@ export const PLAYER = {
   parry: { stamina: 18, window: 200, duration: 480, invulnerable: 450, refund: 30 },
   /** Por quanto tempo a plataforma de onde se desce deixa de segurar. */
   drop: { duration: 300, speed: 70 },
+  /** Nado com o Mergulho. Sem ele, o corpo só boia. */
+  swim: { speed: 88, up: 98, down: 105, sink: 16, float: 85 },
   hurt: { duration: 260, invulnerable: 600, knockback: 130 },
 };
 
@@ -43,6 +45,8 @@ export class Player {
   parried = false;
   /** Está sobre uma plataforma fina, por onde dá para descer. A cena atualiza a cada quadro. */
   onThinPlatform = false;
+  /** Onde fica a superfície da água funda em que ele está, ou null fora dela. A cena atualiza a cada quadro. */
+  waterSurface: number | null = null;
   /** Muda a cada golpe, para cada golpe acertar o mesmo inimigo só uma vez. */
   swingId = 0;
 
@@ -64,7 +68,7 @@ export class Player {
   private readonly slash: Phaser.GameObjects.Image;
 
   constructor(
-    scene: Phaser.Scene,
+    private readonly scene: Phaser.Scene,
     x: number,
     y: number,
     private readonly progress: Progress,
@@ -103,6 +107,9 @@ export class Player {
   }
 
   update(controls: Controls, delta: number): void {
+    // Dentro da água funda, quem manda na altura é o nado.
+    this.body.setGravityY(this.waterSurface === null ? 0 : -this.scene.physics.world.gravity.y);
+    if (this.waterSurface !== null) this.swim(controls, this.waterSurface, delta);
     this.stateTime += delta;
     this.animTime += delta;
     this.invulnerable = Math.max(0, this.invulnerable - delta);
@@ -161,6 +168,7 @@ export class Player {
       this.stamina = Math.min(this.progress.maxStamina, this.stamina + PLAYER.parry.refund);
       // Livre na hora, para dar tempo de revidar.
       this.setState('free');
+      this.health = Math.min(this.progress.maxHealth, this.health + this.progress.parryHeal);
       onParry?.();
       return false;
     }
@@ -198,6 +206,27 @@ export class Player {
     this.airJumpUsed = false;
   }
 
+  private dropDown(): void {
+    this.dropTime = PLAYER.drop.duration;
+    this.dropY = Math.round(this.body.bottom);
+    this.body.setVelocityY(PLAYER.drop.speed);
+  }
+
+  private swim(controls: Controls, surface: number, delta: number): void {
+    const { swim } = PLAYER;
+    const below = this.sprite.y - surface;
+    let goal = swim.sink;
+    if (!this.progress.dive) goal = below > 5 ? -swim.float : Math.sin(this.animTime / 350) * 5;
+    else if (this.state === 'free' && controls.moveY !== 0) goal = controls.moveY < 0 ? -swim.up : swim.down;
+    // Nadando, basta ir para baixo para atravessar uma plataforma fina.
+    if (goal > swim.sink && this.body.blocked.down && this.onThinPlatform) this.dropDown();
+    // Na superfície, ele não passa para fora da água sem pular.
+    if (goal < 0 && below < 3) goal = 0;
+    const { y } = this.body.velocity;
+    this.body.setVelocityY(y + (goal - y) * Math.min(1, delta / 110));
+    this.airJumpUsed = false;
+  }
+
   rest(): void {
     this.flasks = this.progress.maxFlasks;
     this.health = this.progress.maxHealth;
@@ -222,23 +251,24 @@ export class Player {
 
   private updateFree(controls: Controls): void {
     if (controls.moveX !== 0) this.facing = controls.moveX;
-    this.body.setVelocityX(controls.moveX * PLAYER.speed);
+    const swimming = this.waterSurface !== null;
+    this.body.setVelocityX(controls.moveX * (swimming ? PLAYER.swim.speed : PLAYER.speed));
 
     const onGround = this.body.blocked.down;
+    // Perto da superfície, dá para pular para fora da água.
+    const canLeap = this.waterSurface !== null && this.sprite.y - this.waterSurface < 9;
     if (onGround) this.airJumpUsed = false;
     const dropping = onGround && this.onThinPlatform;
     // Fora de uma plataforma fina, baixo e pulo juntos são só um pulo.
-    const action = this.buffered?.action === 'drop' && !dropping ? 'jump' : this.buffered?.action;
-    if (action === 'drop') {
+    const action = this.buffered?.action === 'drop' && !dropping && !swimming ? 'jump' : this.buffered?.action;
+    if (action === 'drop' && dropping) {
       this.buffered = null;
-      this.dropTime = PLAYER.drop.duration;
-      this.dropY = Math.round(this.body.bottom);
-      this.body.setVelocityY(PLAYER.drop.speed);
-    } else if (action === 'jump' && onGround) {
+      this.dropDown();
+    } else if (action === 'jump' && (swimming ? canLeap : onGround)) {
       this.buffered = null;
       this.body.setVelocityY(-PLAYER.jumpSpeed);
       audio.play('pulo');
-    } else if (action === 'jump' && this.progress.doubleJump && !this.airJumpUsed) {
+    } else if (action === 'jump' && !swimming && this.progress.doubleJump && !this.airJumpUsed) {
       this.buffered = null;
       this.airJumpUsed = true;
       this.body.setVelocityY(-PLAYER.airJumpSpeed);
@@ -248,7 +278,7 @@ export class Player {
       this.spend(this.progress.weapon.stamina);
       this.swingId++;
       this.setState('attack');
-    } else if (action === 'dodge' && onGround && this.stamina > 0) {
+    } else if (action === 'dodge' && (onGround || (swimming && this.progress.dive)) && this.stamina > 0) {
       this.spend(PLAYER.dodge.stamina * this.progress.dodgeCost);
       this.invulnerable = Math.max(this.invulnerable, PLAYER.dodge.invulnerable);
       this.setState('dodge');
@@ -358,6 +388,7 @@ export class Player {
       case 'attack':
         return this.stateTime < this.progress.weapon.windup ? F.windup : F.strike;
       default:
+        if (this.waterSurface !== null && !this.body.blocked.down) return vx === 0 && vy > -30 ? F.fall : F.run[Math.floor(this.animTime / 160) % F.run.length];
         if (!this.body.blocked.down && Math.abs(vy) > 20) return vy < 0 ? F.rise : F.fall;
         if (vx !== 0) return F.run[Math.floor(this.animTime / 80) % F.run.length];
         return F.idle[Math.floor(this.animTime / 600) % F.idle.length];

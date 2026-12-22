@@ -1,4 +1,5 @@
-import type { RoomId } from '../world/rooms';
+import type { BossId } from '../entities/Boss';
+import type { Region, RoomId } from '../world/rooms';
 import { AMULET_EFFECTS, AMULET_SLOTS, DAMAGE_PER_WEAPON_LEVEL, forgeCost, MAX_WEAPON_LEVEL, type AmuletId } from './Items';
 import { WEAPONS, WEAPON_ORDER, type Weapon, type WeaponId } from './Weapons';
 
@@ -18,8 +19,7 @@ export interface StainData {
   amount: number;
 }
 
-/** Saudade do chefe e das lembranças. A dos inimigos comuns fica no arquivo de cada um. */
-export const VAQUEIRO_REWARD = 400;
+/** Saudade das lembranças. A dos inimigos fica no arquivo de cada um. */
 export const MEMORY_REWARD = 150;
 
 const BASE = { health: 100, stamina: 100, flasks: 3 };
@@ -37,9 +37,16 @@ export class Progress {
   /** O atalho do Sertão, que só abre pelo outro lado. */
   shortcutOpen = false;
   stain: StainData | null = null;
-  vaqueiroDefeated = false;
+  /** Chefes vencidos. Repetir a luta tira o chefe daqui até ele cair de novo. */
+  readonly defeatedBosses: BossId[] = [];
   /** Dado pelo Vaqueiro de Couro Vivo. */
   doubleJump = false;
+  /** Dado pela Carranca. */
+  dive = false;
+  /** Salas por onde o jogador passou. O mapa mostra só estas, e as regiões compradas. */
+  readonly visited: RoomId[] = [];
+  hasMap = false;
+  readonly maps: Region[] = [];
   /** Último Candeeiro em que o jogador descansou, onde ele renasce. */
   lampRoom: RoomId = 'orla';
   /** Candeeiros já acesos, para onde as jangadas levam. */
@@ -100,6 +107,11 @@ export class Progress {
 
   get flaskHeal(): number {
     return FLASK_HEAL + (this.wears('santinho') ? AMULET_EFFECTS.santinho : 0);
+  }
+
+  /** Vida que volta a cada golpe aparado. */
+  get parryHeal(): number {
+    return this.wears('medalha') ? AMULET_EFFECTS.medalha : 0;
   }
 
   get enemyReward(): number {

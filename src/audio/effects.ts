@@ -185,6 +185,42 @@ const EFFECTS_DATA = {
     hiss(c, o, { duration: 0.28, volume: 0.8, from: 340, to: 1500, q: 1.5, attack: 0.05 });
     hiss(c, o, { at: 0.1, duration: 0.26, volume: 0.35, from: 2600, to: 900, q: 0.8 });
   } },
+  // A Carranca
+  avisoCarranca: { seconds: 0.9, peak: 0.6, draw: (c, o) => {
+    growl(c, o, 0, 0.75, 74, 128, 11);
+    for (let i = 0; i < 5; i++) thud(c, o, i * 0.1, 260 - i * 20, 0.35, 0.07);
+  } },
+  rugidoCarranca: { seconds: 1.7, peak: 0.8, draw: (c, o) => {
+    const room = reverb(c, o, 1.3, 0.6);
+    growl(c, o, 0, 1.3, 96, 52, 19);
+    growl(c, room, 0.05, 1.2, 148, 80, 27);
+    hiss(c, o, { duration: 1.1, volume: 0.4, from: 420, to: 1500, q: 0.6, attack: 0.3 });
+  } },
+  mordida: { seconds: 0.5, peak: 0.8, draw: (c, o) => {
+    for (const at of [0, 0.05]) hiss(c, o, { at, duration: 0.05, volume: 0.9, from: 1500, q: 1.6 });
+    thud(c, o, 0, 210, 1.1, 0.25);
+    thud(c, o, 0.05, 330, 0.6, 0.12);
+  } },
+  cuspe: { seconds: 0.6, peak: 0.5, draw: (c, o) => {
+    hiss(c, o, { duration: 0.3, volume: 0.7, from: 600, to: 2400, q: 1, attack: 0.03 });
+    for (let i = 0; i < 5; i++) tone(c, o, { at: i * 0.06, duration: 0.1, from: 230 + i * 50, to: 520 + i * 80, volume: 0.3 });
+  } },
+  cheia: { seconds: 2, peak: 0.8, draw: (c, o) => {
+    hiss(c, o, { duration: 1.9, volume: 1, from: 240, to: 1100, q: 0.4, attack: 0.25 });
+    hiss(c, o, { at: 0.15, duration: 1.4, volume: 0.4, type: 'highpass', from: 2400, attack: 0.2 });
+    thud(c, o, 0.05, 80, 1, 0.8);
+  } },
+  morteCarranca: { seconds: 4.4, peak: 0.85, draw: (c, o) => {
+    const room = reverb(c, o, 2.8, 0.9);
+    growl(c, o, 0, 2.4, 170, 40, 12);
+    growl(c, room, 0.2, 2.6, 255, 46, 16);
+    // A madeira do casco estala e o rio fecha por cima.
+    for (let i = 0; i < 9; i++) hiss(c, o, { at: 0.5 + i * 0.21 + (i % 2) * 0.05, duration: 0.07, volume: 0.7, from: 1300 - i * 90, q: 3 });
+    hiss(c, room, { at: 2, duration: 2.2, volume: 0.7, from: 900, to: 200, attack: 0.5 });
+  } },
+  mapa: { seconds: 0.4, peak: 0.24, draw: (c, o) => {
+    for (const at of [0, 0.09, 0.2]) hiss(c, o, { at, duration: 0.1, volume: 0.5, from: 2200, to: 3600, q: 0.8, attack: 0.03 });
+  } },
   // Vaqueiro
   casco: { seconds: 0.22, peak: 0.42, draw: (c, o) => {
     thud(c, o, 0, 120, 1, 0.16);

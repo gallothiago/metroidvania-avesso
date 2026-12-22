@@ -5,7 +5,7 @@ export interface Resident {
   name: string;
   /** Conversas em ordem; a última se repete. */
   talks: string[][];
-  service?: 'forja' | 'loja';
+  service?: 'forja' | 'loja' | 'mapas';
 }
 
 export const RESIDENTS: Record<NpcId, Resident> = {
@@ -34,10 +34,12 @@ export const RESIDENTS: Record<NpcId, Resident> = {
   },
   cartografa: {
     name: 'A Cartógrafa',
+    service: 'mapas',
     talks: [
       [
         'O Avesso dobrou o país feito papel. Pela saída da direita, você pisa no Sertão em dois minutos. Antes eram horas de estrada.',
         'Depois do Chão Rachado, siga pela Garganta de Sal. No alto dela mora o Vaqueiro. No fundo, o caminho desce até o Velho Chico.',
+        'Leve este mapa. Ele desenha sozinho por onde você passa. Do resto eu vendo o contorno, que papel não dá em árvore. Não mais.',
         'E acenda todo Candeeiro que achar. As jangadas só sabem voltar para onde há luz.',
       ],
       ['Risquei três mapas hoje. Os três já estão errados.'],

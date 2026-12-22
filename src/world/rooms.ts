@@ -1,8 +1,9 @@
 import type { WeaponId } from '../systems/Weapons';
 
-export type RoomId = 'praia' | 'orla' | 'pouso' | 'chao' | 'garganta' | 'telhado' | 'vereda' | 'casa' | 'cacimba' | 'margem' | 'mastros' | 'leito' | 'curral';
+export type RoomId = 'praia' | 'orla' | 'pouso' | 'chao' | 'garganta' | 'telhado' | 'vereda' | 'casa' | 'cacimba' | 'margem' | 'mastros' | 'leito' | 'igreja' | 'curral' | 'proa';
 
 export type Region = 'maceio' | 'sertao' | 'chico';
+export const REGION_NAMES: Record<Region, string> = { maceio: 'Maceió', sertao: 'Sertão', chico: 'Velho Chico' };
 
 export interface TilePosition {
   col: number;
@@ -25,9 +26,12 @@ export interface Door {
   arrive: TilePosition;
 }
 
-/** Trecho de rio: a água que corre empurra para os lados e inverte; a que sobe carrega para o alto. */
+/**
+ * Trecho de rio: a água que corre empurra para os lados e inverte, e a que sobe carrega para o alto.
+ * Na funda só se entra com o Mergulho; sem ele, o corpo boia.
+ */
 export interface Current {
-  kind: 'corre' | 'sobe';
+  kind: 'corre' | 'sobe' | 'funda';
   col: number;
   row: number;
   width: number;
@@ -65,7 +69,8 @@ export const WEAPON_SYMBOLS: Record<string, WeaponId> = { M: 'machado', S: 'lanc
  *   I  amuleto escondido (uma vez só)
  *   Maceió: C cadeira gigante   f farol   q coqueiro torto   p piscina natural   J jangada
  *           k forja   n placa com recado   1 Ferreira   2 Mercador   3 Cartógrafa   4 rádio
- *   b  barco na árvore   j  junco   K  proa da Carranca adormecida (Velho Chico)
+ *   b  barco na árvore   j  junco   K  proa da Carranca, que leva à luta (Velho Chico)
+ *   W  a chefe Carranca   Y  medalha (amuleto escondido, uma vez só)
  *
  * As três últimas linhas são chão, porque os botões de toque ficam sobre elas.
  * O pulo alcança 3 blocos de altura e cerca de 5 de distância. Com o Salto Duplo, 6 de altura.
@@ -389,7 +394,7 @@ export const ROOMS: Record<RoomId, RoomData> = {
       '......................................................',
       '......................................................',
       '......................................................',
-      '...b..j..#..j..........R............R..j.#.s.x..K..I..',
+      '...b..j..#..j..........R............R..j.#.s.L..K..I..',
       '#################...#######....#######################',
       '#################...#######....#######################',
       '#################...#######....#######################',
@@ -401,6 +406,45 @@ export const ROOMS: Record<RoomId, RoomData> = {
     ],
     exits: [
       { side: 'left', rows: [0, 8], to: 'mastros', arrive: { col: 24, row: 5 } },
+      { side: 'right', rows: [0, 8], to: 'igreja', arrive: { col: 1, row: 4 } },
+    ],
+    door: { label: 'acordar a Carranca', to: 'proa', arrive: { col: 4, row: 8 } },
+  },
+  igreja: {
+    name: 'Igreja Afundada',
+    region: 'chico',
+    map: [
+      '..................................',
+      '..................................',
+      '..................................',
+      '..................................',
+      '..s.j.............................',
+      '########.......................###',
+      '########.......................###',
+      '####...........................###',
+      '#.................##.............#',
+      '#...............##..##...........#',
+      '#.............##......##.........#',
+      '#............##........##........#',
+      '#............#..........#.......O#',
+      '#............#..........#.....---#',
+      '#............#..........#........#',
+      '#............#.....Y....#........#',
+      '#............#....---...#........#',
+      '#----........#..........#........#',
+      '#................................#',
+      '#................................#',
+      '#.x..j...s......s..x.s.....b..j..#',
+      '##################################',
+      '##################################',
+      '##################################',
+    ],
+    currents: [
+      { kind: 'funda', col: 8, row: 6, width: 23, height: 2 },
+      { kind: 'funda', col: 1, row: 8, width: 32, height: 13 },
+    ],
+    exits: [
+      { side: 'left', rows: [0, 4], to: 'leito', arrive: { col: 52, row: 8 } },
     ],
   },
   curral: {
@@ -421,6 +465,26 @@ export const ROOMS: Record<RoomId, RoomData> = {
     ],
     exits: [],
     door: { label: 'sair', to: 'telhado', arrive: { col: 12, row: 10 } },
+  },
+  proa: {
+    name: 'Onde o Rio Dorme',
+    region: 'chico',
+    map: [
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#........................#',
+      '#..----....----....----..#',
+      '#........................#',
+      '#.B...............W......#',
+      '##########################',
+      '##########################',
+      '##########################',
+    ],
+    exits: [],
+    door: { label: 'sair', to: 'leito', arrive: { col: 44, row: 8 } },
   },
 };
 
