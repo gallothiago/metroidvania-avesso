@@ -17,7 +17,7 @@ export const PLAYER = {
   inputBuffer: 150,
   dodge: { stamina: 25, duration: 340, speed: 190, invulnerable: 260 },
   /** A cura só vem no fim do gole: levar um golpe antes interrompe, mas não gasta o frasco. */
-  flask: { count: 3, heal: 45, duration: 900, healAt: 620, speed: 28 },
+  flask: { heal: 45, duration: 900, healAt: 620, speed: 28 },
   hurt: { duration: 260, invulnerable: 600, knockback: 130 },
 };
 
@@ -32,7 +32,7 @@ export class Player {
   stamina: number;
   state: State = 'free';
   facing = 1;
-  flasks = PLAYER.flask.count;
+  flasks: number;
   /** Vida recuperada neste quadro por um frasco, para a cena mostrar. */
   healed = 0;
   /** Muda a cada golpe, para cada golpe acertar o mesmo inimigo só uma vez. */
@@ -61,6 +61,7 @@ export class Player {
   ) {
     this.health = progress.maxHealth;
     this.stamina = progress.maxStamina;
+    this.flasks = progress.maxFlasks;
     // A origem fica no centro do corpo, não no centro do desenho.
     this.sprite = scene.add.sprite(x, y, INTOCADO, 0).setDepth(10).setDisplayOrigin(16, 19);
     scene.physics.add.existing(this.sprite);
@@ -146,7 +147,7 @@ export class Player {
   }
 
   rest(): void {
-    this.flasks = PLAYER.flask.count;
+    this.flasks = this.progress.maxFlasks;
     this.health = this.progress.maxHealth;
     this.stamina = this.progress.maxStamina;
   }

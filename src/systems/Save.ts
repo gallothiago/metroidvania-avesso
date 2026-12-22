@@ -5,8 +5,8 @@ const VERSION = 1;
 
 /** Grava o progresso neste navegador. Se ele bloquear o armazenamento, o jogo segue sem salvar. */
 export function saveProgress(p: Progress): void {
-  const { saudade, points, weapons, equipped, shortcutOpen, stain, vaqueiroDefeated, doubleJump, memories } = p;
-  const data = { saudade, points, weapons, equipped, shortcutOpen, stain, vaqueiroDefeated, doubleJump, memories };
+  const { saudade, points, weapons, equipped, shortcutOpen, stain, vaqueiroDefeated, doubleJump, lampRoom, memories } = p;
+  const data = { saudade, points, weapons, equipped, shortcutOpen, stain, vaqueiroDefeated, doubleJump, lampRoom, memories };
   try {
     localStorage.setItem(KEY, JSON.stringify({ version: VERSION, ...data }));
   } catch {
@@ -28,6 +28,7 @@ export function loadProgress(): Progress {
     // Campos que não existiam nos primeiros salvamentos.
     progress.vaqueiroDefeated = data.vaqueiroDefeated ?? false;
     progress.doubleJump = data.doubleJump ?? false;
+    progress.lampRoom = data.lampRoom ?? 'pouso';
     progress.memories.push(...(data.memories ?? []));
     return progress;
   } catch {

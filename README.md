@@ -3,7 +3,7 @@
 Metroidvania 2D em pixel art para navegador, no celular e no PC, com suporte a controle externo.
 Feito com [Phaser](https://phaser.io), TypeScript e Vite.
 
-Por enquanto há o começo do Sertão: quatro salas ligadas entre si e o primeiro chefe. A arte é pixel art sombria, toda desenhada por código em `src/art/`.
+Por enquanto há o Sertão: sete salas ligadas entre si, três tipos de inimigo e o primeiro chefe. A arte é pixel art sombria, toda desenhada por código em `src/art/`.
 
 ## Rodar
 
@@ -33,8 +33,10 @@ O terminal mostra um endereço "Network": abra-o no celular, na mesma rede Wi-Fi
 - Atacar e esquivar gastam fôlego (barra verde), que volta depois de um instante sem agir.
 - A esquiva ignora dano durante boa parte do rolamento.
 - O Hospedeiro mostra `!` antes de atacar. O tempo do aviso varia, e só o machado o interrompe nessa hora.
-- São três Frascos de Luz, que curam 45 cada. Ser atingido antes do fim do gole interrompe a cura.
-- Descansar no Candeeiro recupera tudo, inclusive os frascos, mas traz os inimigos de volta. Ao morrer, você renasce nele.
+- O Espinheiro não sai do lugar, mas cospe espinhos de longe. Dá para desviar, esquivar ou cortar o espinho no ar, e qualquer golpe interrompe o disparo.
+- O Porteiro bloqueia pela frente com uma porta. Ataque pelas costas, espere ele errar o golpe ou abra a guarda com o machado.
+- São três Frascos de Luz (há um quarto escondido), que curam 45 cada. Ser atingido antes do fim do gole interrompe a cura.
+- Descansar no Candeeiro recupera tudo, inclusive os frascos, mas traz os inimigos de volta. Ao morrer, você renasce no último em que descansou.
 
 ## Armas
 
@@ -52,7 +54,7 @@ Com `false`, o jogo começa só com a espada, e as outras aparecem no Sertão.
 - Cada inimigo vencido deixa Saudade. No Candeeiro, ela sobe Vigor (vida), Fôlego, Força ou Destreza (dano).
 - Ao morrer, toda a Saudade fica numa mancha no chão. Encoste nela para recuperar.
 - Morrer de novo antes disso apaga a mancha anterior.
-- O progresso fica salvo no navegador. Ao voltar, o jogo começa no Candeeiro.
+- O progresso fica salvo no navegador. Ao voltar, o jogo começa no último Candeeiro.
 - Depois de vencer o Vaqueiro, o menu do Candeeiro deixa enfrentá-lo de novo, sem perder o progresso e sem repetir a recompensa.
 - Para apagar tudo, use "Recomeçar o jogo" no menu do Candeeiro.
 
@@ -63,7 +65,10 @@ Alto do Sol Preto  <---  Garganta de Sal (topo)
       |                        ^
    (atalho)                    |
       v                        |
-Pouso do Candeeiro ---> Chão Rachado ---> Garganta de Sal (base)
+Pouso do Candeeiro ---> Chão Rachado ---> Garganta de Sal (base) ---> Vereda dos Espinhos
+                                                                             |
+                                                                             v
+                                              Cacimba Funda <--- Casa de Farinha (Candeeiro)
 ```
 
 O chefe, o Vaqueiro de Couro Vivo, fica atrás da porta no Alto do Sol Preto e dá o Salto Duplo.
@@ -71,7 +76,7 @@ O chefe, o Vaqueiro de Couro Vivo, fica atrás da porta no Alto do Sol Preto e d
 As salas são desenhadas em texto em `src/world/rooms.ts`, com a legenda dos símbolos no próprio arquivo.
 Cair num abismo tira 25 de vida e devolve o jogador ao último chão firme.
 
-Os números ficam em `PLAYER` (`src/entities/Player.ts`), `HOST` (`src/entities/Host.ts`), `BOSS` (`src/entities/Vaqueiro.ts`), `src/systems/Weapons.ts` e `src/systems/Progress.ts`.
+Os números ficam em `PLAYER` (`src/entities/Player.ts`), `HOST` (`src/entities/Host.ts`), `ESPINHEIRO_STATS` (`src/entities/Espinheiro.ts`), `PORTEIRO_STATS` (`src/entities/Porteiro.ts`), `BOSS` (`src/entities/Vaqueiro.ts`), `src/systems/Weapons.ts` e `src/systems/Progress.ts`.
 
 ## Estrutura
 

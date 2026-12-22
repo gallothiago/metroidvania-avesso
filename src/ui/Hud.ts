@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { FLASK } from '../art/characterArt';
 import { audio } from '../audio/engine';
-import { PLAYER, type Player } from '../entities/Player';
+import type { Player } from '../entities/Player';
 import { SOUND_ICON } from '../input/Controls';
 import type { Progress } from '../systems/Progress';
 import { WEAPONS, WEAPON_ORDER } from '../systems/Weapons';
@@ -21,7 +21,7 @@ export class Hud {
   private readonly saudade: Phaser.GameObjects.Text;
   private readonly weapons: Phaser.GameObjects.Text[];
   private readonly soundIcon: Phaser.GameObjects.Graphics;
-  private readonly flasks: Phaser.GameObjects.Image[];
+  private readonly flasks: Phaser.GameObjects.Image[] = [];
   private readonly bossParts: Phaser.GameObjects.GameObject[];
   private readonly bossFill: Phaser.GameObjects.Rectangle;
 
@@ -41,9 +41,6 @@ export class Hud {
     this.drawSoundIcon();
     this.weapons = WEAPON_ORDER.map(() =>
       scene.add.text(0, 44, '', { fontFamily: 'monospace', fontSize: '10px' }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(91),
-    );
-    this.flasks = Array.from({ length: PLAYER.flask.count }, (_, i) =>
-      scene.add.image(12 + i * 11, 30, FLASK).setScrollFactor(0).setDepth(91),
     );
 
     const bossName = scene.add
@@ -86,6 +83,10 @@ export class Hud {
     this.setBar(this.health, player.health, this.progress.maxHealth);
     this.setBar(this.stamina, player.stamina, this.progress.maxStamina);
     this.saudade.setText(`◆ ${this.progress.saudade}`);
+    while (this.flasks.length < this.progress.maxFlasks) {
+      const x = 12 + this.flasks.length * 11;
+      this.flasks.push(this.scene.add.image(x, 30, FLASK).setScrollFactor(0).setDepth(91));
+    }
     this.flasks.forEach((image, i) => image.setFrame(i < player.flasks ? 0 : 1));
 
     // Todas as armas à vista, com a que está na mão em destaque.

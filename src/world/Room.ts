@@ -1,8 +1,12 @@
 import * as Phaser from 'phaser';
+import type { Enemy, EnemySpot } from '../entities/Enemy';
+import { Espinheiro } from '../entities/Espinheiro';
 import { Host } from '../entities/Host';
+import { Porteiro } from '../entities/Porteiro';
 import { Vaqueiro } from '../entities/Vaqueiro';
 import { WeaponPickup } from '../entities/WeaponPickup';
-import type { Progress } from '../systems/Progress';
+import { FLASK } from '../art/characterArt';
+import { FLASK_KEY, type Progress } from '../systems/Progress';
 import { ROOMS, TILE, WEAPON_SYMBOLS, type Exit, type RoomId, type TilePosition } from './rooms';
 import { noise } from '../art/sheet';
 import { Props, SOLID_TILES, Tiles, TILESET } from '../art/worldArt';
@@ -13,25 +17,31 @@ export interface Point {
   y: number;
 }
 
+/** Algo que se recolhe uma vez só: lembrança ou Frasco de Luz extra. */
+export interface Treasure extends Point {
+  key: string;
+  kind: 'lembranca' | 'frasco';
+  parts: (Phaser.GameObjects.Shape | Phaser.GameObjects.Image)[];
+}
+
 /** Uma sala montada a partir do desenho em rooms.ts. */
 export class Room {
   readonly name: string;
   readonly width: number;
   readonly height: number;
-  readonly hosts: Host[] = [];
+  readonly enemies: Enemy[] = [];
   readonly pickups: WeaponPickup[] = [];
   lamp: Point | null = null;
   lever: Point | null = null;
   gate: Phaser.GameObjects.Image | null = null;
   door: Point | null = null;
-  memory: (Point & { key: string }) | null = null;
+  readonly treasures: Treasure[] = [];
   boss: Vaqueiro | null = null;
 
   private readonly map: string[];
   private readonly layer: Phaser.Tilemaps.TilemapLayer;
   private readonly tilemap: Phaser.Tilemaps.Tilemap;
   private readonly props: Phaser.GameObjects.GameObject[] = [];
-  private memoryParts: (Phaser.GameObjects.Shape | Phaser.GameObjects.Image)[] = [];
   private readonly colliders: Phaser.Physics.Arcade.Collider[] = [];
 
   constructor(
@@ -59,7 +69,7 @@ export class Room {
 
     this.darkenPits();
 
-    const bodies: Phaser.GameObjects.GameObject[] = [player, ...this.hosts.map((h) => h.sprite)];
+    const bodies: Phaser.GameObjects.GameObject[] = [player, ...this.enemies.map((e) => e.sprite)];
     if (this.boss) bodies.push(this.boss.sprite);
     this.colliders.push(scene.physics.add.collider(bodies, this.layer));
     if (this.gate) this.colliders.push(scene.physics.add.collider(bodies, this.gate));
@@ -70,6 +80,8 @@ export class Room {
     const symbol = this.map[Math.floor(y / TILE)]?.[Math.floor(x / TILE)];
     return symbol === '#' || symbol === '-';
   };
+
+  readonly isWall = (x: number, y: number): boolean => this.map[Math.floor(y / TILE)]?.[Math.floor(x / TILE)] === '#';
 
   /** Saída por onde o jogador acabou de passar, ou null. */
   exitAt(x: number, y: number): Exit | null {
@@ -83,10 +95,10 @@ export class Room {
     );
   }
 
-  /** Tira a lembrança da sala depois de recolhida. */
-  takeMemory(): void {
-    this.memory = null;
-    this.memoryParts.forEach((p) => p.setVisible(false));
+  /** Tira da sala o que foi recolhido. */
+  take(treasure: Treasure): void {
+    this.treasures.splice(this.treasures.indexOf(treasure), 1);
+    treasure.parts.forEach((p) => p.setVisible(false));
   }
 
   openGate(): void {
@@ -99,7 +111,7 @@ export class Room {
 
   destroy(): void {
     this.colliders.forEach((c) => c.destroy());
-    this.hosts.forEach((h) => h.destroy());
+    this.enemies.forEach((e) => e.destroy());
     this.pickups.forEach((p) => p.destroy());
     this.boss?.destroy();
     this.scene.tweens.killTweensOf(this.props);
@@ -155,9 +167,14 @@ export class Room {
         prop(Props.lamp);
         this.props.push(addLight(scene, x + 6, floor - 24, 0xffa648, 1.3, 0.75));
         break;
-      case 'H': {
+      case 'H':
+      case 'E':
+      case 'P': {
         const key = `${this.id}:${at.col},${at.row}`;
-        if (!defeated.has(key)) this.hosts.push(new Host(scene, x, floor - 13, key, this.hasGround));
+        if (defeated.has(key)) break;
+        const spot: EnemySpot = { x, floor, key, hasGround: this.hasGround, isWall: this.isWall };
+        const Kind = { H: Host, E: Espinheiro, P: Porteiro }[symbol];
+        this.enemies.push(new Kind(scene, spot));
         break;
       }
       case 'V':
@@ -166,12 +183,13 @@ export class Room {
       case 'O': {
         const key = `${this.id}:${at.col},${at.row}`;
         if (progress.memories.includes(key)) break;
-        this.memory = { x, y: floor - 8, key };
-        this.memoryParts = [
-          addLight(scene, x, floor - 8, 0x9a7aff, 0.45, 0.8),
-          scene.add.star(x, floor - 8, 4, 2, 6, 0xffffff).setDepth(6),
-        ];
-        this.props.push(...this.memoryParts);
+        this.addTreasure({ x, y: floor - 8, key, kind: 'lembranca' }, 0x9a7aff, scene.add.star(x, floor - 8, 4, 2, 6, 0xffffff));
+        break;
+      }
+      case 'F': {
+        const key = `${FLASK_KEY}${this.id}`;
+        if (progress.memories.includes(key)) break;
+        this.addTreasure({ x, y: floor - 10, key, kind: 'frasco' }, 0xffa648, scene.add.image(x, floor - 10, FLASK));
         break;
       }
       case 'c':
@@ -203,5 +221,11 @@ export class Room {
         prop(Props.door);
         break;
     }
+  }
+
+  private addTreasure(treasure: Omit<Treasure, 'parts'>, color: number, shape: Treasure['parts'][number]): void {
+    const parts = [addLight(this.scene, treasure.x, treasure.y, color, 0.45, 0.8), shape.setDepth(6)];
+    this.treasures.push({ ...treasure, parts });
+    this.props.push(...parts);
   }
 }

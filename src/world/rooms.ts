@@ -1,6 +1,6 @@
 import type { WeaponId } from '../systems/Weapons';
 
-export type RoomId = 'pouso' | 'chao' | 'garganta' | 'telhado' | 'curral';
+export type RoomId = 'pouso' | 'chao' | 'garganta' | 'telhado' | 'vereda' | 'casa' | 'cacimba' | 'curral';
 
 export interface TilePosition {
   col: number;
@@ -41,7 +41,9 @@ export const WEAPON_SYMBOLS: Record<string, WeaponId> = { M: 'machado', S: 'lanc
  *   L  Candeeiro             H  Hospedeiro           c  cacto (enfeite)
  *   M  machado               S  lança                B  porta
  *   G  portão do atalho      A  alavanca do portão   V  o chefe Vaqueiro
+ *   E  Espinheiro            P  Porteiro
  *   O  lembrança (Saudade extra, uma vez só)
+ *   F  Frasco de Luz extra (uma vez só)
  *   t  árvore seca   x  ossada   s  sombra de alguém apagado (enfeites)
  *
  * As três últimas linhas são chão, porque os botões de toque ficam sobre elas.
@@ -116,10 +118,10 @@ export const ROOMS: Record<RoomId, RoomData> = {
       '#....................#',
       '#......-----.........#',
       '#....................#',
-      '.....................#',
-      '..............------.#',
-      '.....................#',
-      '....c....x.......s...#',
+      '......................',
+      '..............------..',
+      '......................',
+      '....c....x.......s....',
       '######################',
       '######################',
       '######################',
@@ -127,6 +129,7 @@ export const ROOMS: Record<RoomId, RoomData> = {
     exits: [
       { side: 'left', rows: [23, 26], to: 'chao', arrive: { col: 46, row: 8 } },
       { side: 'left', rows: [2, 5], to: 'telhado', arrive: { col: 42, row: 10 } },
+      { side: 'right', rows: [23, 26], to: 'vereda', arrive: { col: 1, row: 8 } },
     ],
   },
   telhado: {
@@ -153,6 +156,86 @@ export const ROOMS: Record<RoomId, RoomData> = {
     ],
     door: { label: 'entrar', to: 'curral', arrive: { col: 4, row: 8 } },
   },
+  vereda: {
+    name: 'Vereda dos Espinhos',
+    map: [
+      '.................................O................',
+      '...............................----...............',
+      '..................................................',
+      '..................................................',
+      '..................................................',
+      '..................................................',
+      '..........................----............E.......',
+      '.........................................###......',
+      '.t...x..c........x.E...s.........c.H..t..###..x.c.',
+      '###########....###########.....###################',
+      '###########....###########.....###################',
+      '###########....###########.....###################',
+    ],
+    exits: [
+      { side: 'left', rows: [0, 8], to: 'garganta', arrive: { col: 20, row: 26 } },
+      { side: 'right', rows: [0, 8], to: 'casa', arrive: { col: 1, row: 8 } },
+    ],
+  },
+  casa: {
+    name: 'Casa de Farinha',
+    map: [
+      '#########....##################...######',
+      '#########....##################...######',
+      '##.......................##...........##',
+      '##.......................##...........##',
+      '.........................##.............',
+      '........................................',
+      '........................................',
+      '........................................',
+      '....s.x......s...P....x.....s..L...x....',
+      '########################################',
+      '########################################',
+      '########################################',
+    ],
+    exits: [
+      { side: 'left', rows: [4, 8], to: 'vereda', arrive: { col: 48, row: 8 } },
+      { side: 'right', rows: [4, 8], to: 'cacimba', arrive: { col: 1, row: 5 } },
+    ],
+  },
+  cacimba: {
+    name: 'Cacimba Funda',
+    map: [
+      '########################',
+      '#......................#',
+      '.......................#',
+      '...................O...#',
+      '................------.#',
+      '..c....................#',
+      '#------................#',
+      '#......................#',
+      '#......................#',
+      '#.......-----..........#',
+      '#......................#',
+      '#.................E....#',
+      '#.............-------..#',
+      '#......................#',
+      '#......................#',
+      '#......-----...........#',
+      '#......................#',
+      '#.H.x..................#',
+      '#-----.................#',
+      '#......................#',
+      '#......................#',
+      '#......-----...........#',
+      '#......................#',
+      '#......................#',
+      '#............-----.....#',
+      '#......................#',
+      '#.s.x..t......P.....F.s#',
+      '########################',
+      '########################',
+      '########################',
+    ],
+    exits: [
+      { side: 'left', rows: [2, 5], to: 'casa', arrive: { col: 38, row: 8 } },
+    ],
+  },
   curral: {
     name: 'Curral sem Chuva',
     map: [
@@ -173,3 +256,9 @@ export const ROOMS: Record<RoomId, RoomData> = {
     door: { label: 'sair', to: 'telhado', arrive: { col: 12, row: 10 } },
   },
 };
+
+/** Onde o jogador aparece ao renascer no Candeeiro de uma sala. */
+export function lampTile(id: RoomId): TilePosition {
+  const row = ROOMS[id].map.findIndex((line) => line.includes('L'));
+  return { col: ROOMS[id].map[row].indexOf('L'), row };
+}

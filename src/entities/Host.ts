@@ -1,12 +1,14 @@
 import * as Phaser from 'phaser';
 import { HOSPEDEIRO, HostFrames, SLASH } from '../art/characterArt';
 import { audio } from '../audio/engine';
+import { Enemy, type EnemySpot } from './Enemy';
 import { bodyArea } from './geometry';
 import type { Player } from './Player';
 
 /** Todos os números do Hospedeiro. Tempos em milissegundos. */
 export const HOST = {
   maxHealth: 80,
+  reward: 40,
   walkSpeed: 25,
   chaseSpeed: 55,
   sight: 120,
@@ -17,53 +19,47 @@ export const HOST = {
   hurt: { duration: 220, knockback: 70 },
 };
 
-type State = 'patrol' | 'chase' | 'windup' | 'attack' | 'recovery' | 'hurt' | 'dead';
+type State = 'patrol' | 'chase' | 'windup' | 'attack' | 'recovery' | 'hurt';
 
 /** Hospedeiro: sobrevivente já quase tomado pelo Hóspede. Inimigo básico. */
-export class Host {
-  readonly sprite: Phaser.GameObjects.Sprite;
-  health = HOST.maxHealth;
-  state: State = 'patrol';
-
-  private stateTime = 0;
-  private facing = -1;
+export class Host extends Enemy<State> {
   private windup = HOST.windups[0];
-  private flash = 0;
-  private lastSwingId = 0;
   private landedHit = false;
-  private readonly warning: Phaser.GameObjects.Text;
   private readonly slash: Phaser.GameObjects.Image;
-  private readonly bar: Phaser.GameObjects.Rectangle;
 
-  constructor(
-    scene: Phaser.Scene,
-    private readonly homeX: number,
-    homeY: number,
-    /** Identifica o inimigo, para ele continuar morto até o jogador descansar. */
-    readonly key: string,
-    /** Diz se há chão num ponto, para o inimigo não cair nos abismos. */
-    private readonly hasGround: (x: number, y: number) => boolean,
-  ) {
-    this.sprite = scene.add.sprite(homeX, homeY, HOSPEDEIRO, 0).setDepth(8).setDisplayOrigin(22, 33);
-    scene.physics.add.existing(this.sprite);
-    this.body.setSize(14, 24, false).setOffset(15, 21);
-    this.body.setCollideWorldBounds(true);
-    this.slash = scene.add.image(homeX, homeY, SLASH).setDepth(9).setTint(0xff5a3c).setVisible(false);
-    this.warning = scene.add
-      .text(homeX, homeY, '!', { fontFamily: 'monospace', fontSize: '14px', color: '#ff6b5e', fontStyle: 'bold' })
-      .setOrigin(0.5)
-      .setDepth(83)
-      .setVisible(false);
-    this.bar = scene.add.rectangle(homeX, homeY, 20, 2, 0xd9534f).setOrigin(0, 0.5).setDepth(83).setVisible(false);
+  constructor(scene: Phaser.Scene, spot: EnemySpot) {
+    super(
+      scene,
+      spot,
+      {
+        texture: HOSPEDEIRO,
+        maxHealth: HOST.maxHealth,
+        reward: HOST.reward,
+        body: { width: 14, height: 24 },
+        origin: { x: 22, y: 33 },
+        headroom: 33,
+      },
+      'patrol',
+    );
+    this.slash = scene.add.image(spot.x, spot.floor, SLASH).setDepth(9).setTint(0xff5a3c).setVisible(false);
   }
 
-  get body(): Phaser.Physics.Arcade.Body {
-    return this.sprite.body as Phaser.Physics.Arcade.Body;
+  tryHit(player: Player): boolean {
+    if (this.state !== 'attack' || this.landedHit) return false;
+    const { reach, height, damage } = HOST.attack;
+    const x = this.facing > 0 ? this.sprite.x : this.sprite.x - reach;
+    const area = new Phaser.Geom.Rectangle(x, this.sprite.y - height / 2, reach, height);
+    if (!Phaser.Geom.Intersects.RectangleToRectangle(area, bodyArea(player.body))) return false;
+    this.landedHit = player.takeHit(damage, this.sprite.x);
+    return this.landedHit;
   }
 
-  update(player: Player, delta: number): void {
-    this.stateTime += delta;
-    this.flash = Math.max(0, this.flash - delta);
+  override destroy(): void {
+    super.destroy();
+    this.slash.destroy();
+  }
+
+  protected think(player: Player): void {
     const dx = player.sprite.x - this.sprite.x;
     const dy = Math.abs(player.sprite.y - this.sprite.y);
     const seesPlayer = player.state !== 'dead' && Math.abs(dx) < HOST.sight && dy < 50;
@@ -71,7 +67,7 @@ export class Host {
     switch (this.state) {
       case 'patrol':
         if (seesPlayer) this.setState('chase');
-        else this.patrol();
+        else this.patrol(HOST.walkSpeed);
         break;
       case 'chase':
         if (!seesPlayer) {
@@ -108,71 +104,22 @@ export class Host {
       case 'hurt':
         if (this.stateTime >= HOST.hurt.duration) this.setState('chase');
         break;
-      case 'dead':
-        this.body.setVelocityX(0);
-        break;
     }
     this.stopAtEdge();
-    this.draw();
   }
 
-  /** Devolve true se o golpe do Hospedeiro tirou vida do jogador neste quadro. */
-  tryHit(player: Player): boolean {
-    if (this.state !== 'attack' || this.landedHit) return false;
-    const { reach, height, damage } = HOST.attack;
-    const x = this.facing > 0 ? this.sprite.x : this.sprite.x - reach;
-    const area = new Phaser.Geom.Rectangle(x, this.sprite.y - height / 2, reach, height);
-    if (!Phaser.Geom.Intersects.RectangleToRectangle(area, bodyArea(player.body))) return false;
-    this.landedHit = player.takeHit(damage, this.sprite.x);
-    return this.landedHit;
+  protected onHurt(player: Player, breaksPoise: boolean): void {
+    // Quem já começou a atacar só é interrompido por armas pesadas.
+    if (!breaksPoise && (this.state === 'windup' || this.state === 'attack')) return;
+    this.body.setVelocityX(player.facing * HOST.hurt.knockback);
+    this.setState('hurt');
   }
 
-  /** Devolve true se o golpe do jogador acertou neste quadro. */
-  tryTakeHit(player: Player, damage: number, breaksPoise: boolean): boolean {
-    const area = player.attackArea;
-    if (!area || this.state === 'dead' || this.lastSwingId === player.swingId) return false;
-    if (!Phaser.Geom.Intersects.RectangleToRectangle(area, bodyArea(this.body))) return false;
-
-    this.lastSwingId = player.swingId;
-    this.health = Math.max(0, this.health - damage);
-    this.flash = 90;
-    if (this.health === 0) {
-      this.setState('dead');
-      audio.play('morteHospedeiro', { x: this.sprite.x, vary: 0.12 });
-    } else if (breaksPoise || (this.state !== 'windup' && this.state !== 'attack')) {
-      // Quem já começou a atacar só é interrompido por armas pesadas.
-      this.body.setVelocityX(player.facing * HOST.hurt.knockback);
-      this.setState('hurt');
-    }
-    return true;
+  protected isWarning(): boolean {
+    return this.state === 'windup';
   }
 
-  destroy(): void {
-    for (const part of [this.sprite, this.slash, this.warning, this.bar]) part.destroy();
-  }
-
-  private stopAtEdge(): void {
-    const direction = Math.sign(this.body.velocity.x);
-    if (direction === 0 || !this.body.blocked.down) return;
-    if (this.hasGround(this.sprite.x + direction * 10, this.body.bottom + 4)) return;
-    this.body.setVelocityX(0);
-    if (this.state === 'patrol') this.facing = -direction;
-  }
-
-  private patrol(): void {
-    const offset = this.sprite.x - this.homeX;
-    const blocked = this.facing > 0 ? this.body.blocked.right : this.body.blocked.left;
-    if (Math.abs(offset) > 30) this.facing = -Math.sign(offset);
-    else if (blocked) this.facing = -this.facing;
-    this.body.setVelocityX(this.facing * HOST.walkSpeed);
-  }
-
-  private setState(state: State): void {
-    this.state = state;
-    this.stateTime = 0;
-  }
-
-  private frame(): number {
+  protected frame(): number {
     const F = HostFrames;
     switch (this.state) {
       case 'windup':
@@ -192,23 +139,13 @@ export class Host {
     }
   }
 
-  private draw(): void {
-    const { sprite, facing } = this;
-    const { x, y } = sprite;
-    const dead = this.state === 'dead';
-    sprite.setFrame(this.frame()).setFlipX(facing < 0);
-    if (this.flash > 0) sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
-    else sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
-    sprite.setAlpha(dead ? Math.max(0, 1 - this.stateTime / 700) : 1);
-    this.warning.setVisible(this.state === 'windup').setPosition(x, y - 40);
+  protected override draw(): void {
+    super.draw();
+    const { x, y } = this.sprite;
     this.slash
       .setVisible(this.state === 'attack')
-      .setPosition(x + facing * (HOST.attack.reach - 13), y - 2)
-      .setScale(facing, 0.8)
+      .setPosition(x + this.facing * (HOST.attack.reach - 13), y - 2)
+      .setScale(this.facing, 0.8)
       .setAlpha(1 - (this.stateTime / HOST.attack.active) * 0.6);
-    this.bar
-      .setVisible(!dead && this.health < HOST.maxHealth)
-      .setPosition(x - 10, y - 33)
-      .setScale(this.health / HOST.maxHealth, 1);
   }
 }

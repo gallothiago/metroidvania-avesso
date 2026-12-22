@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { createFlaskArt, createHostArt, createPlayerArt, createSlashArt } from '../art/characterArt';
+import { createSertaoEnemyArt } from '../art/sertaoEnemyArt';
 import { audio } from '../audio/engine';
 import { createVaqueiroArt } from '../art/vaqueiroArt';
 import { createWeaponArt } from '../art/weaponArt';
@@ -8,17 +9,15 @@ import { Player, PLAYER_FEET } from '../entities/Player';
 import { BOSS } from '../entities/Vaqueiro';
 import { Stain } from '../entities/Stain';
 import { Controls } from '../input/Controls';
-import { HOST_REWARD, MEMORY_REWARD, VAQUEIRO_REWARD, type Progress } from '../systems/Progress';
+import { MEMORY_REWARD, VAQUEIRO_REWARD, type Progress } from '../systems/Progress';
 import { clearProgress, loadProgress, saveProgress } from '../systems/Save';
 import { WEAPONS } from '../systems/Weapons';
 import { Hud } from '../ui/Hud';
 import { LampMenu } from '../ui/LampMenu';
 import { addLight, Ambience } from '../world/Ambience';
 import { Room, type Point } from '../world/Room';
-import { ROOMS, TILE, type RoomId, type TilePosition } from '../world/rooms';
+import { lampTile, ROOMS, TILE, type RoomId, type TilePosition } from '../world/rooms';
 
-const LAMP_ROOM: RoomId = 'pouso';
-const LAMP_TILE: TilePosition = { col: 9, row: 8 };
 const HURT_HIT_STOP = 60;
 const DEATH_DELAY = 1800;
 const PIT_DAMAGE = 25;
@@ -56,7 +55,8 @@ export class GameScene extends Phaser.Scene {
     this.hitStop = this.deadTime = 0;
     this.progress = loadProgress();
 
-    for (const create of [createWorldArt, createPlayerArt, createHostArt, createSlashArt, createFlaskArt, createWeaponArt, createVaqueiroArt]) create(this);
+    for (const create of [createWorldArt, createPlayerArt, createHostArt, createSertaoEnemyArt]) create(this);
+    for (const create of [createSlashArt, createFlaskArt, createWeaponArt, createVaqueiroArt]) create(this);
     this.ambience = new Ambience(this);
     this.player = new Player(this, 0, 0, this.progress);
     this.stain = new Stain(this);
@@ -71,7 +71,7 @@ export class GameScene extends Phaser.Scene {
     this.banner = text(160, 80, 16, '#e3d3b4', 'serif').setAlign('center').setScrollFactor(0).setAlpha(0);
     this.deathText = text(160, 90, 20, '#d9534f', 'serif').setScrollFactor(0).setText('VOCÊ FOI APAGADO').setVisible(false);
 
-    this.enterRoom(LAMP_ROOM, LAMP_TILE);
+    this.enterRoom(this.progress.lampRoom, lampTile(this.progress.lampRoom));
   }
 
   update(_time: number, frameDelta: number): void {
@@ -96,7 +96,7 @@ export class GameScene extends Phaser.Scene {
 
     this.player.update(this.controls, delta);
     if (this.player.healed > 0) this.showHeal(this.player.healed);
-    this.updateHosts(delta);
+    this.updateEnemies(delta);
     this.updateBoss(delta);
     this.updateGround();
     this.updateStain();
@@ -198,19 +198,42 @@ export class GameScene extends Phaser.Scene {
     this.showBanner(firstWin ? 'Salto Duplo\nPule de novo no ar' : 'O Vaqueiro caiu de novo', 4000);
   }
 
-  private updateHosts(delta: number): void {
+  private updateEnemies(delta: number): void {
     const { breaksPoise, hitStop } = this.progress.weapon;
-    for (const host of this.room.hosts) {
-      host.update(this.player, delta);
-      if (host.tryTakeHit(this.player, this.progress.damage, breaksPoise)) {
+    for (const enemy of this.room.enemies) {
+      enemy.update(this.player, delta);
+      const result = enemy.tryTakeHit(this.player, this.progress.damage, breaksPoise);
+      if (result === 'hit') {
         this.impact(breaksPoise ? 0.007 : 0.003, hitStop);
         audio.play(breaksPoise ? 'acertoPesado' : 'acerto');
-        if (host.state === 'dead') {
-          this.defeated.add(host.key);
-          this.gainSaudade(HOST_REWARD);
+        if (enemy.state === 'dead') {
+          this.defeated.add(enemy.key);
+          this.gainSaudade(enemy.reward);
         }
+      } else if (result) {
+        const broken = result === 'broken';
+        this.impact(broken ? 0.01 : 0.002, hitStop);
+        audio.play(broken ? 'guardaAberta' : 'bloqueio', { x: enemy.sprite.x });
+        this.showSparks(enemy.sprite.x - this.player.facing * 14, enemy.sprite.y, broken ? 9 : 5);
       }
-      if (host.tryHit(this.player)) this.impact(0.01, HURT_HIT_STOP);
+      if (enemy.tryHit(this.player)) this.impact(0.01, HURT_HIT_STOP);
+    }
+  }
+
+  /** Faíscas de um golpe que parou no escudo. */
+  private showSparks(x: number, y: number, count: number): void {
+    for (let i = 0; i < count; i++) {
+      const spark = this.add.rectangle(x, y, 2, 1, i % 2 ? 0xffc766 : 0xd6d9e0).setDepth(83);
+      const angle = Phaser.Math.FloatBetween(-2.6, -0.5);
+      const reach = Phaser.Math.Between(8, 20);
+      this.tweens.add({
+        targets: spark,
+        x: x + Math.cos(angle) * reach,
+        y: y + Math.sin(angle) * reach,
+        alpha: 0,
+        duration: 260,
+        onComplete: () => spark.destroy(),
+      });
     }
   }
 
@@ -292,6 +315,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Descansar recupera tudo e abre o menu, mas os inimigos também voltam. */
   private restAtLamp(): void {
+    this.progress.lampRoom = this.room.id;
     this.player.rest();
     this.defeated.clear();
     saveProgress(this.progress);
@@ -344,11 +368,17 @@ export class GameScene extends Phaser.Scene {
   private updatePickups(): void {
     const { state, sprite } = this.player;
     this.controls.showTouchButton('swap', this.progress.weapons.length > 1);
-    const { memory } = this.room;
-    if (memory && state !== 'dead' && Phaser.Math.Distance.Between(sprite.x, sprite.y, memory.x, memory.y) < 16) {
-      this.progress.memories.push(memory.key);
-      this.room.takeMemory();
-      this.gainSaudade(MEMORY_REWARD);
+    const treasure = this.room.treasures.find((t) => Phaser.Math.Distance.Between(sprite.x, sprite.y, t.x, t.y) < 16);
+    if (treasure && state !== 'dead') {
+      this.progress.memories.push(treasure.key);
+      this.room.take(treasure);
+      if (treasure.kind === 'lembranca') this.gainSaudade(MEMORY_REWARD);
+      else {
+        this.player.flasks++;
+        audio.play('nivel');
+        this.showBanner('Frasco de Luz\nAgora você leva mais um', 3000);
+        saveProgress(this.progress);
+      }
     }
     if (state !== 'free') return;
     const index = this.room.pickups.findIndex((p) => p.isTouching(sprite.x, sprite.y));
@@ -391,6 +421,6 @@ export class GameScene extends Phaser.Scene {
     this.deathText.setVisible(false);
     this.defeated.clear();
     this.player.respawn(0, 0);
-    this.enterRoom(LAMP_ROOM, LAMP_TILE);
+    this.enterRoom(this.progress.lampRoom, lampTile(this.progress.lampRoom));
   }
 }

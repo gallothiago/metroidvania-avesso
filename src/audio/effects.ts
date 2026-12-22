@@ -134,6 +134,31 @@ const EFFECTS_DATA = {
     growl(c, o, 0, 0.9, 260, 62, 22);
     hiss(c, room, { at: 0.3, duration: 0.8, volume: 0.35, from: 2600, to: 500, attack: 0.2 });
   } },
+  // Espinheiro
+  avisoEspinheiro: { seconds: 0.6, peak: 0.36, draw: (c, o) => {
+    // Chocalho de sementes secas que acelera.
+    for (let i = 0; i < 11; i++) hiss(c, o, { at: 0.5 * Math.sqrt(i / 11), duration: 0.045, volume: 0.3 + i * 0.03, from: 3400 + (i % 3) * 500, q: 3 });
+    growl(c, o, 0.05, 0.5, 170, 260, 38);
+  } },
+  espinho: { seconds: 0.3, peak: 0.4, draw: (c, o) => {
+    hiss(c, o, { duration: 0.22, volume: 0.6, from: 4200, to: 1500, q: 2.4, attack: 0.004 });
+    tone(c, o, { duration: 0.08, from: 520, to: 180, volume: 0.5 });
+  } },
+  // Porteiro
+  avisoPorteiro: { seconds: 0.85, peak: 0.5, draw: (c, o) => {
+    growl(c, o, 0, 0.8, 58, 112, 15);
+    tone(c, o, { duration: 0.55, from: 130, to: 230, volume: 0.25, type: 'sawtooth', lowpass: 1100, attack: 0.1, vibrato: { rate: 21, depth: 25 } });
+  } },
+  bloqueio: { seconds: 0.3, peak: 0.5, draw: (c, o) => {
+    thud(c, o, 0, 310, 0.8, 0.12);
+    hiss(c, o, { duration: 0.05, volume: 0.6, from: 1700, q: 1.5 });
+    for (const f of [1240, 2310]) tone(c, o, { duration: 0.24, from: f, volume: 0.12 });
+  } },
+  guardaAberta: { seconds: 0.8, peak: 0.75, draw: (c, o) => {
+    thud(c, o, 0, 170, 1, 0.35);
+    for (let i = 0; i < 6; i++) hiss(c, o, { at: i * 0.035, duration: 0.09, volume: 0.6 / (1 + i * 0.3), from: 1900 - i * 210, q: 2 });
+    tone(c, o, { duration: 0.6, from: 820, to: 790, volume: 0.2 });
+  } },
   // Vaqueiro
   casco: { seconds: 0.22, peak: 0.42, draw: (c, o) => {
     thud(c, o, 0, 120, 1, 0.16);

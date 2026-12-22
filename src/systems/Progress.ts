@@ -17,12 +17,13 @@ export interface StainData {
   amount: number;
 }
 
-/** Saudade que cada Hospedeiro deixa. */
-export const HOST_REWARD = 40;
+/** Saudade do chefe e das lembranças. A dos inimigos comuns fica no arquivo de cada um. */
 export const VAQUEIRO_REWARD = 400;
 export const MEMORY_REWARD = 150;
 
-const BASE = { health: 100, stamina: 100 };
+const BASE = { health: 100, stamina: 100, flasks: 3 };
+/** Começo da chave dos frascos extras em `memories`. */
+export const FLASK_KEY = 'frasco:';
 const PER_POINT = { health: 15, stamina: 12 };
 
 /** Saudade (moeda e experiência), atributos e armas do jogador. */
@@ -37,7 +38,9 @@ export class Progress {
   vaqueiroDefeated = false;
   /** Dado pelo Vaqueiro de Couro Vivo. */
   doubleJump = false;
-  /** Lembranças já recolhidas. */
+  /** Último Candeeiro em que o jogador descansou, onde ele renasce. */
+  lampRoom: RoomId = 'pouso';
+  /** Lembranças e frascos extras já recolhidos. */
   readonly memories: string[] = [];
 
   get level(): number {
@@ -55,6 +58,10 @@ export class Progress {
 
   get maxStamina(): number {
     return BASE.stamina + this.points.folego * PER_POINT.stamina;
+  }
+
+  get maxFlasks(): number {
+    return BASE.flasks + this.memories.filter((key) => key.startsWith(FLASK_KEY)).length;
   }
 
   get weapon(): Weapon {
