@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { prepareWeapon, weaponFrame } from '../art/weaponArt';
+import { showWeapon } from '../art/weaponArt';
 import { FLASK, INTOCADO } from '../art/characterArt';
 import { audio } from '../audio/engine';
 import type { Controls } from '../input/Controls';
@@ -59,7 +59,7 @@ export class CharacterMenu {
   private readonly weapon: Phaser.GameObjects.Image;
 
   constructor(
-    private readonly scene: Phaser.Scene,
+    scene: Phaser.Scene,
     private readonly progress: Progress,
     private readonly touch: boolean,
     private readonly actions: CharacterActions,
@@ -81,8 +81,8 @@ export class CharacterMenu {
     });
     this.title = addText(scene, INFO.x, INFO.y, 11, COLORS.gold).setWordWrapWidth(INFO.width);
     this.text = addText(scene, INFO.x, INFO.y + 18, 9, COLORS.light).setWordWrapWidth(INFO.width);
-    this.player = scene.add.image(272, 140, INTOCADO, 0).setScale(2);
-    this.flask = scene.add.image(290, 150, FLASK, 0).setScale(2);
+    this.player = scene.add.image(272, 140, INTOCADO, 0);
+    this.flask = scene.add.image(290, 150, FLASK, 0);
     this.weapon = scene.add.image(272, 116, FLASK, 0);
     this.layer = addLayer(scene, [
       ...addPanel(scene, PANEL, 0.85),
@@ -294,6 +294,6 @@ export class CharacterMenu {
     this.player.setVisible(row.picture === 'jogador');
     this.flask.setVisible(row.picture === 'frasco');
     this.weapon.setVisible(row.weapon !== undefined);
-    if (row.weapon) this.weapon.setTexture(prepareWeapon(this.scene, row.weapon), weaponFrame(-Math.PI / 4));
+    if (row.weapon) showWeapon(this.weapon, row.weapon, -Math.PI / 4);
   }
 }

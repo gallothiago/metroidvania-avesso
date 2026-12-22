@@ -3,7 +3,7 @@
 Metroidvania 2D em pixel art para navegador, no celular e no PC, com suporte a controle externo.
 Feito com [Phaser](https://phaser.io), TypeScript e Vite.
 
-O jogo abre numa tela inicial e conta a história de abertura em cinco quadros. O refúgio é a orla de Maceió, com forja, loja e viagem de jangada. São 32 salas em quatro regiões: Maceió, o Sertão com o primeiro chefe, o Velho Chico com a segunda chefe, e a Amazônia, ainda sem chefe. São seis tipos de inimigo e 18 armas. A arte é pixel art sombria, toda desenhada por código em `src/art/`.
+O jogo abre numa tela inicial e conta a história de abertura em cinco quadros. O refúgio é a orla de Maceió, com forja, loja e viagem de jangada. São 32 salas em quatro regiões: Maceió, o Sertão com o primeiro chefe, o Velho Chico com a segunda chefe, e a Amazônia, ainda sem chefe. São seis tipos de inimigo e 18 armas. A arte é pixel art sombria. A orla de Maceió, o personagem e as armas iniciais já usam o visual novo, com o dobro de detalhe. As outras regiões ainda usam o antigo.
 
 ## Rodar
 
@@ -132,11 +132,12 @@ Os números ficam em `PLAYER` (`src/entities/Player.ts`), `HOST` (`src/entities/
 
 ## Estrutura
 
-- `src/main.ts`: configuração do jogo (resolução base de 320x180)
+- `src/main.ts`: configuração do jogo (tela de 640x360, com posições e física em unidades de 320x180)
 - `src/input/Controls.ts`: teclado, controle e toque numa única leitura
 - `src/entities/`: jogador e inimigos
 - `src/audio/`: efeitos e músicas originais, criados por código ao abrir o jogo
-- `src/art/`: pixel art desenhada por código
+- `arte/`: programas em Python (numpy e Pillow) que pintam o visual novo e gravam em `src/art/imagens/`. Para refazer: `cd arte && python3 maceio.py && python3 gente.py && python3 cenario.py`
+- `src/art/`: imagens prontas do visual novo e, nas regiões antigas, pixel art desenhada por código
 - `src/world/`: salas, moradores de Maceió, correntezas, céu, luz e escuridão
 - `src/systems/`: Saudade, níveis, armas, itens e salvamento
 - `src/ui/`: barras, menus e caixa de diálogo

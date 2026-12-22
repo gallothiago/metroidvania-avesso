@@ -2,6 +2,7 @@ import * as Phaser from 'phaser';
 import { audio } from '../audio/engine';
 import { bodyArea } from './geometry';
 import type { Player } from './Player';
+import { DETAIL } from '../ui/view';
 
 /** Onde o inimigo nasce e o que ele sabe da sala. */
 export interface EnemySpot {
@@ -26,6 +27,8 @@ interface EnemyLook {
   origin: { x: number; y: number };
   /** Altura do aviso de ataque e da barra de vida, acima do centro. */
   headroom: number;
+  /** Pontos de desenho por unidade do jogo, quando é mais de um. */
+  detail?: number;
 }
 
 /** O que aconteceu com um golpe do jogador: tirou vida, acertou em cheio, parou no escudo ou abriu a guarda. */
@@ -64,19 +67,19 @@ export abstract class Enemy<State extends string = string> {
     private readonly look: EnemyLook,
     private readonly initial: State,
   ) {
-    const { texture, maxHealth, reward, body, origin } = look;
+    const { texture, maxHealth, reward, body, origin, detail = 1 } = look;
     const x = spot.x;
     const y = spot.floor - body.height / 2 - 1;
     this.state = initial;
     this.key = spot.key;
     this.reward = reward;
     this.health = maxHealth;
-    this.sprite = scene.add.sprite(x, y, texture, 0).setDepth(8).setDisplayOrigin(origin.x, origin.y);
+    this.sprite = scene.add.sprite(x, y, texture, 0).setDepth(8).setScale(1 / detail).setDisplayOrigin(origin.x, origin.y);
     scene.physics.add.existing(this.sprite);
-    this.body.setSize(body.width, body.height, false).setOffset(origin.x - body.width / 2, origin.y - body.height / 2);
+    this.body.setSize(body.width * detail, body.height * detail, false).setOffset(origin.x - (body.width * detail) / 2, origin.y - (body.height * detail) / 2);
     this.body.setCollideWorldBounds(true);
     this.warning = scene.add
-      .text(x, y, '!', { fontFamily: 'monospace', fontSize: '14px', color: WARNING_COLOR, fontStyle: 'bold' })
+      .text(x, y, '!', { resolution: DETAIL, fontFamily: 'monospace', fontSize: '14px', color: WARNING_COLOR, fontStyle: 'bold' })
       .setOrigin(0.5)
       .setDepth(83)
       .setVisible(false);

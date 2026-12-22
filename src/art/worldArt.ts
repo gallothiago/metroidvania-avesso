@@ -2,7 +2,8 @@ import * as Phaser from 'phaser';
 import type { Region } from '../world/rooms';
 import { createSheet, noise, type Pen } from './sheet';
 
-export const TILESETS: Record<Region, string> = { sertao: 'sertao', chico: 'velho-chico', maceio: 'maceio', amazonia: 'amazonia' };
+/** Na orla, estes blocos só seguram os corpos: o desenho dela vem de imagens. */
+export const TILESETS: Record<Region, string> = { sertao: 'sertao', chico: 'velho-chico', maceio: 'sertao', amazonia: 'amazonia' };
 /** Blocos com variações, para o chão não parecer repetido. */
 export const Tiles = { earth: [0, 1, 2], deep: [3], surface: [4, 5, 6], platform: [7, 8] } as const;
 export const SOLID_TILES = [0, 1, 2, 3, 4, 5, 6];
@@ -17,6 +18,9 @@ export const Props = {
   gate: 'portao',
   door: 'porta',
 } as const;
+
+/** Onde fica a chama do Candeeiro, a partir do pé do poste. */
+export const LANTERN = { x: 12.5, y: 29 };
 
 const OUTLINE = '#040308';
 const E = {
@@ -51,17 +55,6 @@ const MUD: typeof E = {
   deep: '#081014',
   ash: '#5f8a72',
   ashDark: '#2f4f46',
-};
-
-/** Areia fria da orla de Maceió, sobre pedra portuguesa quebrada. */
-const SAND: typeof E = {
-  ...E,
-  earth: '#2e2a33',
-  earthDark: '#201d26',
-  earthLight: '#453e48',
-  deep: '#131119',
-  ash: '#b39d78',
-  ashDark: '#75654f',
 };
 
 /** Chão da mata: terra preta, folhas podres e musgo aceso na superfície. */
@@ -116,7 +109,7 @@ function drawTile({ px, line }: Pen, i: number, E: typeof MUD): void {
 }
 
 export function createWorldArt(scene: Phaser.Scene): void {
-  for (const [region, palette] of [['sertao', E], ['chico', MUD], ['maceio', SAND], ['amazonia', HUMUS]] as const) {
+  for (const [region, palette] of [['sertao', E], ['chico', MUD], ['amazonia', HUMUS]] as const) {
     // Os blocos ficam numa única imagem, sem quadros, porque o mapa faz o próprio recorte.
     createSheet(scene, {
       key: TILESETS[region],
@@ -142,19 +135,6 @@ export function createWorldArt(scene: Phaser.Scene): void {
   const prop = (key: string, width: number, height: number, draw: (pen: Pen) => void, outline: string | undefined = OUTLINE) =>
     createSheet(scene, { key, width, height, outline, draw });
 
-  prop(Props.lamp, 20, 36, ({ px, line }) => {
-    px(E.wood, 9, 8, 2, 27);
-    px(E.woodLight, 9, 8, 1, 27);
-    line(E.wood, 10, 8, 15, 6, 2);
-    px(E.boneShade, 6, 32, 8, 3);
-    px(E.bone, 7, 31, 3, 2);
-    px(E.iron, 13, 7, 5, 2);
-    px(E.iron, 13, 16, 5, 2);
-    px(E.flame, 13, 9, 5, 7);
-    px(E.flameHot, 15, 11, 2, 4);
-    px(E.iron, 13, 9, 1, 7);
-    px(E.iron, 17, 9, 1, 7);
-  });
   prop(Props.cactus, 24, 34, ({ px }) => {
     px(E.green, 10, 5, 5, 28);
     px(E.greenLight, 14, 6, 1, 27);
@@ -191,35 +171,6 @@ export function createWorldArt(scene: Phaser.Scene): void {
     px(E.boneShade, 50, 30, 1, 4);
     px(E.boneShade, 47, 34, 3, 1);
   });
-  prop(Props.bones, 26, 12, ({ px, line }) => {
-    px(E.bone, 2, 4, 6, 4);
-    px(E.boneShade, 7, 6, 4, 3);
-    px(E.void, 5, 5, 2, 2);
-    px(E.boneShade, 3, 8, 6, 1);
-    line(E.boneShade, 3, 4, 0, 1);
-    for (let n = 0; n < 4; n++) {
-      line(E.bone, 13 + n * 3, 10, 14 + n * 3, 4 + n);
-      px(E.boneShade, 15 + n * 3, 4 + n);
-    }
-    px(E.boneShade, 11, 10, 14, 1);
-  });
-  // Sombra queimada de alguém apagado no Grande Apagão, de braço erguido.
-  prop(
-    Props.shadow,
-    22,
-    32,
-    ({ px, line }) => {
-      const c = '#050307';
-      px(c, 8, 3, 5, 6);
-      px(c, 7, 9, 7, 11);
-      line(c, 13, 10, 18, 2, 2);
-      line(c, 7, 10, 4, 18, 2);
-      line(c, 8, 20, 6, 31, 3);
-      line(c, 11, 20, 13, 31, 3);
-      for (let n = 0; n < 9; n++) px(c, 3 + noise(n, 3) * 15, 24 + noise(n, 4) * 7, 2, 1);
-    },
-    '',
-  );
   prop(Props.lever, 18, 20, ({ px, line }) => {
     px(E.iron, 3, 15, 12, 4);
     px(E.ironLight, 3, 15, 12, 1);
@@ -236,27 +187,5 @@ export function createWorldArt(scene: Phaser.Scene): void {
     px(E.boneShade, 4, 20, 4, 5);
     px(E.void, 5, 22, 1, 1);
     px(E.void, 7, 22, 1, 1);
-  });
-  prop(Props.door, 56, 66, ({ px, line }) => {
-    px(E.earthDark, 6, 12, 44, 54);
-    px(E.earth, 6, 12, 7, 54);
-    px(E.earth, 43, 12, 7, 54);
-    px(E.void, 14, 18, 28, 48);
-    px(E.wood, 2, 11, 52, 6);
-    px(E.woodLight, 2, 11, 52, 1);
-    for (let n = 0; n < 9; n++) px(E.earthDark, noise(n, 1) * 6 + (n % 2 ? 6 : 43), 20 + n * 5, 3, 2);
-    // Caveira de boi na verga.
-    px(E.bone, 24, 7, 8, 7);
-    px(E.bone, 25, 14, 6, 5);
-    px(E.boneShade, 26, 19, 4, 2);
-    px(E.void, 25, 9, 2, 3);
-    px(E.void, 29, 9, 2, 3);
-    line(E.boneShade, 23, 8, 13, 4, 2);
-    line(E.boneShade, 13, 4, 11, 0, 2);
-    line(E.boneShade, 32, 8, 42, 4, 2);
-    line(E.boneShade, 42, 4, 44, 0, 2);
-    // Dois olhos no fundo.
-    px(E.ember, 24, 42, 2, 1);
-    px(E.ember, 30, 42, 2, 1);
   });
 }

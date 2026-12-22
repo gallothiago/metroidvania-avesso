@@ -4,6 +4,7 @@ import { audio } from '../audio/engine';
 import { Enemy, type EnemySpot } from './Enemy';
 import { bodyArea } from './geometry';
 import type { Player } from './Player';
+import { DETAIL } from '../ui/view';
 
 /** Todos os números do Hospedeiro. Tempos em milissegundos. */
 export const HOST = {
@@ -36,8 +37,10 @@ export class Host extends Enemy<State> {
         maxHealth: HOST.maxHealth,
         reward: HOST.reward,
         body: { width: 14, height: 24 },
-        origin: { x: 22, y: 33 },
-        headroom: 33,
+        // Em pontos do desenho novo, que tem dois por unidade.
+        origin: { x: 64, y: 78 },
+        detail: DETAIL,
+        headroom: 36,
       },
       'patrol',
     );
@@ -146,7 +149,7 @@ export class Host extends Enemy<State> {
     this.slash
       .setVisible(this.state === 'attack')
       .setPosition(x + this.facing * (HOST.attack.reach - 13), y - 2)
-      .setScale(this.facing, 0.8)
+      .setScale(this.facing / DETAIL, 0.8 / DETAIL)
       .setAlpha(1 - (this.stateTime / HOST.attack.active) * 0.6);
   }
 }

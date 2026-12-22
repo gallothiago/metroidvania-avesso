@@ -6,6 +6,7 @@ import type { Boss } from './Boss';
 import { PARRY, showWarning, WARNING_COLOR } from './Enemy';
 import { bodyArea } from './geometry';
 import type { Player } from './Player';
+import { DETAIL } from '../ui/view';
 
 /** Todos os números da chefe. Tempos em milissegundos, alturas em pixels acima do chão. */
 export const CARRANCA_STATS = {
@@ -80,7 +81,7 @@ export class Carranca implements Boss {
     this.water = scene.add.tileSprite(16, floor, roomWidth - 32, SURFACE, WATER_ACROSS).setOrigin(0).setAlpha(0.7).setDepth(13);
     this.deepWater = scene.add.tileSprite(16, floor, roomWidth - 32, 64, WATER_DEEP).setOrigin(0).setAlpha(0.7).setDepth(13);
     this.warning = scene.add
-      .text(x, floor, '!', { fontFamily: 'monospace', fontSize: '16px', color: WARNING_COLOR, fontStyle: 'bold' })
+      .text(x, floor, '!', { resolution: DETAIL, fontFamily: 'monospace', fontSize: '16px', color: WARNING_COLOR, fontStyle: 'bold' })
       .setOrigin(0.5)
       .setDepth(83)
       .setVisible(false);
@@ -255,7 +256,7 @@ export class Carranca implements Boss {
     else {
       this.setState(this.attack);
       audio.play(this.attack === 'bite' ? 'mordida' : 'cheia', { x });
-      this.scene.cameras.main.shake(this.attack === 'bite' ? 120 : 700, 0.005);
+      this.scene.cameras.main.shake(this.attack === 'bite' ? 120 : 700, 0.0025);
     }
   }
 
@@ -328,7 +329,7 @@ export class Carranca implements Boss {
     // O recuo do aviso não encolhe: é ele que dá tempo de sair.
     if (this.stateTime < lurk * this.pace + lock) return;
     this.setState('burst');
-    this.scene.cameras.main.shake(180, 0.01);
+    this.scene.cameras.main.shake(180, 0.005);
     audio.play('rugidoCarranca', { x: this.sprite.x });
   }
 

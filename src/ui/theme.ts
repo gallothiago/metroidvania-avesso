@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { DETAIL } from './view';
 
 export const COLORS = {
   gold: '#ffc65c',
@@ -34,7 +35,7 @@ export function addPanel(scene: Phaser.Scene, { x, y, width, height }: Area, dim
 }
 
 export function addText(scene: Phaser.Scene, x: number, y: number, size: number, color: string, content = ''): Phaser.GameObjects.Text {
-  return scene.add.text(x, y, content, { fontFamily: 'monospace', fontSize: `${size}px`, color });
+  return scene.add.text(x, y, content, { fontFamily: 'monospace', fontSize: `${size}px`, color }).setResolution(DETAIL);
 }
 
 /** Junta as peças de um menu numa camada fixa na tela, por cima de tudo. */

@@ -5,6 +5,7 @@ import type { Progress } from '../systems/Progress';
 import { LINKS, PLACEMENTS } from '../world/atlas';
 import { REGION_NAMES, ROOMS, TILE, type Region, type RoomId } from '../world/rooms';
 import { addText, COLORS, isInside, MENU_DEPTH } from './theme';
+import { toView } from './view';
 
 const VIEW = { x: 0, y: 24, width: 320, height: 132 };
 const CENTER = { x: VIEW.width / 2, y: VIEW.y + VIEW.height / 2 };
@@ -98,9 +99,10 @@ export class MapScreen {
       audio.play('menu');
     }
     const scale = ZOOMS[this.zoom];
-    const pointer = this.scene.input.activePointer;
+    const { isDown } = this.scene.input.activePointer;
+    const pointer = toView(this.scene.input.activePointer);
     if (tap && isInside(VIEW, tap)) this.dragging = { x: tap.x, y: tap.y };
-    if (!pointer.isDown) this.dragging = null;
+    if (!isDown) this.dragging = null;
     if (this.dragging) {
       this.focus.x -= (pointer.x - this.dragging.x) / scale;
       this.focus.y -= (pointer.y - this.dragging.y) / scale;

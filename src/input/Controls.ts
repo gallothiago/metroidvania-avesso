@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { DETAIL, toView } from '../ui/view';
 
 export type CombatAction = 'jump' | 'attack' | 'dodge' | 'flask' | 'parry' | 'drop';
 export type Action = CombatAction | 'swap' | 'mute' | 'menu' | 'map' | 'interact' | 'confirm' | 'up' | 'down' | 'left' | 'right';
@@ -62,7 +63,7 @@ export class Controls {
       Phaser.Input.Keyboard.Key
     >;
 
-    scene.input.on('pointerdown', ({ x, y }: Phaser.Input.Pointer) => (this.nextTap = { x, y }));
+    scene.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => (this.nextTap = toView(pointer)));
 
     if (withTouchButtons && Controls.hasTouch(scene)) {
       this.addTouchButton('left', 26, 156, '<');
@@ -138,7 +139,7 @@ export class Controls {
 
   private mouseAttack(): boolean {
     const mouse = this.scene.input.mousePointer;
-    return mouse.leftButtonDown() && !mouse.wasTouch && !ICONS.some((icon) => isOverIcon(icon, mouse)) && !this.touchButtons.some((b) => this.isOver(mouse, b));
+    return mouse.leftButtonDown() && !mouse.wasTouch && !ICONS.some((icon) => isOverIcon(icon, toView(mouse))) && !this.touchButtons.some((b) => this.isOver(toView(mouse), b));
   }
 
   private mouseParry(): boolean {
@@ -150,6 +151,7 @@ export class Controls {
     const circle = this.scene.add.circle(x, y, BUTTON_RADIUS, 0xffffff, 0.15).setScrollFactor(0).setDepth(100);
     const text = this.scene.add
       .text(x, y, label, { fontFamily: 'monospace', fontSize: '16px' })
+      .setResolution(DETAIL)
       .setOrigin(0.5)
       .setAlpha(0.7)
       .setScrollFactor(0)
@@ -162,7 +164,7 @@ export class Controls {
     return this.touchButtons.some(
       (b) =>
         b.button === button &&
-        ((this.tap !== null && this.isOver(this.tap, b)) || this.scene.input.manager.pointers.some((p) => p.isDown && this.isOver(p, b))),
+        ((this.tap !== null && this.isOver(this.tap, b)) || this.scene.input.manager.pointers.some((p) => p.isDown && this.isOver(toView(p), b))),
     );
   }
 

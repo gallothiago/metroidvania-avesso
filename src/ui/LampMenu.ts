@@ -2,6 +2,7 @@ import * as Phaser from 'phaser';
 import { audio } from '../audio/engine';
 import type { Controls } from '../input/Controls';
 import type { Attribute, Progress } from '../systems/Progress';
+import { DETAIL } from './view';
 
 type Action = Attribute | 'levantar' | 'viajar' | 'chefe';
 
@@ -43,7 +44,7 @@ export class LampMenu {
     private readonly progress: Progress,
   ) {
     const text = (x: number, y: number, size: number, color: string) =>
-      scene.add.text(x, y, '', { fontFamily: 'monospace', fontSize: `${size}px`, color }).setOrigin(0, 0.5);
+      scene.add.text(x, y, '', { resolution: DETAIL, fontFamily: 'monospace', fontSize: `${size}px`, color }).setOrigin(0, 0.5);
 
     this.title = text(50, 22, 13, '#ffc65c');
     this.cost = text(50, 41, 10, '#d9c2ff');

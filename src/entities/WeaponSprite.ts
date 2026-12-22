@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
-import { prepareWeapon, weaponFrame } from '../art/weaponArt';
+import { showWeapon } from '../art/weaponArt';
 import type { Weapon, WeaponId } from '../systems/Weapons';
+import { DETAIL } from '../ui/view';
 
 /** Posição da mão em relação ao centro do corpo, e ângulo da arma. */
 export interface Hold {
@@ -9,7 +10,7 @@ export interface Hold {
   angle: number;
 }
 
-const SHOULDER = { x: 0, y: -4 };
+const SHOULDER = { x: 2, y: -5.5 };
 const RAISED: Hold = { x: -3, y: -9, angle: -2.35 };
 const LANDED: Hold = { x: 9, y: 2, angle: 0.5 };
 const DRAWN_BACK: Hold = { x: -5, y: 1, angle: 0 };
@@ -18,10 +19,14 @@ const AIMING: Hold = { x: 10, y: -3, angle: 0 };
 const GUARDING: Hold = { x: 9, y: -3, angle: -1.25 };
 const DRINKING: Hold = { x: 7, y: -7, angle: 0 };
 
-const SLEEVE = 0x5b566b;
-const SLEEVE_DARK = 0x292635;
-const GLOVE = 0x7d6a58;
+const SLEEVE = 0x2c283c;
+const SLEEVE_DARK = 0x191725;
+const GLOVE = 0x66443a;
+const RIM = 0xc98a72;
 const OUTLINE = 0x040308;
+/** Um ponto de tela, em unidades do jogo. */
+const STEP = 1 / DETAIL;
+const snap = (value: number): number => Math.round(value * DETAIL) / DETAIL;
 
 /** A arma e o braço que a segura, para os dois sempre andarem juntos. */
 export class WeaponSprite {
@@ -29,15 +34,15 @@ export class WeaponSprite {
   private readonly arm: Phaser.GameObjects.Graphics;
 
   constructor(
-    private readonly scene: Phaser.Scene,
-    id: WeaponId,
+    scene: Phaser.Scene,
+    private id: WeaponId,
   ) {
-    this.image = scene.add.image(0, 0, prepareWeapon(scene, id), 0);
+    this.image = scene.add.image(0, 0, '');
     this.arm = scene.add.graphics().setDepth(12);
   }
 
   setWeapon(id: WeaponId): void {
-    this.image.setTexture(prepareWeapon(this.scene, id), 0);
+    this.id = id;
   }
 
   setVisible(visible: boolean): void {
@@ -89,33 +94,37 @@ export class WeaponSprite {
   }
 
   private place(x: number, y: number, facing: number, hold: Hold): void {
-    const hand = { x: Math.round(x + facing * hold.x), y: Math.round(y + hold.y) };
-    this.image.setPosition(hand.x, hand.y).setFlipX(facing < 0).setFrame(weaponFrame(hold.angle));
+    const hand = { x: snap(x + facing * hold.x), y: snap(y + hold.y) };
+    showWeapon(this.image.setPosition(hand.x, hand.y), this.id, hold.angle, facing);
 
     const { arm } = this;
-    const from = { x: Math.round(x + facing * SHOULDER.x), y: Math.round(y + SHOULDER.y) };
+    const from = { x: snap(x + facing * SHOULDER.x), y: snap(y + SHOULDER.y) };
     // O cotovelo dobra para baixo quando a mão está perto do ombro.
     const distance = Math.hypot(hand.x - from.x, hand.y - from.y);
     const elbow = { x: (from.x + hand.x) / 2 - facing, y: (from.y + hand.y) / 2 + Math.max(0, 9 - distance) * 0.45 };
     arm.clear();
-    const stroke = (color: number, size: number, offset: number) => {
+    // Do ombro à mão, afinando um pouco, num ponto de tela por vez.
+    const stroke = (color: number, width: number, lift = 0) => {
       arm.fillStyle(color);
       for (const [a, b] of [
         [from, elbow],
         [elbow, hand],
       ]) {
-        const steps = Math.max(1, Math.ceil(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y))));
+        const steps = Math.max(1, Math.ceil(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) / STEP));
         for (let i = 0; i <= steps; i++) {
           const t = i / steps;
-          arm.fillRect(Math.round(a.x + (b.x - a.x) * t) + offset, Math.round(a.y + (b.y - a.y) * t) + offset, size, size);
+          const size = width - (a === elbow ? t : 0) * STEP;
+          arm.fillRect(snap(a.x + (b.x - a.x) * t - size / 2), snap(a.y + (b.y - a.y) * t - size / 2 - lift), size, size);
         }
       }
     };
-    stroke(OUTLINE, 4, -2);
-    stroke(SLEEVE_DARK, 2, -1);
-    stroke(SLEEVE, 1, -1);
+    stroke(OUTLINE, 5);
+    stroke(SLEEVE_DARK, 4);
+    stroke(SLEEVE, 2.5, 0.5);
+    stroke(RIM, 0.5, 2);
     arm.fillStyle(OUTLINE).fillRect(hand.x - 2, hand.y - 2, 4, 4);
-    arm.fillStyle(GLOVE).fillRect(hand.x - 1, hand.y - 1, 2, 2);
+    arm.fillStyle(GLOVE).fillRect(hand.x - 1.5, hand.y - 1.5, 3, 3);
+    arm.fillStyle(RIM).fillRect(hand.x - 1, hand.y - 1.5, 2, 0.5);
   }
 }
 

@@ -5,6 +5,7 @@ import { audio } from '../audio/engine';
 import { Enemy, type EnemySpot } from './Enemy';
 import { bodyArea } from './geometry';
 import type { Player } from './Player';
+import { DETAIL } from '../ui/view';
 
 /** Todos os números do Remeiro. Tempos em milissegundos. */
 export const REMEIRO_STATS = {
@@ -147,7 +148,7 @@ export class Remeiro extends Enemy<State> {
     this.slash
       .setVisible(this.state === 'attack')
       .setPosition(this.sprite.x + this.facing * (reach - 12), this.sprite.y + (this.blow === 0 ? -2 : 4))
-      .setScale(this.facing, this.blow === 0 ? 1 : 0.5)
+      .setScale(this.facing / DETAIL, (this.blow === 0 ? 1 : 0.5) / DETAIL)
       .setAlpha(0.8 * (1 - (this.stateTime / active) * 0.6));
   }
 

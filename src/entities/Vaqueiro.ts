@@ -5,6 +5,7 @@ import type { Boss } from './Boss';
 import { PARRY, showWarning, WARNING_COLOR } from './Enemy';
 import { bodyArea } from './geometry';
 import type { Player } from './Player';
+import { DETAIL } from '../ui/view';
 
 /** Todos os números do chefe. Tempos em milissegundos. */
 export const BOSS = {
@@ -65,7 +66,7 @@ export class Vaqueiro implements Boss {
     this.body.setSize(44, 34, false).setOffset(14, 33);
     this.rope = scene.add.rectangle(x, floor - 10, 1, 2, 0xc9ab70).setDepth(9).setVisible(false);
     this.warning = scene.add
-      .text(x, floor, '!', { fontFamily: 'monospace', fontSize: '16px', color: WARNING_COLOR, fontStyle: 'bold' })
+      .text(x, floor, '!', { resolution: DETAIL, fontFamily: 'monospace', fontSize: '16px', color: WARNING_COLOR, fontStyle: 'bold' })
       .setOrigin(0.5)
       .setDepth(83)
       .setVisible(false);
@@ -217,7 +218,7 @@ export class Vaqueiro implements Boss {
         .setDepth(9);
       this.waves.push({ shape, direction });
     }
-    this.scene.cameras.main.shake(160, 0.008);
+    this.scene.cameras.main.shake(160, 0.004);
     audio.play('pisada', { x: this.sprite.x });
   }
 
@@ -234,7 +235,7 @@ export class Vaqueiro implements Boss {
     this.chargesLeft--;
     const { stun, stunBetween } = BOSS.charge;
     this.stunTime = this.chargesLeft > 0 ? stunBetween : stun;
-    this.scene.cameras.main.shake(200, 0.012);
+    this.scene.cameras.main.shake(200, 0.006);
     audio.play('parede', { x: this.sprite.x });
     this.setState('stun');
   }

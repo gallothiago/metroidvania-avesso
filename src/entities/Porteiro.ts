@@ -102,7 +102,7 @@ export class Porteiro extends Enemy<State> {
           this.landedHit = false;
           this.setState('attack');
           audio.play('pisada', { x: this.sprite.x, volume: 0.8 });
-          this.scene.cameras.main.shake(140, 0.006);
+          this.scene.cameras.main.shake(140, 0.003);
         }
         break;
       case 'attack':

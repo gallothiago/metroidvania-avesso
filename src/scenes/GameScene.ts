@@ -22,6 +22,7 @@ import { FERREIRA_OFFER, RESIDENTS } from '../world/hub';
 import { Room, type Point } from '../world/Room';
 import { RIVER } from '../world/River';
 import { lampTile, REGION_NAMES, ROOMS, TILE, type Region, type RoomId, type TilePosition } from '../world/rooms';
+import { DETAIL, setUpCamera, VIEW } from '../ui/view';
 
 /** Onde a jangada deixa quem começa um jogo novo. */
 const FIRST_ROOM: RoomId = 'praia';
@@ -84,7 +85,7 @@ export class GameScene extends Phaser.Scene {
     this.ambience = new Ambience(this);
     this.player = new Player(this, 0, 0, this.progress);
     this.stain = new Stain(this);
-    this.cameras.main.startFollow(this.player.sprite, true);
+    setUpCamera(this).startFollow(this.player.sprite, true, 1, 1, VIEW.width / 2, VIEW.height / 2);
 
     this.controls = new Controls(this);
     this.hud = new Hud(this, this.progress, Controls.hasTouch(this));
@@ -109,7 +110,7 @@ export class GameScene extends Phaser.Scene {
       },
     });
     const text = (x: number, y: number, size: number, color: string, family = 'monospace') =>
-      this.add.text(x, y, '', { fontFamily: family, fontSize: `${size}px`, color }).setOrigin(0.5).setDepth(95);
+      this.add.text(x, y, '', { resolution: DETAIL, fontFamily: family, fontSize: `${size}px`, color }).setOrigin(0.5).setDepth(95);
     this.hint = text(0, 0, 10, '#ffc65c').setDepth(84).setStroke('#0b0a12', 3);
     this.banner = text(160, 80, 16, '#e3d3b4', 'serif').setAlign('center').setScrollFactor(0).setAlpha(0);
     this.deathText = text(160, 90, 20, '#d9534f', 'serif').setScrollFactor(0).setText('VOCÊ FOI APAGADO').setVisible(false);
@@ -188,7 +189,8 @@ export class GameScene extends Phaser.Scene {
     this.safeSpot.set(x, y);
     this.showStain();
 
-    this.cameras.main.setBounds(0, 0, width, height).centerOn(x, y);
+    // Os limites da câmera contam a partir do centro da tela, e a nossa começa no canto.
+    this.cameras.main.setBounds(VIEW.width / 2, VIEW.height / 2, width, height).setScroll(x - VIEW.width / 2, y - VIEW.height / 2);
     this.ambience.setRegion(region);
     this.ambience.setWide(this.room.boss !== null || region === 'maceio' || Number.isFinite(this.room.river.surface));
     // Na arena, só o silêncio até o chefe se mexer.
@@ -346,7 +348,7 @@ export class GameScene extends Phaser.Scene {
   private impact(shake: number, hitStop: number): void {
     this.hitStop = hitStop;
     this.physics.pause();
-    this.cameras.main.shake(100, shake);
+    this.cameras.main.shake(100, shake / DETAIL);
   }
 
   private updateGround(): void {
@@ -354,7 +356,7 @@ export class GameScene extends Phaser.Scene {
     if (state === 'dead') return;
     if (sprite.y > this.room.height + 20) {
       this.player.fallIntoPit(PIT_DAMAGE, this.safeSpot.x, this.safeSpot.y);
-      this.cameras.main.shake(120, 0.008);
+      this.cameras.main.shake(120, 0.004);
       return;
     }
     const below = body.bottom + 4;
@@ -418,7 +420,7 @@ export class GameScene extends Phaser.Scene {
       this.progress.shortcutOpen = true;
       audio.play('portao');
       room.openGate();
-      this.cameras.main.shake(400, 0.004);
+      this.cameras.main.shake(400, 0.002);
       saveProgress(this.progress);
     } else if (door && doorData) {
       audio.play('porta');
@@ -717,7 +719,7 @@ export class GameScene extends Phaser.Scene {
   private floatText(content: string, duration: number, color = '#d9c2ff'): void {
     const { x, y } = this.player.sprite;
     const label = this.add
-      .text(x, y - 22, content, { fontFamily: 'monospace', fontSize: '11px', color })
+      .text(x, y - 22, content, { resolution: DETAIL, fontFamily: 'monospace', fontSize: '11px', color })
       .setOrigin(0.5)
       .setDepth(84);
     this.tweens.add({ targets: label, y: y - 44, alpha: 0, duration, ease: 'Quad.easeIn', onComplete: () => label.destroy() });

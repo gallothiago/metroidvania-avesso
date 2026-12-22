@@ -1,14 +1,18 @@
 import * as Phaser from 'phaser';
+import { addStrip, artScale } from '../art/imagens';
+import { MACEIO } from '../art/maceioArt';
 import { createSheet, noise } from '../art/sheet';
+import { DETAIL } from '../ui/view';
 import type { Region } from './rooms';
 
 const WIDTH = 320;
 const HEIGHT = 180;
-export const backdrop = (region: Region) => ({ sky: `ceu-${region}`, far: `longe-${region}`, near: `perto-${region}` });
+/** Regiões que ainda usam o fundo antigo, desenhado aqui embaixo. */
+type DrawnRegion = Exclude<Region, 'maceio'>;
+export const backdrop = (region: Region) => (region === 'maceio' ? MACEIO : { sky: `ceu-${region}`, far: `longe-${region}`, near: `perto-${region}` });
 /** Do alto ao horizonte, e as duas cores em volta do sol preto. */
-const SKIES: Record<Region, { bands: string[]; rim: string; halo: string }> = {
+const SKIES: Record<DrawnRegion, { bands: string[]; rim: string; halo: string }> = {
   sertao: { bands: ['#060409', '#0b070d', '#140a10', '#1f0e13', '#2c1316', '#3a1a18'], rim: '#c98a5a', halo: '#6b2f22' },
-  maceio: { bands: ['#06050f', '#0b0a1b', '#141128', '#221a35', '#38253d', '#573543'], rim: '#e0a48a', halo: '#7a4256' },
   chico: { bands: ['#04060a', '#060c12', '#0a151b', '#0f2127', '#152f33', '#1e4141'], rim: '#8fc9b4', halo: '#2f6660' },
   amazonia: { bands: ['#030604', '#050b07', '#09130c', '#0f1f13', '#172c1a', '#243d22'], rim: '#b8c97a', halo: '#4f6b34' },
 };
@@ -18,6 +22,8 @@ const DARKNESS = 'escuridao';
 const GLOW = 'brilho';
 const DARK_SIZE = { width: 1000, height: 640 };
 const ASHES = 34;
+/** As silhuetas da frente correm mais que o chão, por estarem mais perto da câmera. */
+const FRONT = { speed: 1.4, height: 60 };
 
 /** Padrão de pontos que mistura duas cores sem criar tons novos. */
 const DITHER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -28,6 +34,8 @@ export class Ambience {
   private readonly sky: Phaser.GameObjects.Image;
   private readonly far: Phaser.GameObjects.TileSprite;
   private readonly near: Phaser.GameObjects.TileSprite;
+  /** Só no visual novo. */
+  private readonly front: Phaser.GameObjects.TileSprite;
   private readonly darkness: Phaser.GameObjects.Image;
   private readonly glow: Phaser.GameObjects.Image;
   private readonly ashes: { dot: Phaser.GameObjects.Rectangle; speed: number; phase: number }[] = [];
@@ -41,7 +49,8 @@ export class Ambience {
     this.sky = fixed(scene.add.image(0, 0, sky).setOrigin(0), -20);
     this.far = fixed(scene.add.tileSprite(0, 0, WIDTH, HEIGHT, far).setOrigin(0), -12);
     this.near = fixed(scene.add.tileSprite(0, 0, WIDTH, HEIGHT, near).setOrigin(0), -11);
-    this.glow = scene.add.image(0, 0, GLOW).setDepth(4).setTint(0xffb060).setAlpha(0.28).setBlendMode(Phaser.BlendModes.ADD);
+    this.front = fixed(addStrip(scene, 0, 0, WIDTH, FRONT.height, MACEIO.front), 79).setVisible(false);
+    this.glow = scene.add.image(0, 0, GLOW).setScale(1 / DETAIL).setDepth(4).setTint(0xffb060).setAlpha(0.28).setBlendMode(Phaser.BlendModes.ADD);
     this.darkness = fixed(scene.add.image(0, 0, DARKNESS), 80);
     for (let i = 0; i < ASHES; i++) {
       const dot = scene.add
@@ -59,17 +68,25 @@ export class Ambience {
 
   setRegion(region: Region): void {
     const { sky, far, near } = backdrop(region);
-    this.sky.setTexture(sky);
-    this.far.setTexture(far);
-    this.near.setTexture(near);
+    this.sky.setTexture(sky).setScale(artScale(sky));
+    this.far.setTexture(far).setTileScale(artScale(far));
+    this.near.setTexture(near).setTileScale(artScale(near));
+    const detailed = region === 'maceio';
+    this.front.setVisible(detailed);
+    // O fundo novo já é escuro onde precisa ser.
+    this.darkness.setAlpha(detailed ? 0.45 : 1);
     this.ashes.forEach(({ dot }, i) => dot.setFillStyle(MOTES[region][i % 6 ? 0 : 1]));
   }
 
   update(x: number, y: number, delta: number): void {
     this.time += delta / 1000;
     const { scrollX, scrollY } = this.scene.cameras.main;
-    this.far.setTilePosition(Math.round(scrollX * 0.12), Math.round(scrollY * 0.04));
-    this.near.setTilePosition(Math.round(scrollX * 0.3), Math.round(scrollY * 0.1));
+    for (const [layer, x, y] of [[this.far, 0.12, 0.04], [this.near, 0.3, 0.1]] as const) {
+      layer.setTilePosition(Math.round((scrollX * x) / layer.tileScaleX), Math.round((scrollY * y) / layer.tileScaleY));
+    }
+    // Encosta no pé da sala: some para baixo quando a câmera sobe.
+    const { height } = this.scene.physics.world.bounds;
+    this.front.setTilePosition(Math.round(scrollX * FRONT.speed * DETAIL), 0).setY(Math.round((height - FRONT.height - scrollY) * DETAIL) / DETAIL);
     this.darkness.setPosition(Math.round(x - scrollX), Math.round(y - scrollY));
     const flicker = Math.sin(this.time * 9) * 0.02 + Math.sin(this.time * 23) * 0.015;
     this.glow.setPosition(x, y).setAlpha(0.24 + flicker);
@@ -83,14 +100,14 @@ export class Ambience {
 
 /** Luz parada no cenário, que aparece por cima da escuridão. */
 export function addLight(scene: Phaser.Scene, x: number, y: number, color: number, scale: number, alpha: number): Phaser.GameObjects.Image {
-  const light = scene.add.image(x, y, GLOW).setTint(color).setScale(scale).setAlpha(alpha);
+  const light = scene.add.image(x, y, GLOW).setTint(color).setScale(scale / DETAIL).setAlpha(alpha);
   light.setBlendMode(Phaser.BlendModes.ADD).setDepth(82);
   scene.tweens.add({ targets: light, alpha: alpha * 0.75, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   return light;
 }
 
 function createTextures(scene: Phaser.Scene): void {
-  for (const region of ['sertao', 'chico', 'maceio', 'amazonia'] as const) {
+  for (const region of ['sertao', 'chico', 'amazonia'] as const) {
     const { bands, rim, halo } = SKIES[region];
     createSheet(scene, {
       key: backdrop(region).sky,
@@ -224,64 +241,6 @@ function createTextures(scene: Phaser.Scene): void {
     },
   });
 
-  // O mar em pé no horizonte, mais alto que a cidade, com barcos parados na parede de água.
-  createSheet(scene, {
-    key: backdrop('maceio').far,
-    width: 512,
-    height: 256,
-    draw: ({ px }) => {
-      for (let y = 66; y < 256; y++) {
-        const shade = y < 84 ? '#16213a' : y < 108 ? '#121a30' : '#0d1325';
-        px(shade, 0, y, 512, 1);
-      }
-      for (let x = 0; x < 512; x++) {
-        const crest = 65 + Math.round(Math.sin((x / 512) * Math.PI * 6) * 2 + Math.sin((x / 512) * Math.PI * 22));
-        px('#16213a', x, crest, 1, 6);
-        if (noise(x, 1) > 0.25) px('#5d7290', x, crest, 1, 1);
-      }
-      for (let n = 0; n < 150; n++) px(n % 5 ? '#22304c' : '#3f5673', noise(n, 31) * 500, 70 + noise(n, 32) * 60, 4 + noise(n, 33) * 12, 1);
-      [60, 210, 360, 455].forEach((x, i) => {
-        const y = 84 + (i % 3) * 10;
-        px('#070812', x, y, 11, 2);
-        for (let n = 0; n < 9; n++) px('#070812', x + 4, y - 10 + n, 1 + n * 0.7, 1);
-      });
-    },
-  });
-  // Prédios da orla que derreteram para cima, com poucas janelas acesas, e coqueiros.
-  createSheet(scene, {
-    key: backdrop('maceio').near,
-    width: 512,
-    height: 256,
-    draw: ({ px, line }) => {
-      const c = '#0a0814';
-      px(c, 0, 134, 512, 122);
-      [8, 58, 128, 176, 262, 316, 392, 448].forEach((x, i) => {
-        const width = 26 + noise(i, 41) * 18;
-        const top = 44 + noise(i, 42) * 46;
-        for (let y = top; y < 140; y++) {
-          const bend = Math.sin((y - top) / 26 + i) * 5 * (1 - (y - top) / (140 - top));
-          px(c, x + bend, y, width, 1);
-          const row = Math.floor(y - top);
-          if (row % 7 < 3 && row > 5) {
-            for (let n = 0; n < 4; n++) {
-              const lit = noise(i * 7 + n, Math.floor(row / 7)) > 0.86;
-              px(lit ? '#c98a4a' : '#141125', x + bend + 4 + (n * (width - 8)) / 4, y, 3, 1);
-            }
-          }
-        }
-        for (let n = 0; n < 4; n++) line(c, x + 4 + n * 7, top, x + 6 + n * 7, top - 5 - noise(i, n) * 14, 2);
-      });
-      [44, 112, 236, 300, 378, 500].forEach((x, i) => {
-        const top = 84 + noise(i, 51) * 16;
-        line('#050409', x, 140, x + 6, top, 3);
-        for (const [dx, dy] of [[-15, 4], [-11, -7], [0, -11], [12, -7], [16, 4]]) {
-          line('#050409', x + 7, top, x + 7 + dx * 0.6, top + dy * 0.6 - 4, 2);
-          line('#050409', x + 7 + dx * 0.6, top + dy * 0.6 - 4, x + 7 + dx, top + dy + 3);
-        }
-      });
-    },
-  });
-
   // Troncos do tamanho de prédios, com igarapés atravessados no ar entre eles.
   createSheet(scene, {
     key: backdrop('amazonia').far,
@@ -362,14 +321,14 @@ function createTextures(scene: Phaser.Scene): void {
   });
   createSheet(scene, {
     key: GLOW,
-    width: 128,
-    height: 128,
+    width: 256,
+    height: 256,
     draw: ({ px }) => {
-      for (let y = 0; y < 128; y++) {
-        for (let x = 0; x < 128; x++) {
-          const strength = Math.max(0, 1 - Math.hypot(x - 63.5, y - 63.5) / 63) ** 2;
-          const level = Math.floor(strength * 10 + dither(x, y)) / 10;
-          if (level > 0) px(`rgba(255,255,255,${level.toFixed(2)})`, x, y);
+      for (let y = 0; y < 256; y++) {
+        for (let x = 0; x < 256; x++) {
+          const strength = Math.max(0, 1 - Math.hypot(x - 127.5, y - 127.5) / 127) ** 2;
+          const level = Math.floor(strength * 24 + dither(x, y)) / 24;
+          if (level > 0) px(`rgba(255,255,255,${level.toFixed(3)})`, x, y);
         }
       }
     },

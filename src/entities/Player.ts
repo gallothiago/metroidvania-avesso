@@ -5,6 +5,7 @@ import type { CombatAction, Controls } from '../input/Controls';
 import type { Progress } from '../systems/Progress';
 import type { Shot, WeaponId } from '../systems/Weapons';
 import { WeaponSprite } from './WeaponSprite';
+import { DETAIL } from '../ui/view';
 
 /** Números do combate do jogador. Vida e fôlego vêm de Progress, e os golpes, de Weapons. Tempos em milissegundos. */
 export const PLAYER = {
@@ -82,9 +83,9 @@ export class Player {
     this.stamina = progress.maxStamina;
     this.flasks = progress.maxFlasks;
     // A origem fica no centro do corpo, não no centro do desenho.
-    this.sprite = scene.add.sprite(x, y, INTOCADO, 0).setDepth(10).setDisplayOrigin(16, 19);
+    this.sprite = scene.add.sprite(x, y, INTOCADO, 0).setDepth(10).setScale(1 / DETAIL).setDisplayOrigin(52, 46);
     scene.physics.add.existing(this.sprite);
-    this.body.setSize(12, 20, false).setOffset(10, 9);
+    this.body.setSize(12 * DETAIL, 20 * DETAIL, false).setOffset(52 - 6 * DETAIL, 46 - 10 * DETAIL);
     this.slash = scene.add.image(x, y, SLASH).setDepth(12).setTint(0xd6d9e0).setVisible(false);
     this.weaponSprite = new WeaponSprite(scene, progress.equipped);
   }
@@ -473,13 +474,13 @@ export class Player {
     this.slash.setVisible(active || this.isParrying).setTint(this.isParrying ? 0xffd98a : 0xd6d9e0);
     if (this.isParrying) {
       // O brilho dura exatamente o tempo em que aparar funciona.
-      this.slash.setPosition(sprite.x + facing * 7, sprite.y - 3).setScale(facing * 0.6, 0.8).setAlpha(0.9);
+      this.slash.setPosition(sprite.x + facing * 7, sprite.y - 3).setScale((facing * 0.6) / DETAIL, 0.8 / DETAIL).setAlpha(0.9);
     }
     if (active && swing !== null) {
       const progress = (swing - weapon.windup) / weapon.active;
       this.slash
         .setPosition(sprite.x + facing * (weapon.around ? 0 : weapon.reach - 13), sprite.y - 1)
-        .setScale(weapon.around ? facing * (weapon.reach / 14) : facing, (weapon.height + 6) / 32)
+        .setScale((weapon.around ? facing * (weapon.reach / 14) : facing) / DETAIL, (weapon.height + 6) / 32 / DETAIL)
         .setAlpha(0.85 * (1 - progress));
     }
   }

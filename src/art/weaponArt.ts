@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import type { WeaponId } from '../systems/Weapons';
+import { artScale, isDetailed } from './imagens';
 import { createSheet, type Pen } from './sheet';
 
 const weaponTexture = (id: WeaponId): string => `arma-${id}`;
@@ -10,7 +11,7 @@ const SIZE = 84;
 const OUTLINE = '#040308';
 
 /** Quadro da arma apontando para o ângulo dado, em radianos (0 é para a frente). */
-export function weaponFrame(angle: number): number {
+function weaponFrame(angle: number): number {
   return Phaser.Math.Wrap(Math.round((angle / (Math.PI * 2)) * ANGLES), 0, ANGLES);
 }
 
@@ -38,54 +39,8 @@ interface Drawing {
   draw: (pen: Pen) => void;
 }
 
-const DRAW: Record<WeaponId, Drawing> = {
-  // Lâmina gasta, quebrada na ponta.
-  espada: {
-    grip: { x: 2, y: 9 },
-    draw: ({ px }) => {
-      px(W.bone, 0, 9, 1, 1);
-      px(W.wrap, 1, 9, 4, 1);
-      px(W.steelDark, 5, 7, 1, 5);
-      px(W.steel, 6, 9, 17, 1);
-      px(W.steelDark, 6, 10, 15, 1);
-      px(W.steelLight, 9, 9, 5, 1);
-      px(W.steelLight, 18, 9, 4, 1);
-      px(W.rust, 14, 9, 2, 2);
-      px(W.rust, 7, 10, 2, 1);
-    },
-  },
-  // Machado de lenha amarrado com pano, fio lascado.
-  machado: {
-    grip: { x: 5, y: 7 },
-    draw: ({ px }) => {
-      px(W.wood, 0, 7, 25, 1);
-      px(W.woodDark, 0, 8, 25, 1);
-      px(W.wrap, 3, 7, 4, 2);
-      px(W.wrap, 17, 6, 2, 4);
-      px(W.steelDark, 19, 5, 5, 5);
-      px(W.steel, 19, 10, 6, 2);
-      px(W.steel, 18, 12, 8, 1);
-      px(W.steelLight, 18, 13, 3, 1);
-      px(W.steelLight, 22, 13, 4, 1);
-      px(W.rust, 20, 9, 3, 2);
-      px(W.steelDark, 20, 3, 3, 2);
-    },
-  },
-  // Vara comprida com ponta de ferro batido e um trapo.
-  lanca: {
-    grip: { x: 14, y: 9 },
-    draw: ({ px }) => {
-      px(W.wood, 0, 9, 35, 1);
-      for (let n = 0; n < 6; n++) px(W.woodDark, 2 + n * 6, 9, 2, 1);
-      px(W.wrap, 12, 9, 5, 1);
-      px(W.wrap, 32, 8, 3, 3);
-      px(W.wrap, 30, 11, 2, 2);
-      px(W.steelDark, 35, 8, 2, 3);
-      px(W.steel, 37, 8, 3, 3);
-      px(W.steelLight, 38, 9, 5, 1);
-      px(W.steel, 40, 10, 1, 1);
-    },
-  },
+/** Só as armas que ainda não ganharam desenho novo na pasta `arte`. */
+const DRAW: Partial<Record<WeaponId, Drawing>> = {
   // Lâmina larga, com a ponta mais pesada.
   facao: {
     grip: { x: 2, y: 9 },
@@ -312,11 +267,23 @@ export function createShotArt(scene: Phaser.Scene): void {
   createSheet(scene, { key: 'pedra', width: 7, height: 7, outline: OUTLINE, draw: ({ px }) => px(W.stone, 2, 2, 3, 3) });
 }
 
-/** Desenha uma arma em todos os ângulos, na primeira vez em que ela aparece. Devolve a chave da textura. */
-export function prepareWeapon(scene: Phaser.Scene, id: WeaponId): string {
+/** Aponta a arma para um ângulo, com a mão no centro da imagem. */
+export function showWeapon(image: Phaser.GameObjects.Image, id: WeaponId, angle: number, facing = 1): void {
+  const key = weaponTexture(id);
+  const detailed = isDetailed(key);
+  if (!detailed) prepareWeapon(image.scene, id);
+  if (image.texture.key !== key) image.setTexture(key);
+  image.setScale(artScale(key)).setFlipX(facing < 0);
+  if (detailed) image.setRotation(facing * angle);
+  else image.setRotation(0).setFrame(weaponFrame(angle));
+}
+
+/** Desenha uma arma em todos os ângulos, na primeira vez em que ela aparece. */
+function prepareWeapon(scene: Phaser.Scene, id: WeaponId): void {
   const texture = weaponTexture(id);
-  if (scene.textures.exists(texture)) return texture;
-  const { grip, draw } = DRAW[id];
+  const drawing = DRAW[id];
+  if (!drawing || scene.textures.exists(texture)) return;
+  const { grip, draw } = drawing;
   const source = rasterize(draw);
   createSheet(scene, {
     key: texture,
@@ -336,7 +303,6 @@ export function prepareWeapon(scene: Phaser.Scene, id: WeaponId): string {
       }
     },
   });
-  return texture;
 }
 
 const key = (x: number, y: number) => x * 1000 + y;

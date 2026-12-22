@@ -1,8 +1,9 @@
 import * as Phaser from 'phaser';
 import { INTOCADO } from '../art/characterArt';
 import { createArt } from '../art/createArt';
-import { MaceioProps } from '../art/maceioArt';
-import { Props } from '../art/worldArt';
+import { addImage, addStrip } from '../art/imagens';
+import { MACEIO, MaceioProps } from '../art/maceioArt';
+import { LANTERN, Props } from '../art/worldArt';
 import { audio } from '../audio/engine';
 import { Controls } from '../input/Controls';
 import { clearProgress, hasSave, loadProgress } from '../systems/Save';
@@ -10,6 +11,7 @@ import { controlsHelp } from '../ui/help';
 import { addLayer, addPanel, addText, COLORS, isInside } from '../ui/theme';
 import { addLight, Ambience } from '../world/Ambience';
 import { ROOMS } from '../world/rooms';
+import { DETAIL, setUpCamera } from '../ui/view';
 
 const ROW = { x: 18, y: 94, width: 150, height: 18 };
 
@@ -35,6 +37,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
+    setUpCamera(this);
     this.selected = 0;
     this.confirmingNew = this.leaving = false;
     createArt(this);
@@ -44,14 +47,14 @@ export class TitleScene extends Phaser.Scene {
     this.drawShore();
     this.controls = new Controls(this, false);
 
-    this.add.text(21, 21, 'HÓSPEDES', { fontFamily: 'serif', fontSize: '34px', color: '#561a20', fontStyle: 'bold' }).setDepth(90);
-    this.add.text(20, 19, 'HÓSPEDES', { fontFamily: 'serif', fontSize: '34px', color: '#e3d3b4', fontStyle: 'bold' }).setDepth(91);
-    addText(this, 23, 59, 11, COLORS.gold, 'Brasil no Avesso').setDepth(91);
+    this.add.text(21, 21, 'HÓSPEDES', { resolution: DETAIL, fontFamily: 'serif', fontSize: '34px', color: '#561a20', fontStyle: 'bold' }).setDepth(90);
+    this.add.text(20, 19, 'HÓSPEDES', { resolution: DETAIL, fontFamily: 'serif', fontSize: '34px', color: '#e3d3b4', fontStyle: 'bold' }).setDepth(91);
+    addText(this, 23, 59, 11, COLORS.gold, 'Brasil no Avesso').setStroke('#0b0a12', 3).setDepth(91);
 
     const saved = hasSave();
     if (saved) {
       const { level, lampRoom } = loadProgress();
-      addText(this, 23, 77, 9, COLORS.saudade, `Nível ${level} · ${ROOMS[lampRoom].name}`).setDepth(91);
+      addText(this, 23, 77, 9, COLORS.saudade, `Nível ${level} · ${ROOMS[lampRoom].name}`).setStroke('#0b0a12', 3).setDepth(91);
     }
     this.options = [
       ...(saved ? [{ label: () => 'Continuar', choose: () => this.leave('game') }] : []),
@@ -59,7 +62,7 @@ export class TitleScene extends Phaser.Scene {
       { label: () => 'Controles', choose: () => this.help.setVisible(true) },
       { label: () => `Som: ${audio.muted ? 'desligado' : 'ligado'}`, choose: () => audio.toggleMute() },
     ];
-    this.labels = this.options.map((_, i) => addText(this, ROW.x + 5, ROW.y + 2 + i * ROW.height, 12, COLORS.plain).setDepth(91));
+    this.labels = this.options.map((_, i) => addText(this, ROW.x + 5, ROW.y + 2 + i * ROW.height, 12, COLORS.plain).setStroke('#0b0a12', 3).setDepth(91));
 
     const touch = Controls.hasTouch(this);
     this.help = addLayer(this, [
@@ -119,13 +122,18 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private drawShore(): void {
-    this.add.rectangle(0, 166, 320, 14, 0x201d26).setOrigin(0);
-    this.add.rectangle(0, 166, 320, 1, 0xb39d78).setOrigin(0);
-    this.add.image(238, 167, MaceioProps.chair).setOrigin(0.5, 1).setDepth(1);
-    this.add.image(222, 119, INTOCADO, 0).setOrigin(0.5, 1).setDepth(3);
-    this.add.image(250, 118, Props.lamp).setOrigin(0.5, 1).setDepth(2);
-    addLight(this, 256, 94, 0xffa648, 1, 0.8);
-    this.add.image(304, 170, MaceioProps.raft).setOrigin(0.5, 1).setDepth(1);
+    // O chão desce um pouco mais que no jogo, para a cadeira caber inteira.
+    const floor = 160;
+    addStrip(this, 0, floor - 30, 320, 32, MACEIO.railing).setDepth(-2);
+    addStrip(this, 0, floor, 320, 20, MACEIO.ground);
+    const chair = { x: 238, y: floor + 3 };
+    addImage(this, chair.x, chair.y, MaceioProps.chair).setOrigin(0.5, 1).setDepth(1);
+    const seat = chair.y - 52;
+    addImage(this, 222, seat + 3, INTOCADO, 0).setOrigin(0.5, 1).setDepth(3);
+    const lamp = { x: 252, y: seat };
+    addImage(this, lamp.x, lamp.y + 1, Props.lamp).setOrigin(0.5, 1).setDepth(2);
+    addLight(this, lamp.x + LANTERN.x, lamp.y - LANTERN.y, 0xffa648, 1, 0.8);
+    addImage(this, 300, floor + 6, MaceioProps.raft).setOrigin(0.5, 1).setDepth(4);
   }
 
   private draw(): void {
