@@ -28,6 +28,8 @@ const ROW = { x: 46, y: 47, width: 228, height: 17 };
 export class ChoiceMenu {
   isOpen = false;
   private selected = 0;
+  /** Primeira linha à vista, quando a lista não cabe inteira. */
+  private top = 0;
   /** Montado de novo a cada escolha, porque preços e quantidades mudam. */
   private build: () => Content = () => ({ title: '', choices: [] });
   private content: Content = this.build();
@@ -40,7 +42,7 @@ export class ChoiceMenu {
   constructor(scene: Phaser.Scene) {
     this.title = addText(scene, 48, 15, 13, COLORS.gold);
     this.subtitle = addText(scene, 48, 32, 10, COLORS.saudade);
-    this.detail = addText(scene, 48, 151, 9, COLORS.light).setWordWrapWidth(226);
+    this.detail = addText(scene, 48, 167, 9, COLORS.light).setOrigin(0, 1).setWordWrapWidth(226);
     this.rows = Array.from({ length: ROWS }, (_, i) => {
       const y = ROW.y + i * ROW.height;
       return {
@@ -54,7 +56,7 @@ export class ChoiceMenu {
 
   open(build: () => Content): void {
     this.build = build;
-    this.selected = 0;
+    this.selected = this.top = 0;
     this.isOpen = true;
     this.layer.setVisible(true);
     this.refresh();
@@ -62,7 +64,8 @@ export class ChoiceMenu {
 
   update(controls: Controls): void {
     const { choices } = this.content;
-    const tapped = choices.findIndex((_, i) => isInside({ ...ROW, y: ROW.y + i * ROW.height }, controls.tap));
+    const line = this.rows.findIndex((_, i) => i + this.top < choices.length && isInside({ ...ROW, y: ROW.y + i * ROW.height }, controls.tap));
+    const tapped = line < 0 ? -1 : line + this.top;
     if (controls.pressed.has('dodge') || controls.pressed.has('menu')) {
       this.close();
       return;
@@ -99,14 +102,18 @@ export class ChoiceMenu {
 
   private draw(): void {
     const { title, subtitle = '', choices } = this.content;
-    this.title.setText(title);
+    // A lista anda antes de a escolha chegar na ponta, para mostrar que há mais.
+    this.top = Phaser.Math.Clamp(this.top, this.selected - ROWS + 2, this.selected - 1);
+    this.top = Phaser.Math.Clamp(this.top, 0, Math.max(0, choices.length - ROWS));
+    const more = choices.length > ROWS ? `  (${this.selected + 1} de ${choices.length})` : '';
+    this.title.setText(title + more);
     this.subtitle.setText(subtitle);
     this.detail.setText(choices[this.selected]?.detail ?? '');
     this.rows.forEach(({ box, label, value }, i) => {
-      const choice = choices[i];
+      const choice = choices[i + this.top];
       for (const part of [box, label, value]) part.setVisible(!!choice).setAlpha(choice?.disabled ? 0.5 : 1);
       if (!choice) return;
-      box.setFillStyle(i === this.selected ? COLORS.selected : COLORS.row);
+      box.setFillStyle(i + this.top === this.selected ? COLORS.selected : COLORS.row);
       label.setText(choice.label);
       value.setText(choice.value ?? '');
     });

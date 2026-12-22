@@ -8,7 +8,7 @@ export interface Track {
   draw: (ctx: Ctx, out: AudioNode) => void;
 }
 
-export type TrackName = 'ambiente' | 'candeeiro' | 'rio' | 'orla' | 'chefe' | 'carranca';
+export type TrackName = 'ambiente' | 'candeeiro' | 'rio' | 'mata' | 'orla' | 'chefe' | 'carranca';
 
 /** Frequência a partir do número da nota (69 = lá de 440 Hz). */
 const note = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
@@ -130,6 +130,49 @@ const rio: Track = {
       choir(at, midi - 12, length + 1.5, 0.04);
     }
     for (const [at, midi] of [[12, 76], [13, 79], [14, 74], [28, 71], [29, 74], [30, 69], [46, 67], [47, 71]]) pluck(ctx, room, at * beat, note(midi), 2.4, 0.16);
+  },
+};
+
+/** Amazônia: tambores fundos, flauta de taquara e vozes que repetem a melodia um pouco depois, e um pouco errado. */
+const mata: Track = {
+  seconds: 30.4,
+  tail: 6,
+  peak: 0.5,
+  draw: (ctx, out) => {
+    const beat = 0.475;
+    const room = reverb(ctx, out, 3.2, 1);
+    // Chiado de insetos, que cresce e some.
+    for (let i = 0; i < 8; i++) {
+      hiss(ctx, out, { at: i * 3.8, duration: 5.6, volume: 0.05, from: i % 2 ? 5200 : 4300, q: 9, attack: 2.4 });
+      hiss(ctx, out, { at: i * 3.8 + 1, duration: 5, volume: 0.16, type: 'lowpass', from: 520, to: 340, q: 0.5, attack: 2.2 });
+    }
+    // Coração da mata: duas batidas e uma espera.
+    for (let bar = 0; bar < 16; bar++) {
+      for (const [step, volume] of [[0, 0.5], [0.75, 0.3], ...(bar % 4 === 3 ? [[2.5, 0.24], [3, 0.3], [3.5, 0.2]] : [])]) {
+        tone(ctx, out, { at: (bar * 4 + step) * beat, duration: 0.55, from: 98, to: 55, volume, attack: 0.006 });
+      }
+      // Chocalho de sementes.
+      hiss(ctx, room, { at: (bar * 4 + 2) * beat, duration: 0.3, volume: 0.06, type: 'highpass', from: 3800, attack: 0.08 });
+    }
+    const flute = (at: number, midi: number, length: number) => {
+      const f = note(midi);
+      tone(ctx, room, { at: at * beat, duration: length * beat * 1.2, from: f * 0.985, to: f, volume: 0.12, attack: 0.07, vibrato: { rate: 4.8, depth: f * 0.01 } });
+      hiss(ctx, room, { at: at * beat, duration: length * beat, volume: 0.05, from: f * 2, q: 8, attack: 0.05 });
+    };
+    /** A mata devolve a frase com uma voz que não é de ninguém. */
+    const echo = (at: number, midi: number, length: number) => {
+      const voice = filter(ctx, room, 'peaking', 760, 3, 10);
+      for (const detune of [0.985, 1.012]) {
+        tone(ctx, voice, { at: at * beat, duration: length * beat * 1.4, from: note(midi) * detune, volume: 0.035, type: 'sawtooth', lowpass: 1100, attack: 0.16, vibrato: { rate: 5.4, depth: note(midi) * 0.012 } });
+      }
+    };
+    const phrases: [number, number, number][] = [
+      [0, 69, 2], [2, 72, 1], [3, 71, 3], [16, 69, 1], [17, 64, 2], [19, 67, 4], [32, 72, 2], [34, 76, 1], [35, 75, 3], [48, 71, 1], [49, 69, 1], [50, 64, 5],
+    ];
+    phrases.forEach(([at, midi, length], i) => {
+      flute(at, midi, length);
+      echo(at + 7.5, midi - 12 - (i % 3 === 2 ? 1 : 0), length);
+    });
   },
 };
 
@@ -324,4 +367,4 @@ const carranca: Track = {
   },
 };
 
-export const TRACKS: Record<TrackName, Track> = { orla, ambiente, candeeiro, rio, chefe, carranca };
+export const TRACKS: Record<TrackName, Track> = { orla, ambiente, candeeiro, rio, mata, chefe, carranca };

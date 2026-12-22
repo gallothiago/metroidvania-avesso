@@ -4,7 +4,7 @@ import { audio } from '../audio/engine';
 import type { Player } from '../entities/Player';
 import { MAP_ICON, MENU_ICON, SOUND_ICON } from '../input/Controls';
 import type { Progress } from '../systems/Progress';
-import { WEAPONS, WEAPON_ORDER } from '../systems/Weapons';
+import { WEAPONS, type WeaponId } from '../systems/Weapons';
 
 const PIXELS_PER_POINT = 0.9;
 const MAX_WIDTH = 210;
@@ -19,7 +19,8 @@ export class Hud {
   private readonly health: Bar;
   private readonly stamina: Bar;
   private readonly saudade: Phaser.GameObjects.Text;
-  private readonly weapons: Phaser.GameObjects.Text[];
+  private readonly weapon: Phaser.GameObjects.Text;
+  private readonly spare: Phaser.GameObjects.Text;
   private readonly soundIcon: Phaser.GameObjects.Graphics;
   private readonly flasks: Phaser.GameObjects.Image[] = [];
   private readonly bossParts: Phaser.GameObjects.GameObject[];
@@ -48,9 +49,10 @@ export class Hud {
     this.mapIcon = scene.add.graphics().setScrollFactor(0).setDepth(91);
     for (let i = 0; i < 3; i++) this.mapIcon.fillStyle(i % 2 ? 0x7d7362 : 0xa59c94).fillRect(MAP_ICON.x - 6 + i * 4, MAP_ICON.y - 5 + (i % 2), 4, 9);
     this.mapIcon.fillStyle(0x9c2a26).fillRect(MAP_ICON.x + 3, MAP_ICON.y - 2, 2, 2);
-    this.weapons = WEAPON_ORDER.map(() =>
-      scene.add.text(0, 44, '', { fontFamily: 'monospace', fontSize: '10px', stroke: '#0b0a12', strokeThickness: 3 }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(91),
-    );
+    const label = (color: string) =>
+      scene.add.text(7, 44, '', { fontFamily: 'monospace', fontSize: '10px', color, stroke: '#0b0a12', strokeThickness: 3 }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(91);
+    this.weapon = label('#ffc766');
+    this.spare = label('#8d8276');
 
     this.bossName = scene.add
       .text(160, 58, '', { fontFamily: 'serif', fontSize: '11px', color: '#e3d3b4' })
@@ -101,19 +103,11 @@ export class Hud {
     }
     this.flasks.forEach((image, i) => image.setFrame(i < player.flasks ? 0 : 1));
 
-    // Todas as armas à vista, com a que está na mão em destaque.
-    const { equipped, weapons } = this.progress;
-    let x = 7;
-    this.weapons.forEach((label, i) => {
-      const id = WEAPON_ORDER[i];
-      const owned = weapons.includes(id);
-      label.setVisible(owned);
-      if (!owned) return;
-      const name = WEAPONS[id].name;
-      label.setText(this.touch ? name : `${i + 1} ${name}`).setX(x);
-      label.setColor(id === equipped ? '#ffc766' : '#7d7362');
-      x += label.width + 7;
-    });
+    // A arma na mão e, apagada, a da troca rápida.
+    const { equipped, spare, armed } = this.progress;
+    const name = (id: WeaponId) => `${WEAPONS[id].name}${this.progress.weaponLevels[id] ? ` +${this.progress.weaponLevels[id]}` : ''}`;
+    this.weapon.setText(armed ? name(equipped) : '');
+    this.spare.setText(armed && spare ? `${this.touch ? '⇄' : 'Q'} ${name(spare)}` : '').setX(this.weapon.x + this.weapon.width + 6);
   }
 
   /** A barra cresce junto com o atributo. */

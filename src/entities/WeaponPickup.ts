@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { weaponFrame, weaponTexture } from '../art/weaponArt';
+import { prepareWeapon, weaponFrame } from '../art/weaponArt';
 import type { WeaponId } from '../systems/Weapons';
 import { addLight } from '../world/Ambience';
 
@@ -15,7 +15,7 @@ export class WeaponPickup {
     readonly id: WeaponId,
   ) {
     this.glow = addLight(scene, x, y, 0xb8c4e0, 0.5, 0.6);
-    this.image = scene.add.image(x - 8, y + 8, weaponTexture(id), weaponFrame(-Math.PI / 4)).setDepth(6);
+    this.image = scene.add.image(x - 8, y + 8, prepareWeapon(scene, id), weaponFrame(-Math.PI / 4)).setDepth(6);
   }
 
   isTouching(x: number, y: number): boolean {

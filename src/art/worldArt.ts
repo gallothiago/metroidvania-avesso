@@ -2,7 +2,7 @@ import * as Phaser from 'phaser';
 import type { Region } from '../world/rooms';
 import { createSheet, noise, type Pen } from './sheet';
 
-export const TILESETS: Record<Region, string> = { sertao: 'sertao', chico: 'velho-chico', maceio: 'maceio' };
+export const TILESETS: Record<Region, string> = { sertao: 'sertao', chico: 'velho-chico', maceio: 'maceio', amazonia: 'amazonia' };
 /** Blocos com variações, para o chão não parecer repetido. */
 export const Tiles = { earth: [0, 1, 2], deep: [3], surface: [4, 5, 6], platform: [7, 8] } as const;
 export const SOLID_TILES = [0, 1, 2, 3, 4, 5, 6];
@@ -64,6 +64,20 @@ const SAND: typeof E = {
   ashDark: '#75654f',
 };
 
+/** Chão da mata: terra preta, folhas podres e musgo aceso na superfície. */
+const HUMUS: typeof E = {
+  ...E,
+  earth: '#1c2419',
+  earthDark: '#121910',
+  earthLight: '#313a24',
+  deep: '#090e0a',
+  ash: '#5c8f45',
+  ashDark: '#2f5230',
+  wood: '#33301f',
+  woodLight: '#5a5a34',
+  boneShade: '#4f7a48',
+};
+
 function drawTile({ px, line }: Pen, i: number, E: typeof MUD): void {
   const isIn = (list: readonly number[]) => list.includes(i);
   if (isIn(Tiles.platform)) {
@@ -102,7 +116,7 @@ function drawTile({ px, line }: Pen, i: number, E: typeof MUD): void {
 }
 
 export function createWorldArt(scene: Phaser.Scene): void {
-  for (const [region, palette] of [['sertao', E], ['chico', MUD], ['maceio', SAND]] as const) {
+  for (const [region, palette] of [['sertao', E], ['chico', MUD], ['maceio', SAND], ['amazonia', HUMUS]] as const) {
     // Os blocos ficam numa única imagem, sem quadros, porque o mapa faz o próprio recorte.
     createSheet(scene, {
       key: TILESETS[region],

@@ -8,13 +8,19 @@ export interface Resident {
   service?: 'forja' | 'loja' | 'mapas';
 }
 
+/** O que a Ferreira diz a quem ainda não tem arma. */
+export const FERREIRA_OFFER = [
+  'Você passou pela areia sem escutar nada por dentro, né? Então é Intocado. Faz tempo que não chega um.',
+  'De mãos vazias você não passa do farol. Tenho três ferros prontos, e só dou um. Os outros dois já têm dono certo.',
+  'Escolha com calma. Arma aqui pega o jeito da pessoa, então não tem troca depois.',
+];
+
 export const RESIDENTS: Record<NpcId, Resident> = {
   ferreira: {
     name: 'A Ferreira',
     service: 'forja',
     talks: [
       [
-        'Você passou pela areia sem escutar nada por dentro, né? Então é Intocado. Faz tempo que não chega um.',
         'Vim de Minas atrás de emprego e acabei com um forno num quiosque. O ferro daqui já não obedece, mas eu insisto.',
         'Me traga Fragmentos do Avesso e um pouco de Saudade. Eu deixo sua arma mais afiada do que ela tem direito de ser.',
       ],

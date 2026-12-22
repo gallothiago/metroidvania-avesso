@@ -3,7 +3,7 @@ import { TRACKS, type TrackName } from './music';
 import { render } from './synth';
 
 const MUTE_KEY = 'metroidvania-avesso:mudo';
-const VOLUME = { effects: 0.9, ambiente: 0.4, rio: 0.42, orla: 0.42, candeeiro: 0.42, chefe: 0.5, carranca: 0.5 };
+const VOLUME = { effects: 0.9, ambiente: 0.4, rio: 0.42, mata: 0.42, orla: 0.42, candeeiro: 0.42, chefe: 0.5, carranca: 0.5 };
 const BOSS_TRACKS: TrackName[] = ['chefe', 'carranca'];
 /** Distância, em pixels, em que um som do cenário já quase não se ouve. */
 const HEARING = 260;
@@ -55,7 +55,7 @@ class AudioEngine {
   }
 
   /** `x` é a posição de onde vem o som; sem ela, ele toca no centro. */
-  play(name: EffectName, { x, volume = 1, vary = 0.06 }: { x?: number; volume?: number; vary?: number } = {}): void {
+  play(name: EffectName, { x, volume = 1, vary = 0.06, rate = 1 }: { x?: number; volume?: number; vary?: number; rate?: number } = {}): void {
     const { ctx, master } = this;
     const buffer = this.effects.get(name);
     if (!ctx || !master || !buffer || ctx.state !== 'running' || this.muted) return;
@@ -68,7 +68,7 @@ class AudioEngine {
 
     const source = ctx.createBufferSource();
     source.buffer = buffer;
-    source.playbackRate.value = 1 + (Math.random() * 2 - 1) * vary;
+    source.playbackRate.value = rate + (Math.random() * 2 - 1) * vary;
     const gain = ctx.createGain();
     gain.gain.value = VOLUME.effects * volume * near;
     const pan = ctx.createStereoPanner();

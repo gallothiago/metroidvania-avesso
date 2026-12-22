@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { weaponFrame, weaponTexture } from '../art/weaponArt';
+import { prepareWeapon, weaponFrame } from '../art/weaponArt';
 import type { Weapon, WeaponId } from '../systems/Weapons';
 
 /** Posição da mão em relação ao centro do corpo, e ângulo da arma. */
@@ -14,6 +14,7 @@ const RAISED: Hold = { x: -3, y: -9, angle: -2.35 };
 const LANDED: Hold = { x: 9, y: 2, angle: 0.5 };
 const DRAWN_BACK: Hold = { x: -5, y: 1, angle: 0 };
 const THRUST: Hold = { x: 14, y: 0, angle: 0 };
+const AIMING: Hold = { x: 10, y: -3, angle: 0 };
 const GUARDING: Hold = { x: 9, y: -3, angle: -1.25 };
 const DRINKING: Hold = { x: 7, y: -7, angle: 0 };
 
@@ -27,13 +28,16 @@ export class WeaponSprite {
   private readonly image: Phaser.GameObjects.Image;
   private readonly arm: Phaser.GameObjects.Graphics;
 
-  constructor(scene: Phaser.Scene, id: WeaponId) {
-    this.image = scene.add.image(0, 0, weaponTexture(id), 0);
+  constructor(
+    private readonly scene: Phaser.Scene,
+    id: WeaponId,
+  ) {
+    this.image = scene.add.image(0, 0, prepareWeapon(scene, id), 0);
     this.arm = scene.add.graphics().setDepth(12);
   }
 
   setWeapon(id: WeaponId): void {
-    this.image.setTexture(weaponTexture(id), 0);
+    this.image.setTexture(prepareWeapon(this.scene, id), 0);
   }
 
   setVisible(visible: boolean): void {
@@ -54,6 +58,18 @@ export class WeaponSprite {
     this.place(x, y, facing, hold);
     // Em repouso, a arma longa passa por trás do corpo; no golpe, sempre pela frente.
     this.image.setVisible(true).setDepth(time === null && weapon.restBehind ? 9 : 11);
+    if (weapon.lash && time !== null) this.lash(x, y, facing, weapon, time);
+  }
+
+  /** Corda do chicote, que ondula até a ponta do alcance. */
+  private lash(x: number, y: number, facing: number, { windup, active, reach }: Weapon, time: number): void {
+    const t = (time - windup) / active;
+    if (t < 0 || t > 1.3) return;
+    const length = reach * Math.min(1, t * 2.2);
+    for (let n = 14; n < length; n++) {
+      const wave = Math.sin(n / 6 - time / 30) * 3 * (1 - Math.min(1, t)) * (n / reach);
+      this.arm.fillStyle(n > length - 4 ? 0xc8bda2 : n % 4 ? 0x6b4128 : 0xa06a3f).fillRect(Math.round(x + facing * n), Math.round(y + wave), 1, 2);
+    }
   }
 
   /** Arma atravessada na frente do corpo, para aparar. */
@@ -105,7 +121,7 @@ export class WeaponSprite {
 
 function swing(weapon: Weapon, time: number): Hold {
   const { windup, active, recovery, rest, motion } = weapon;
-  const [back, front] = motion === 'corte' ? [RAISED, LANDED] : [DRAWN_BACK, THRUST];
+  const [back, front] = { corte: [RAISED, LANDED], estocada: [DRAWN_BACK, THRUST], tiro: [AIMING, AIMING] }[motion];
   if (time < windup) return blend(rest, back, Phaser.Math.Easing.Quadratic.Out(time / windup));
   if (time < windup + active) return blend(back, front, Math.min(1, (time - windup) / (active * 0.6)));
   // Segura o fim do golpe por um instante antes de voltar, para dar peso.

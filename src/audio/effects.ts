@@ -48,6 +48,19 @@ const EFFECTS_DATA = {
     tone(c, o, { duration: 0.3, from: 75, to: 140, volume: 0.4, attack: 0.12 });
   } },
   golpeLanca: { seconds: 0.22, peak: 0.32, draw: (c, o) => hiss(c, o, { duration: 0.17, volume: 0.6, from: 2400, to: 5200, q: 2.6, attack: 0.03 }) },
+  tiro: { seconds: 0.35, peak: 0.36, draw: (c, o) => {
+    pluck(c, o, 0, 196, 0.3, 0.8);
+    hiss(c, o, { at: 0.01, duration: 0.16, volume: 0.5, from: 2600, to: 5400, q: 2, attack: 0.01 });
+  } },
+  tambor: { seconds: 0.7, peak: 0.7, draw: (c, o) => {
+    thud(c, o, 0.05, 125, 1.2, 0.5);
+    tone(c, o, { at: 0.05, duration: 0.3, from: 210, to: 150, volume: 0.4 });
+    hiss(c, o, { duration: 0.09, volume: 0.4, from: 900, q: 1 });
+  } },
+  arara: { seconds: 0.6, peak: 0.42, draw: (c, o) => {
+    for (const at of [0, 0.22]) tone(c, o, { at, duration: 0.2, from: 920, to: 610, volume: 0.35, type: 'sawtooth', lowpass: 2600, attack: 0.02, vibrato: { rate: 47, depth: 190 } });
+    growl(c, o, 0.05, 0.45, 210, 160, 33);
+  } },
   acerto: { seconds: 0.3, peak: 0.55, draw: (c, o) => {
     hiss(c, o, { duration: 0.06, volume: 0.9, from: 2600, to: 900, q: 0.7 });
     hiss(c, o, { at: 0.02, duration: 0.18, volume: 0.45, from: 700, to: 220, q: 1.2 });

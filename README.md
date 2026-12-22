@@ -3,7 +3,7 @@
 Metroidvania 2D em pixel art para navegador, no celular e no PC, com suporte a controle externo.
 Feito com [Phaser](https://phaser.io), TypeScript e Vite.
 
-O jogo abre numa tela inicial e conta a história de abertura em cinco quadros. O refúgio é a orla de Maceió, com forja, loja e viagem de jangada. Além dela há o Sertão, com sete salas e o primeiro chefe, e o Velho Chico, com quatro salas e a segunda chefe. São quatro tipos de inimigo. A arte é pixel art sombria, toda desenhada por código em `src/art/`.
+O jogo abre numa tela inicial e conta a história de abertura em cinco quadros. O refúgio é a orla de Maceió, com forja, loja e viagem de jangada. São 32 salas em quatro regiões: Maceió, o Sertão com o primeiro chefe, o Velho Chico com a segunda chefe, e a Amazônia, ainda sem chefe. São seis tipos de inimigo e 18 armas. A arte é pixel art sombria, toda desenhada por código em `src/art/`.
 
 ## Rodar
 
@@ -25,7 +25,7 @@ O terminal mostra um endereço "Network": abra-o no celular, na mesma rede Wi-Fi
 | Esquivar | K ou Shift           | B / Círculo                   | Botão `»`      |
 | Aparar  | L ou clique direito   | LT ou RT / L2 ou R2           | Botão `◊`      |
 | Descer da plataforma fina | Baixo + pular | Baixo + pular           | Botão `v`      |
-| Trocar de arma | Q, ou 1, 2 e 3  | RB / R1                       | Botão `⇄`      |
+| Trocar de arma | Q               | RB / R1                       | Botão `⇄`      |
 | Frasco de Luz | F                | LB / L1                       | Botão `+`      |
 | Som ligado ou mudo | M ou clique no ícone  | Não tem                       | Ícone no alto  |
 | Menu do personagem | Tab, I, Esc ou clique no ícone `≡` | Start | Ícone `≡` no alto |
@@ -40,24 +40,40 @@ O terminal mostra um endereço "Network": abra-o no celular, na mesma rede Wi-Fi
 - Aparar funciona só nos primeiros 200 ms do gesto, e segurar o botão não ajuda. Errar a hora deixa você exposto.
 - O `!` fica dourado e maior pouco antes do golpe: é a hora de aparar. Quem é aparado fica tonto, e o golpe seguinte dá o dobro de dano.
 - Dá para aparar o golpe do Hospedeiro e do Porteiro, o laço e a investida do Vaqueiro e os espinhos, que voltam contra o Espinheiro.
-- O Hospedeiro mostra `!` antes de atacar. O tempo do aviso varia, e só o machado o interrompe nessa hora.
+- O Hospedeiro mostra `!` antes de atacar. O tempo do aviso varia, e só armas pesadas o interrompem nessa hora.
 - O Espinheiro não sai do lugar, mas cospe espinhos de longe. Dá para desviar, esquivar ou cortar o espinho no ar, e qualquer golpe interrompe o disparo.
-- O Porteiro bloqueia pela frente com uma porta. Ataque pelas costas, espere ele errar o golpe ou abra a guarda com o machado.
+- O Porteiro bloqueia pela frente com uma porta. Ataque pelas costas, espere ele errar o golpe ou abra a guarda com uma arma pesada.
 - A Carranca morde (apare ou role), cospe gotas (aparadas, voltam contra ela), enche a arena (suba numa plataforma) e mergulha para sair embaixo de você (saia de cima das bolhas).
 - O Remeiro dá dois golpes seguidos com o remo. Aparar qualquer um deles interrompe a sequência.
-- São três Frascos de Luz (há um quarto escondido), que curam 45 cada. Ser atingido antes do fim do gole interrompe a cura.
+- A Arara Oca ronda pelo alto e mergulha em linha reta. A Piranha faz o mesmo dentro da água funda, e só ataca quem está nela. As duas podem ser aparadas e ficam paradas depois de errar.
+- São três Frascos de Luz (há outros dois escondidos), que curam 45 cada. Ser atingido antes do fim do gole interrompe a cura.
 - Descansar no Candeeiro recupera tudo, inclusive os frascos, mas traz os inimigos de volta. Ao morrer, você renasce no último em que descansou.
 
 ## Armas
 
-| Arma    | Estilo                                   | Dano cresce com  |
-| ------- | ---------------------------------------- | ---------------- |
-| Espada  | Rápida e equilibrada                     | Força e Destreza |
-| Machado | Lento, caro e forte; interrompe ataques  | Força            |
-| Lança   | Longo alcance, golpe estreito            | Destreza         |
+A Ferreira, em Maceió, entrega a primeira arma: Espada, Machado ou Lança. A escolha é definitiva, e as outras duas ficam com ela. Sem arma, não dá para sair da orla.
+As outras quinze estão espalhadas pelo mapa. A troca rápida alterna entre as duas últimas usadas, e o menu do personagem mostra todas.
 
-Na fase de testes, as três já vêm liberadas (`TEST_ALL_WEAPONS` em `src/systems/Progress.ts`).
-Com `false`, o jogo começa só com a espada, e as outras aparecem no Sertão.
+| Arma | Estilo | Onde está |
+| ---- | ------ | --------- |
+| Espada | Sem fraqueza: rápida e certeira. | Escolha na Ferreira |
+| Machado | Interrompe ataques e abre guardas. | Escolha na Ferreira |
+| Lança | Alcance longo, golpe estreito. | Escolha na Ferreira |
+| Facão de Cana | Leve: ataca quase sem pausa. | Mercado do Jaraguá |
+| Peixeiras Gêmeas | Acerta duas vezes por golpe. | Maloca Vazia |
+| Faca de Osso | Cada acerto cura 3 de vida. | Gruta dos Ossos |
+| Foice de Roçado | Arco largo, pega quem está no alto. | Chão Rachado |
+| Enxada Velha | Abre guardas e é mais ágil que o machado. | Salina Branca |
+| Forcado | Estocada mais alta que a da lança. | Garganta de Sal |
+| Chicote de Couro Vivo | O maior alcance entre as armas de mão. | Cemitério de Bois |
+| Marreta de Obra | A mais pesada: abre qualquer guarda. | Caixa-d'Água Seca |
+| Espadão de Engenho | Longo e pesado, abre guardas. | Mina de Gesso |
+| Baladeira | Atira pedras. Fraca, mas de longe. | Ninhal das Garças |
+| Remo de Canoeiro | Varre uma área larga à frente. | Estaleiro dos Afogados |
+| Arpão do Chico | Avança junto com a estocada. | Galeria Inundada |
+| Alfaia de Guerra | A batida atinge os dois lados. | Cachoeira ao Contrário |
+| Borduna | Pesada, mas rápida para o que faz. | Clareira do Gravador |
+| Arco de Embaúba | Flechas fortes, de longe. | Copa das Vozes |
 
 ## Personagem e itens
 
@@ -80,19 +96,25 @@ Com `false`, o jogo começa só com a espada, e as outras aparecem no Sertão.
 ## Mapa
 
 ```
-Praia da Pajuçara (começo) ---> Orla de Maceió (Candeeiro) ---> Pouso do Candeeiro
+Maceió
+  Praia da Pajuçara (começo) -- Orla de Maceió (Candeeiro) -- Quebra-Mar -- Pouso do Candeeiro
+                                                                  |
+                                                         Mercado do Jaraguá
+Sertão
+  Pouso do Candeeiro -- Chão Rachado -- Garganta de Sal -- Vereda dos Espinhos -- Casa de Farinha -- Cacimba Funda
+     topo da Garganta:  Alto do Sol Preto (porta do Vaqueiro e atalho para o Pouso)
+     meio da Garganta:  Salina Branca -- Cemitério de Bois (Candeeiro) -- Caixa-d'Água Seca
+     fundo da Cacimba:  Gruta dos Ossos -- Mina de Gesso     e, para o outro lado, o Velho Chico
 
-Alto do Sol Preto  <---  Garganta de Sal (topo)
-      |                        ^
-   (atalho)                    |
-      v                        |
-Pouso do Candeeiro ---> Chão Rachado ---> Garganta de Sal (base) ---> Vereda dos Espinhos
-                                                                             |
-                                                                             v
-                                              Cacimba Funda <--- Casa de Farinha (Candeeiro)
-                                                    |
-                                                    v
-                     Velho Chico:  Margem que Sobe (Candeeiro) ---> Barcos nas Árvores ---> Leito Contrário (Candeeiro) ---> Igreja Afundada
+Velho Chico
+  Margem que Sobe (Candeeiro) -- Barcos nas Árvores -- Leito Contrário (Candeeiro, porta da Carranca) -- Igreja Afundada
+     alto dos Barcos:   Ninhal das Garças
+     fundo da Igreja, com o Mergulho:  Galeria Inundada -- Cachoeira ao Contrário -- Estaleiro dos Afogados
+                                                                  |
+Amazônia                                                          |
+  Raiz da Sumaúma (Candeeiro) -- Mata das Vozes -- Igarapé Suspenso -- Copa das Vozes -- Clareira do Gravador (Candeeiro)
+                                        |
+                                  Maloca Vazia
 ```
 
 No Velho Chico, a água rasa empurra para um lado, para e inverte. As colunas de água que sobem carregam o jogador para o alto.
@@ -106,7 +128,7 @@ A Cartógrafa entrega o mapa do jogo, que mostra as salas visitadas, e vende o c
 As salas são desenhadas em texto em `src/world/rooms.ts`, com a legenda dos símbolos no próprio arquivo.
 Cair num abismo tira 25 de vida e devolve o jogador ao último chão firme.
 
-Os números ficam em `PLAYER` (`src/entities/Player.ts`), `HOST` (`src/entities/Host.ts`), `ESPINHEIRO_STATS` (`src/entities/Espinheiro.ts`), `PORTEIRO_STATS` (`src/entities/Porteiro.ts`), `REMEIRO_STATS` (`src/entities/Remeiro.ts`), `RIVER` (`src/world/River.ts`), `PARRY` (`src/entities/Enemy.ts`), `BOSS` (`src/entities/Vaqueiro.ts`), `CARRANCA_STATS` (`src/entities/Carranca.ts`), `BOSSES` (`src/entities/Boss.ts`), `src/systems/Weapons.ts` e `src/systems/Progress.ts`.
+Os números ficam em `PLAYER` (`src/entities/Player.ts`), `HOST` (`src/entities/Host.ts`), `ESPINHEIRO_STATS` (`src/entities/Espinheiro.ts`), `PORTEIRO_STATS` (`src/entities/Porteiro.ts`), `REMEIRO_STATS` (`src/entities/Remeiro.ts`), `VOADORES` (`src/entities/Voador.ts`), `RIVER` (`src/world/River.ts`), `PARRY` (`src/entities/Enemy.ts`), `BOSS` (`src/entities/Vaqueiro.ts`), `CARRANCA_STATS` (`src/entities/Carranca.ts`), `BOSSES` (`src/entities/Boss.ts`), `src/systems/Weapons.ts` e `src/systems/Progress.ts`.
 
 ## Estrutura
 

@@ -1,15 +1,9 @@
 import type { BossId } from '../entities/Boss';
 import type { Region, RoomId } from '../world/rooms';
 import { AMULET_EFFECTS, AMULET_SLOTS, DAMAGE_PER_WEAPON_LEVEL, forgeCost, MAX_WEAPON_LEVEL, type AmuletId } from './Items';
-import { WEAPONS, WEAPON_ORDER, type Weapon, type WeaponId } from './Weapons';
+import { WEAPONS, WEAPON_ORDER, type StarterId, type Weapon, type WeaponId } from './Weapons';
 
 export type Attribute = 'vigor' | 'folego' | 'forca' | 'destreza';
-
-/**
- * Fase de testes: as três armas já vêm liberadas. Com `false`, o jogo volta a começar
- * só com a espada, e as outras aparecem no mapa.
- */
-export const TEST_ALL_WEAPONS = true;
 
 /** Mancha de Saudade deixada no lugar da morte. */
 export interface StainData {
@@ -32,8 +26,13 @@ const PER_POINT = { health: 15, stamina: 12 };
 export class Progress {
   saudade = 0;
   readonly points: Record<Attribute, number> = { vigor: 0, folego: 0, forca: 0, destreza: 0 };
-  readonly weapons: WeaponId[] = TEST_ALL_WEAPONS ? [...WEAPON_ORDER] : ['espada'];
+  /** Armas do jogador. Vazia até a escolha na Ferreira. */
+  readonly weapons: WeaponId[] = [];
+  /** A primeira arma, escolhida uma vez só. */
+  starter: StarterId | null = null;
   equipped: WeaponId = 'espada';
+  /** A outra arma à mão, para a troca rápida. */
+  spare: WeaponId | null = null;
   /** O atalho do Sertão, que só abre pelo outro lado. */
   shortcutOpen = false;
   stain: StainData | null = null;
@@ -53,7 +52,7 @@ export class Progress {
   readonly lamps: RoomId[] = ['orla'];
   /** Fragmentos do Avesso, usados para melhorar armas. */
   fragments = 0;
-  readonly weaponLevels: Record<WeaponId, number> = { espada: 0, machado: 0, lanca: 0 };
+  readonly weaponLevels: Record<WeaponId, number> = Object.fromEntries(WEAPON_ORDER.map((id) => [id, 0])) as Record<WeaponId, number>;
   readonly amulets: AmuletId[] = [];
   /** Amuletos em uso, no máximo `AMULET_SLOTS`. */
   readonly wornAmulets: AmuletId[] = [];
@@ -156,13 +155,28 @@ export class Progress {
   }
 
   equip(id: WeaponId): void {
-    if (this.weapons.includes(id)) this.equipped = id;
+    if (!this.weapons.includes(id) || id === this.equipped) return;
+    this.spare = this.equipped;
+    this.equipped = id;
   }
 
-  /** Guarda a arma nova e já a equipa. */
-  addWeapon(id: WeaponId): void {
-    if (!this.weapons.includes(id)) this.weapons.push(id);
+  get armed(): boolean {
+    return this.weapons.length > 0;
+  }
+
+  /** A escolha na Ferreira não volta atrás. */
+  chooseStarter(id: StarterId): void {
+    if (this.starter) return;
+    this.starter = id;
+    this.weapons.push(id);
     this.equipped = id;
+  }
+
+  /** Guarda a arma achada e a deixa à mão, para a troca rápida. */
+  addWeapon(id: WeaponId): void {
+    if (this.weapons.includes(id)) return;
+    this.weapons.push(id);
+    this.spare = id;
   }
 
   /** Sobe um ponto no atributo. Devolve false se não houver Saudade suficiente. */

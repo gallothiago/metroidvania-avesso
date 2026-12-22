@@ -10,7 +10,7 @@ import { Controls } from '../input/Controls';
 import { MEMORY_REWARD, type Progress } from '../systems/Progress';
 import { AMULET_ORDER, AMULETS, DAMAGE_PER_WEAPON_LEVEL, forgeCost, FRAGMENT, MAX_WEAPON_LEVEL, MEMORIES } from '../systems/Items';
 import { loadProgress, saveProgress } from '../systems/Save';
-import { WEAPONS } from '../systems/Weapons';
+import { STARTERS, WEAPONS, type StarterId } from '../systems/Weapons';
 import { CharacterMenu } from '../ui/CharacterMenu';
 import { ChoiceMenu, type Choice } from '../ui/ChoiceMenu';
 import { Dialogue } from '../ui/Dialogue';
@@ -18,7 +18,7 @@ import { Hud } from '../ui/Hud';
 import { LampMenu } from '../ui/LampMenu';
 import { MapScreen } from '../ui/MapScreen';
 import { addLight, Ambience } from '../world/Ambience';
-import { RESIDENTS } from '../world/hub';
+import { FERREIRA_OFFER, RESIDENTS } from '../world/hub';
 import { Room, type Point } from '../world/Room';
 import { RIVER } from '../world/River';
 import { lampTile, REGION_NAMES, ROOMS, TILE, type Region, type RoomId, type TilePosition } from '../world/rooms';
@@ -32,9 +32,9 @@ const CRITICAL_HIT_STOP = 130;
 const DEATH_DELAY = 1800;
 const PIT_DAMAGE = 25;
 const REACH = 18;
-const REGION_MUSIC: Record<Region, TrackName> = { maceio: 'orla', sertao: 'ambiente', chico: 'rio' };
+const REGION_MUSIC: Record<Region, TrackName> = { maceio: 'orla', sertao: 'ambiente', chico: 'rio', amazonia: 'mata' };
 /** Preço do contorno de cada região na Cartógrafa. */
-const MAP_PRICES: Partial<Record<Region, number>> = { sertao: 120, chico: 160 };
+const MAP_PRICES: Partial<Record<Region, number>> = { sertao: 120, chico: 160, amazonia: 200 };
 
 /** O jogo em si: monta as salas, liga uma na outra e junta combate, Candeeiro e salvamento. */
 export class GameScene extends Phaser.Scene {
@@ -64,6 +64,8 @@ export class GameScene extends Phaser.Scene {
   private hitStop = 0;
   private region: Region | null = null;
   private wasInWater = false;
+  /** Tempo até poder repetir o aviso de quem tenta sair sem arma. */
+  private blockedTime = 0;
   private deadTime = 0;
 
   constructor() {
@@ -172,6 +174,8 @@ export class GameScene extends Phaser.Scene {
     this.room = new Room(this, id, this.player, this.progress, this.defeated);
     if (!this.progress.visited.includes(id)) this.progress.visited.push(id);
     this.player.waterSurface = null;
+    this.player.isWall = this.room.isWall;
+    this.player.endShot();
     const { width, height, name, region } = this.room;
     this.physics.world.setBounds(0, 0, width, height);
 
@@ -237,7 +241,11 @@ export class GameScene extends Phaser.Scene {
     const { breaksPoise, hitStop } = this.progress.weapon;
     if (boss.state !== 'intro' && this.player.state !== 'dead') audio.setMusic(BOSSES[boss.id].music);
     const result = boss.tryTakeHit(this.player, this.progress.damage);
-    if (result) this.showHit(result === 'critical', breaksPoise, hitStop);
+    if (result) {
+      this.showHit(result === 'critical', breaksPoise, hitStop);
+      this.player.mend();
+      this.player.endShot();
+    }
     if (boss.phaseTwo) audio.setIntensity(1.06);
     if (boss.health === 0) {
       this.winBossFight(boss.id);
@@ -279,6 +287,8 @@ export class GameScene extends Phaser.Scene {
     for (const enemy of this.room.enemies) {
       enemy.update(this.player, delta);
       const result = enemy.tryTakeHit(this.player, this.progress.damage, breaksPoise);
+      if (result) this.player.endShot();
+      if (result === 'hit' || result === 'critical') this.player.mend();
       if (result === 'hit' || result === 'critical') this.showHit(result === 'critical', breaksPoise, hitStop);
       else if (result) {
         const broken = result === 'broken';
@@ -355,6 +365,13 @@ export class GameScene extends Phaser.Scene {
   private updateExit(): void {
     const { body, sprite, state } = this.player;
     const exit = state === 'dead' ? null : this.room.exitAt(sprite.x, sprite.y);
+    if (exit && exit.side === 'right' && this.room.id === 'orla' && !this.progress.armed) {
+      body.reset(this.room.width - 2, sprite.y);
+      if (this.time.now < this.blockedTime) return;
+      this.blockedTime = this.time.now + 3000;
+      this.showBanner('Você está de mãos vazias\nFale com a Ferreira, perto do forno', 2200);
+      return;
+    }
     if (exit) {
       this.enterRoom(exit.to, exit.arrive);
       return;
@@ -445,13 +462,69 @@ export class GameScene extends Phaser.Scene {
   private talkTo(id: NpcId): void {
     const { name, talks, service } = RESIDENTS[id];
     const count = this.talks.get(id) ?? 0;
-    this.talks.set(id, count + 1);
     this.physics.pause();
+    this.tweens.killTweensOf(this.banner);
+    this.banner.setAlpha(0);
+    if (id === 'ferreira' && !this.progress.armed) {
+      this.dialogue.open(name, FERREIRA_OFFER, () => this.openStarters());
+      return;
+    }
+    this.talks.set(id, count + 1);
     this.dialogue.open(name, talks[Math.min(count, talks.length - 1)], () => {
       if (service === 'forja') this.openForge();
       else if (service === 'loja') this.openShop();
       else if (service === 'mapas') this.openMapShop();
     });
+  }
+
+  /** A primeira arma: uma escolha só, confirmada numa segunda pergunta. */
+  private openStarters(): void {
+    this.choices.open(() => ({
+      title: 'Escolha a sua arma',
+      subtitle: 'Só uma. As outras ficam com ela.',
+      choices: [
+        ...STARTERS.map((id): Choice => {
+          const { name, trait, story, damage } = WEAPONS[id];
+          const choose = () => {
+            this.confirmStarter(id);
+            return true;
+          };
+          return { label: name, value: `${damage} dano`, detail: `${story}\n${trait}`, choose };
+        }),
+        { label: 'Ainda não', choose: () => false },
+      ],
+    }));
+  }
+
+  private confirmStarter(id: StarterId): void {
+    const { progress } = this;
+    const { name, trait } = WEAPONS[id];
+    this.choices.open(() => ({
+      title: `Ficar com: ${name}?`,
+      subtitle: 'Esta escolha não volta atrás.',
+      choices: [
+        {
+          label: 'Deixa eu pensar',
+          detail: trait,
+          choose: () => {
+            this.openStarters();
+            return true;
+          },
+        },
+        {
+          label: 'Sim, é esta',
+          detail: trait,
+          choose: () => {
+            progress.chooseStarter(id);
+            this.player.refreshWeapon();
+            audio.play('nivel');
+            this.showBanner(`${name}\nAgora ela é sua`, 2800);
+            saveProgress(progress);
+            return false;
+          },
+        },
+      ],
+    }));
   }
 
   private openForge(): void {
@@ -652,7 +725,7 @@ export class GameScene extends Phaser.Scene {
 
   private updatePickups(): void {
     const { state, sprite } = this.player;
-    this.controls.showTouchButton('swap', this.progress.weapons.length > 1);
+    this.controls.showTouchButton('swap', this.progress.spare !== null);
     const treasure = this.room.treasures.find((t) => Phaser.Math.Distance.Between(sprite.x, sprite.y, t.x, t.y) < 16);
     if (treasure && state !== 'dead') {
       if (treasure.kind !== 'amuleto') this.progress.memories.push(treasure.key);
@@ -680,8 +753,8 @@ export class GameScene extends Phaser.Scene {
     const [pickup] = this.room.pickups.splice(index, 1);
     pickup.destroy();
     this.progress.addWeapon(pickup.id);
-    this.player.refreshWeapon();
-    this.floatText(`${WEAPONS[pickup.id].name}!`, 1600);
+    audio.play('nivel');
+    this.showBanner(`${WEAPONS[pickup.id].name}\n${Controls.hasTouch(this) ? 'Troque com ⇄' : 'Troque com Q'}, ou veja em Armas`, 3000);
     saveProgress(this.progress);
   }
 

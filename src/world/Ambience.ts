@@ -10,9 +10,10 @@ const SKIES: Record<Region, { bands: string[]; rim: string; halo: string }> = {
   sertao: { bands: ['#060409', '#0b070d', '#140a10', '#1f0e13', '#2c1316', '#3a1a18'], rim: '#c98a5a', halo: '#6b2f22' },
   maceio: { bands: ['#06050f', '#0b0a1b', '#141128', '#221a35', '#38253d', '#573543'], rim: '#e0a48a', halo: '#7a4256' },
   chico: { bands: ['#04060a', '#060c12', '#0a151b', '#0f2127', '#152f33', '#1e4141'], rim: '#8fc9b4', halo: '#2f6660' },
+  amazonia: { bands: ['#030604', '#050b07', '#09130c', '#0f1f13', '#172c1a', '#243d22'], rim: '#b8c97a', halo: '#4f6b34' },
 };
 /** Cor do que flutua no ar: cinzas com brasas no Sertão, gotas que sobem no Velho Chico. */
-const MOTES: Record<Region, [common: number, rare: number]> = { sertao: [0x8f8371, 0xff6a3c], chico: [0x5f9a98, 0x9ff0dc], maceio: [0x9a8fa8, 0xffc08a] };
+const MOTES: Record<Region, [common: number, rare: number]> = { sertao: [0x8f8371, 0xff6a3c], chico: [0x5f9a98, 0x9ff0dc], maceio: [0x9a8fa8, 0xffc08a], amazonia: [0x5f7f4a, 0xd8ff8a] };
 const DARKNESS = 'escuridao';
 const GLOW = 'brilho';
 const DARK_SIZE = { width: 1000, height: 640 };
@@ -89,7 +90,7 @@ export function addLight(scene: Phaser.Scene, x: number, y: number, color: numbe
 }
 
 function createTextures(scene: Phaser.Scene): void {
-  for (const region of ['sertao', 'chico', 'maceio'] as const) {
+  for (const region of ['sertao', 'chico', 'maceio', 'amazonia'] as const) {
     const { bands, rim, halo } = SKIES[region];
     createSheet(scene, {
       key: backdrop(region).sky,
@@ -278,6 +279,63 @@ function createTextures(scene: Phaser.Scene): void {
           line('#050409', x + 7 + dx * 0.6, top + dy * 0.6 - 4, x + 7 + dx, top + dy + 3);
         }
       });
+    },
+  });
+
+  // Troncos do tamanho de prédios, com igarapés atravessados no ar entre eles.
+  createSheet(scene, {
+    key: backdrop('amazonia').far,
+    width: 512,
+    height: 256,
+    draw: ({ px }) => {
+      const c = '#0b160e';
+      [[20, 34], [118, 22], [196, 46], [322, 28], [420, 40]].forEach(([x, width], i) => {
+        for (let y = 0; y < 256; y++) {
+          const flare = Math.max(0, (y - 90) / 60) ** 2 * 14;
+          px(c, x - flare + Math.sin(y / 40 + i) * 2, y, width + flare * 2, 1);
+        }
+        for (let n = 0; n < 5; n++) px(n % 2 ? '#1c3a24' : '#3b5a2a', x + 5 + noise(i, n) * (width - 12), 20 + noise(n, i + 60) * 90, 2, 3);
+      });
+      for (let x = 0; x < 512; x++) {
+        const t = (x / 512) * Math.PI * 2;
+        // Copas que fecham o alto.
+        px('#070f09', x, 0, 1, 22 + Math.sin(t * 5) * 7 + Math.sin(t * 17 + 1) * 4);
+        for (const [base, wave, depth] of [[62, 3, 8], [104, 4, 5]]) {
+          const y = Math.round(base + Math.sin(t * wave + base) * 9);
+          px('#16373a', x, y, 1, depth);
+          px(noise(x, base) > 0.6 ? '#4f8a80' : '#26565a', x, y, 1, 1);
+          if (noise(x, base + 1) > 0.95) px('#26565a', x, y + depth, 1, 4 + noise(base, x) * 12);
+        }
+        px('#0a130c', x, Math.round(126 + Math.sin(t * 6) * 4), 1, 130);
+      }
+    },
+  });
+  // Cipós, folhas largas e olhos que não piscam juntos.
+  createSheet(scene, {
+    key: backdrop('amazonia').near,
+    width: 512,
+    height: 256,
+    draw: ({ px, line }) => {
+      const c = '#050b06';
+      for (let x = 0; x < 512; x++) {
+        const t = (x / 512) * Math.PI * 2;
+        const top = Math.round(130 + Math.sin(t * 4) * 5 + Math.sin(t * 23) * 3);
+        px(c, x, top, 1, 256 - top);
+      }
+      for (let n = 0; n < 17; n++) {
+        const x = 8 + n * 30;
+        const length = 26 + noise(n, 71) * 64;
+        for (let y = 0; y < length; y++) px(c, x + Math.sin(y / 13 + n) * 3, y, 2, 1);
+        px(c, x - 3 + Math.sin(length / 13 + n) * 3, length, 7, 4);
+      }
+      for (let n = 0; n < 14; n++) {
+        const x = 16 + n * 36;
+        for (let leaf = 0; leaf < 5; leaf++) line(c, x, 134, x - 20 + leaf * 10, 104 + Math.abs(leaf - 2) * 7 + noise(n, leaf) * 8, 3);
+      }
+      for (const [x, y] of [[62, 121], [205, 126], [348, 119], [452, 124]]) {
+        px('#8fae52', x, y);
+        px('#8fae52', x + 4, y);
+      }
     },
   });
 

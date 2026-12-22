@@ -3,7 +3,7 @@ import { INTOCADO, PlayerFrames, SLASH } from '../art/characterArt';
 import { audio } from '../audio/engine';
 import type { CombatAction, Controls } from '../input/Controls';
 import type { Progress } from '../systems/Progress';
-import { WEAPON_ORDER, type WeaponId } from '../systems/Weapons';
+import type { Shot, WeaponId } from '../systems/Weapons';
 import { WeaponSprite } from './WeaponSprite';
 
 /** Números do combate do jogador. Vida e fôlego vêm de Progress, e os golpes, de Weapons. Tempos em milissegundos. */
@@ -47,6 +47,8 @@ export class Player {
   onThinPlatform = false;
   /** Onde fica a superfície da água funda em que ele está, ou null fora dela. A cena atualiza a cada quadro. */
   waterSurface: number | null = null;
+  /** Há parede neste ponto da sala? A cena troca a cada sala. */
+  isWall: (x: number, y: number) => boolean = () => false;
   /** Muda a cada golpe, para cada golpe acertar o mesmo inimigo só uma vez. */
   swingId = 0;
 
@@ -60,6 +62,9 @@ export class Player {
   private wasOnGround = true;
   private stepTime = 0;
   private soundedSwing = 0;
+  /** Quantos acertos este golpe já abriu, para armas que ferem duas vezes. */
+  private strikes = 0;
+  private shot: { image: Phaser.GameObjects.Image; data: Shot; vx: number; vy: number; left: number } | null = null;
   /** Troca pedida no meio de um golpe, feita assim que ele termina. */
   private pendingWeapon: WeaponId | null = null;
   private buffered: { action: CombatAction; left: number } | null = null;
@@ -90,8 +95,14 @@ export class Player {
 
   /** Área atingida pela arma neste quadro, ou null se o golpe não está ativo. */
   get attackArea(): Phaser.Geom.Rectangle | null {
-    const { windup, active, reach, height } = this.progress.weapon;
+    if (this.shot) {
+      const { x, y } = this.shot.image;
+      return new Phaser.Geom.Rectangle(x - 7, y - 4, 14, 8);
+    }
+    const { windup, active, reach, height, shot, around } = this.progress.weapon;
+    if (shot) return null;
     if (this.state !== 'attack' || this.stateTime < windup || this.stateTime >= windup + active) return null;
+    if (around) return new Phaser.Geom.Rectangle(this.sprite.x - reach, this.sprite.y - height / 2, reach * 2, height);
     const x = this.facing > 0 ? this.sprite.x : this.sprite.x - reach;
     return new Phaser.Geom.Rectangle(x, this.sprite.y - height / 2, reach, height);
   }
@@ -120,18 +131,28 @@ export class Player {
     this.updateWeaponChoice(controls);
     this.updateStamina(delta);
     this.updateFootsteps(delta);
+    this.updateShot(delta);
 
     switch (this.state) {
       case 'free':
         this.updateFree(controls);
         break;
       case 'attack': {
-        const { windup, active, recovery, swingSound } = this.progress.weapon;
+        const { windup, active, recovery, swingSound, hits = 1, lunge = 0 } = this.progress.weapon;
+        const swinging = this.stateTime >= windup && this.stateTime < windup + active;
         if (this.stateTime >= windup && this.soundedSwing !== this.swingId) {
           this.soundedSwing = this.swingId;
           audio.play(swingSound);
+          this.shoot();
         }
-        if (this.body.blocked.down) this.body.setVelocityX(0);
+        if (swinging && this.strikes < Math.floor(((this.stateTime - windup) / active) * hits)) {
+          // Cada acerto do mesmo golpe conta como um golpe novo para o inimigo.
+          this.strikes++;
+          this.soundedSwing = ++this.swingId;
+          audio.play(swingSound, { volume: 0.7 });
+        }
+        if (swinging && lunge > 0) this.body.setVelocityX(this.facing * lunge);
+        else if (this.body.blocked.down) this.body.setVelocityX(0);
         if (this.stateTime >= windup + active + recovery) this.setState('free');
         break;
       }
@@ -227,6 +248,11 @@ export class Player {
     this.airJumpUsed = false;
   }
 
+  /** A arma cura quem acerta com ela. */
+  mend(): void {
+    this.health = Math.min(this.progress.maxHealth, this.health + (this.progress.weapon.heal ?? 0));
+  }
+
   rest(): void {
     this.flasks = this.progress.maxFlasks;
     this.health = this.progress.maxHealth;
@@ -246,6 +272,7 @@ export class Player {
 
   /** Chamado quando a arma equipada muda. */
   refreshWeapon(): void {
+    this.endShot();
     this.weaponSprite.setWeapon(this.progress.equipped);
   }
 
@@ -257,6 +284,8 @@ export class Player {
     const onGround = this.body.blocked.down;
     // Perto da superfície, dá para pular para fora da água.
     const canLeap = this.waterSurface !== null && this.sprite.y - this.waterSurface < 9;
+    // Subindo encostado na margem, ele sai da água sozinho.
+    const climbing = canLeap && controls.moveY < 0 && (this.facing > 0 ? this.body.blocked.right : this.body.blocked.left);
     if (onGround) this.airJumpUsed = false;
     const dropping = onGround && this.onThinPlatform;
     // Fora de uma plataforma fina, baixo e pulo juntos são só um pulo.
@@ -264,7 +293,7 @@ export class Player {
     if (action === 'drop' && dropping) {
       this.buffered = null;
       this.dropDown();
-    } else if (action === 'jump' && (swimming ? canLeap : onGround)) {
+    } else if (climbing || (action === 'jump' && (swimming ? canLeap : onGround))) {
       this.buffered = null;
       this.body.setVelocityY(-PLAYER.jumpSpeed);
       audio.play('pulo');
@@ -274,7 +303,8 @@ export class Player {
       this.body.setVelocityY(-PLAYER.airJumpSpeed);
       this.puff();
       audio.play('puloDuplo');
-    } else if (action === 'attack' && this.stamina > 0) {
+    } else if (action === 'attack' && this.stamina > 0 && this.progress.armed) {
+      this.strikes = 0;
       this.spend(this.progress.weapon.stamina);
       this.swingId++;
       this.setState('attack');
@@ -283,7 +313,7 @@ export class Player {
       this.invulnerable = Math.max(this.invulnerable, PLAYER.dodge.invulnerable);
       this.setState('dodge');
       audio.play('esquiva');
-    } else if (action === 'parry' && this.stamina > 0) {
+    } else if (action === 'parry' && this.stamina > 0 && this.progress.armed) {
       this.spend(PLAYER.parry.stamina);
       this.setState('parry');
       audio.play('guarda');
@@ -308,23 +338,41 @@ export class Player {
     if (this.stateTime >= duration) this.setState('free');
   }
 
-  /** Q passa para a próxima arma; 1, 2 e 3 escolhem direto. */
+  /** Q alterna entre a arma na mão e a outra que está à mão. */
   private updateWeaponChoice(controls: Controls): void {
-    const { pressed } = controls;
-    const { weapons, equipped } = this.progress;
-    if (pressed.has('swap')) {
-      const current = weapons.indexOf(this.pendingWeapon ?? equipped);
-      this.pendingWeapon = weapons[(current + 1) % weapons.length];
-    }
-    (['weapon1', 'weapon2', 'weapon3'] as const).forEach((action, i) => {
-      if (pressed.has(action) && weapons.includes(WEAPON_ORDER[i])) this.pendingWeapon = WEAPON_ORDER[i];
-    });
-    if (this.pendingWeapon && this.state !== 'attack') {
-      if (this.pendingWeapon !== equipped) audio.play('arma');
-      this.progress.equip(this.pendingWeapon);
-      this.pendingWeapon = null;
-      this.refreshWeapon();
-    }
+    if (controls.pressed.has('swap')) this.pendingWeapon = this.progress.spare;
+    if (!this.pendingWeapon || this.state === 'attack') return;
+    audio.play('arma');
+    this.progress.equip(this.pendingWeapon);
+    this.pendingWeapon = null;
+    this.refreshWeapon();
+  }
+
+  /** Solta a flecha ou a pedra, uma por vez. */
+  private shoot(): void {
+    const { shot } = this.progress.weapon;
+    if (!shot) return;
+    this.endShot();
+    const image = this.scene.add.image(this.sprite.x + this.facing * 12, this.sprite.y - 3, shot.texture).setDepth(11);
+    this.shot = { image, data: shot, vx: this.facing * shot.speed, vy: 0, left: shot.life };
+  }
+
+  private updateShot(delta: number): void {
+    const { shot } = this;
+    if (!shot) return;
+    const seconds = delta / 1000;
+    shot.vy += shot.data.gravity * seconds;
+    shot.image.x += shot.vx * seconds;
+    shot.image.y += shot.vy * seconds;
+    shot.image.setRotation(Math.atan2(shot.vy, shot.vx));
+    shot.left -= delta;
+    if (shot.left <= 0 || this.isWall(shot.image.x, shot.image.y)) this.endShot();
+  }
+
+  /** A flecha acertou, bateu ou se perdeu. */
+  endShot(): void {
+    this.shot?.image.destroy();
+    this.shot = null;
   }
 
   /** Anel de poeira embaixo do segundo pulo. */
@@ -411,10 +459,10 @@ export class Player {
     const swing = this.state === 'attack' ? this.stateTime : null;
     const { weaponSprite } = this;
     weaponSprite.setTone(tint, alpha);
-    weaponSprite.setVisible(!rolling && this.state !== 'dead');
+    weaponSprite.setVisible(this.progress.armed && !rolling && this.state !== 'dead');
     if (this.isParrying) weaponSprite.guard(sprite.x, sprite.y, facing);
     else if (this.state === 'drink' && !this.drank) weaponSprite.drink(sprite.x, sprite.y, facing);
-    else if (!rolling && this.state !== 'dead') {
+    else if (this.progress.armed && !rolling && this.state !== 'dead') {
       // A mão sobe e desce junto com o corpo desenhado em cada quadro.
       const moving = this.body.velocity.x !== 0;
       const beat = moving ? Math.floor(this.animTime / 80) % 3 === 1 : Math.floor(this.animTime / 600) % 2 === 1;
@@ -430,8 +478,8 @@ export class Player {
     if (active && swing !== null) {
       const progress = (swing - weapon.windup) / weapon.active;
       this.slash
-        .setPosition(sprite.x + facing * (weapon.reach - 13), sprite.y - 1)
-        .setScale(facing, (weapon.height + 6) / 32)
+        .setPosition(sprite.x + facing * (weapon.around ? 0 : weapon.reach - 13), sprite.y - 1)
+        .setScale(weapon.around ? facing * (weapon.reach / 14) : facing, (weapon.height + 6) / 32)
         .setAlpha(0.85 * (1 - progress));
     }
   }

@@ -8,14 +8,16 @@ import { Remeiro } from '../entities/Remeiro';
 import { Porteiro } from '../entities/Porteiro';
 import type { Player } from '../entities/Player';
 import { Vaqueiro } from '../entities/Vaqueiro';
+import { Voador } from '../entities/Voador';
 import { WeaponPickup } from '../entities/WeaponPickup';
 import { FLASK } from '../art/characterArt';
 import type { AmuletId } from '../systems/Items';
 import { FLASK_KEY, type Progress } from '../systems/Progress';
 import { River } from './River';
-import { ROOMS, TILE, WEAPON_SYMBOLS, type Exit, type Region, type RoomId, type TilePosition } from './rooms';
+import { ROOMS, TILE, type Exit, type Region, type RoomId, type TilePosition } from './rooms';
 import { noise } from '../art/sheet';
 import { MaceioProps, NPC, NpcFrames, type NpcId } from '../art/maceioArt';
+import { AmazoniaProps } from '../art/amazoniaArt';
 import { ChicoProps } from '../art/chicoArt';
 import { Props, SOLID_TILES, Tiles, TILESETS } from '../art/worldArt';
 import { addLight } from './Ambience';
@@ -35,6 +37,9 @@ export interface Treasure extends Point {
 }
 
 const NPC_SYMBOLS: Record<string, NpcId> = { 1: 'ferreira', 2: 'mercador', 3: 'cartografa', 4: 'radio' };
+
+/** Cor do fundo dos abismos. */
+const PIT_SHADES: Record<Region, number> = { maceio: 0x0b0608, sertao: 0x0b0608, chico: 0x03181e, amazonia: 0x040a05 };
 
 /** Uma sala montada a partir do desenho em rooms.ts. */
 export class Room {
@@ -114,6 +119,13 @@ export class Room {
 
   readonly isWall = (x: number, y: number): boolean => this.map[Math.floor(y / TILE)]?.[Math.floor(x / TILE)] === '#';
 
+  /** Há água funda neste ponto? */
+  private readonly isDeep = (x: number, y: number): boolean =>
+    (ROOMS[this.id].currents ?? []).some(
+      ({ kind, col, row, width, height }) =>
+        kind === 'funda' && x >= col * TILE && x < (col + width) * TILE && y >= row * TILE && y < (row + height) * TILE,
+    );
+
   /** Moradores respiram e a luz preta do farol gira. */
   update(delta: number, playerX: number): void {
     this.time += delta;
@@ -184,7 +196,7 @@ export class Room {
       if (symbol === '#') return;
       for (let step = 0; step < 3; step++) {
         const height = (3 - step) * TILE;
-        const shade = this.scene.add.rectangle(col * TILE, this.height, TILE, height, this.region === 'chico' ? 0x03181e : 0x0b0608, 0.55);
+        const shade = this.scene.add.rectangle(col * TILE, this.height, TILE, height, PIT_SHADES[this.region], 0.55);
         this.props.push(shade.setOrigin(0, 1).setDepth(-5));
       }
     });
@@ -209,9 +221,6 @@ export class Room {
       if (resident === 'radio') this.props.push(addLight(scene, x + 4, floor - 22, 0xffc066, 0.35, 0.5));
     }
 
-    const weapon = WEAPON_SYMBOLS[symbol];
-    if (weapon && !progress.weapons.includes(weapon)) this.pickups.push(new WeaponPickup(scene, x, floor - 14, weapon));
-
     switch (symbol) {
       case 'L':
         this.lamp = { x, y: floor };
@@ -229,6 +238,33 @@ export class Room {
         this.enemies.push(new Kind(scene, spot));
         break;
       }
+      case 'Z':
+      case 'X': {
+        const key = `${this.id}:${at.col},${at.row}`;
+        if (defeated.has(key)) break;
+        const spot: EnemySpot = { x, floor, key, hasGround: this.hasGround, isWall: this.isWall };
+        this.enemies.push(new Voador(scene, spot, symbol === 'Z' ? 'arara' : 'piranha', this.isDeep));
+        break;
+      }
+      case 'T': {
+        const { weapon } = ROOMS[this.id];
+        if (weapon && !progress.weapons.includes(weapon)) this.pickups.push(new WeaponPickup(scene, x, floor - 14, weapon));
+        break;
+      }
+      case 'r':
+        prop(AmazoniaProps.root, mirrored).setDepth(-3);
+        break;
+      case 'h':
+        prop(AmazoniaProps.fern, mirrored);
+        break;
+      case 'm':
+        prop(AmazoniaProps.mushroom, mirrored);
+        this.props.push(addLight(scene, x, floor - 10, 0xb07aff, 0.45, 0.5));
+        break;
+      case 'g':
+        prop(AmazoniaProps.recorder).setDepth(-1);
+        this.props.push(addLight(scene, x + 13, floor - 20, 0xff6a3c, 0.4, 0.6));
+        break;
       case 'V':
         if (!progress.defeatedBosses.includes('vaqueiro')) this.boss = new Vaqueiro(scene, x, floor);
         break;

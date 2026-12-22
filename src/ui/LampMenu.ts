@@ -2,7 +2,6 @@ import * as Phaser from 'phaser';
 import { audio } from '../audio/engine';
 import type { Controls } from '../input/Controls';
 import type { Attribute, Progress } from '../systems/Progress';
-import { WEAPONS } from '../systems/Weapons';
 
 type Action = Attribute | 'levantar' | 'viajar' | 'chefe';
 
@@ -20,12 +19,11 @@ const ROW_HEIGHT = 20;
 /** Com a linha do chefe, as sete precisam caber no mesmo painel. */
 const TIGHT_ROW_HEIGHT = 16;
 
-/** Armas cujo dano cresce com o atributo. */
-function weaponsFor(attribute: 'forca' | 'destreza'): string {
-  return Object.values(WEAPONS)
-    .filter((w) => w.scaling[attribute] > 0)
-    .map((w) => w.name.toLowerCase())
-    .join(', ');
+/** Quanto a arma na mão ganha com cada ponto do atributo. */
+function gain(p: Progress, attribute: 'forca' | 'destreza'): string {
+  if (!p.armed) return '';
+  const { name, scaling } = p.weapon;
+  return scaling[attribute] > 0 ? `${name} +${scaling[attribute]}` : `${name} não usa`;
 }
 
 /** Menu do Candeeiro: gasta Saudade para subir atributos. Aceita teclado, controle, mouse e toque. */
@@ -138,13 +136,13 @@ export class LampMenu {
   private draw(): void {
     const p = this.progress;
     const affordable = p.saudade >= p.nextLevelCost;
-    this.title.setText(`Nível ${p.level} · ${p.weapon.name}: ${p.damage} dano`);
+    this.title.setText(p.armed ? `Nível ${p.level} · ${p.weapon.name}: ${p.damage}` : `Nível ${p.level}`);
     this.cost.setText(`Saudade: ${p.saudade}   Próximo nível: ${p.nextLevelCost}`);
     const values: Record<Attribute, string> = {
       vigor: `${p.points.vigor}  vida ${p.maxHealth}`,
       folego: `${p.points.folego}  fôlego ${p.maxStamina}`,
-      forca: `${p.points.forca}  ${weaponsFor('forca')}`,
-      destreza: `${p.points.destreza}  ${weaponsFor('destreza')}`,
+      forca: `${p.points.forca}  ${gain(p, 'forca')}`,
+      destreza: `${p.points.destreza}  ${gain(p, 'destreza')}`,
     };
     this.rows.forEach(({ box, label, value }, i) => {
       const { action, label: name } = ROWS[i];

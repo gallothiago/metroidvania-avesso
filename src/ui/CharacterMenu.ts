@@ -1,11 +1,12 @@
 import * as Phaser from 'phaser';
+import { prepareWeapon, weaponFrame } from '../art/weaponArt';
 import { FLASK, INTOCADO } from '../art/characterArt';
 import { audio } from '../audio/engine';
 import type { Controls } from '../input/Controls';
 import { AMULET_ORDER, AMULET_SLOTS, AMULETS, FRAGMENT, MEMORIES } from '../systems/Items';
 import type { Progress } from '../systems/Progress';
 import { FLASK_KEY } from '../systems/Progress';
-import { WEAPON_ORDER, WEAPONS } from '../systems/Weapons';
+import { WEAPON_ORDER, WEAPONS, type WeaponId } from '../systems/Weapons';
 import { controlsHelp } from './help';
 import { addLayer, addPanel, addText, COLORS, isInside } from './theme';
 
@@ -28,11 +29,12 @@ interface Row {
   active?: boolean;
   /** Desenho mostrado junto da explicação. */
   picture?: 'jogador' | 'frasco';
+  weapon?: WeaponId;
   choose?: () => void;
 }
 
 export interface CharacterActions {
-  equipWeapon(id: (typeof WEAPON_ORDER)[number]): void;
+  equipWeapon(id: WeaponId): void;
   /** Vida e fôlego máximos podem mudar com os amuletos. */
   changed(): void;
   openMap(): void;
@@ -54,9 +56,10 @@ export class CharacterMenu {
   private readonly text: Phaser.GameObjects.Text;
   private readonly player: Phaser.GameObjects.Image;
   private readonly flask: Phaser.GameObjects.Image;
+  private readonly weapon: Phaser.GameObjects.Image;
 
   constructor(
-    scene: Phaser.Scene,
+    private readonly scene: Phaser.Scene,
     private readonly progress: Progress,
     private readonly touch: boolean,
     private readonly actions: CharacterActions,
@@ -80,6 +83,7 @@ export class CharacterMenu {
     this.text = addText(scene, INFO.x, INFO.y + 18, 9, COLORS.light).setWordWrapWidth(INFO.width);
     this.player = scene.add.image(272, 140, INTOCADO, 0).setScale(2);
     this.flask = scene.add.image(290, 150, FLASK, 0).setScale(2);
+    this.weapon = scene.add.image(272, 116, FLASK, 0);
     this.layer = addLayer(scene, [
       ...addPanel(scene, PANEL, 0.85),
       ...this.tabs.flatMap((t) => [t.box, t.label]),
@@ -89,6 +93,7 @@ export class CharacterMenu {
       this.text,
       this.player,
       this.flask,
+      this.weapon,
     ]);
   }
 
@@ -150,15 +155,18 @@ export class CharacterMenu {
         const { vigor, folego, forca, destreza } = p.points;
         const where = 'Suba de nível descansando num Candeeiro.';
         const scaling = (key: 'forca' | 'destreza') =>
-          WEAPON_ORDER.filter((id) => WEAPONS[id].scaling[key] > 0)
+          p.weapons
+            .filter((id) => WEAPONS[id].scaling[key] > 0)
+            .sort((a, b) => WEAPONS[b].scaling[key] - WEAPONS[a].scaling[key])
+            .slice(0, 5)
             .map((id) => `${WEAPONS[id].name}: +${WEAPONS[id].scaling[key]} por ponto`)
-            .join('\n');
+            .join('\n') || 'Nenhuma das suas armas usa.';
         return [
           {
             label: 'Nível',
             value: `${p.level}`,
             title: 'Intocado',
-            text: `Saudade: ${p.saudade}\nPróximo nível: ${p.nextLevelCost}\n\nVida: ${p.maxHealth}\nFôlego: ${p.maxStamina}\nDano: ${p.damage}\nDefesa: ${Math.round((1 - p.damageTaken) * 100)}%`,
+            text: `Saudade: ${p.saudade}\nPróximo nível: ${p.nextLevelCost}\n\nVida: ${p.maxHealth}\nFôlego: ${p.maxStamina}\nDano: ${p.armed ? p.damage : 0}\nDefesa: ${Math.round((1 - p.damageTaken) * 100)}%`,
             picture: 'jogador',
           },
           { label: 'Vigor', value: `${vigor}`, title: 'Vigor', text: `Aumenta a vida.\n\nVida: ${p.maxHealth}\n+15 por ponto\n\n${where}` },
@@ -168,6 +176,7 @@ export class CharacterMenu {
         ];
       }
       case 'Armas':
+        if (!p.armed) return [{ label: 'De mãos vazias', title: 'De mãos vazias', text: 'A Ferreira, na orla de Maceió, guarda três armas. Ela deixa você ficar com uma.' }];
         return WEAPON_ORDER.filter((id) => p.weapons.includes(id)).map((id) => {
           const weapon = WEAPONS[id];
           const equipped = p.equipped === id;
@@ -176,7 +185,8 @@ export class CharacterMenu {
             value: equipped ? 'na mão' : `${p.damageOf(id)}`,
             active: equipped,
             title: weapon.name,
-            text: `${weapon.story}\n\nDano: ${p.damageOf(id)}\nFôlego: ${weapon.stamina}\nAlcance: ${weapon.reach}\n\n${equipped ? 'Está na sua mão.' : `${use} para empunhar.`}`,
+            weapon: id,
+            text: `${weapon.story}\n\nDano: ${p.damageOf(id)}${weapon.hits ? ` x${weapon.hits}` : ''}\nFôlego: ${weapon.stamina}\nAlcance: ${weapon.shot ? 'longe' : weapon.reach}\n\n${weapon.trait}${equipped ? '' : `\n${use} para empunhar.`}`,
             choose: () => {
               if (equipped) return;
               this.actions.equipWeapon(id);
@@ -283,5 +293,7 @@ export class CharacterMenu {
     this.text.setText(row.text).setY(INFO.y + this.title.height + 5);
     this.player.setVisible(row.picture === 'jogador');
     this.flask.setVisible(row.picture === 'frasco');
+    this.weapon.setVisible(row.weapon !== undefined);
+    if (row.weapon) this.weapon.setTexture(prepareWeapon(this.scene, row.weapon), weaponFrame(-Math.PI / 4));
   }
 }

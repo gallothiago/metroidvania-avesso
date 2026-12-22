@@ -17,6 +17,7 @@ const TONES: Record<Region, { air: string; rock: string; ledge: string }> = {
   maceio: { air: '#4a3f63', rock: '#241d38', ledge: '#b7a6c9' },
   sertao: { air: '#6b3a2a', rock: '#30191a', ledge: '#d39a6a' },
   chico: { air: '#24545a', rock: '#0f2a30', ledge: '#8fc9b4' },
+  amazonia: { air: '#35592f', rock: '#16291a', ledge: '#a9d082' },
 };
 
 /** Mapa em tela cheia: as salas por onde o jogador passou e os contornos comprados da Cartógrafa. */

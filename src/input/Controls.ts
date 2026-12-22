@@ -1,14 +1,14 @@
 import * as Phaser from 'phaser';
 
 export type CombatAction = 'jump' | 'attack' | 'dodge' | 'flask' | 'parry' | 'drop';
-export type Action = CombatAction | 'swap' | 'weapon1' | 'weapon2' | 'weapon3' | 'mute' | 'menu' | 'map' | 'interact' | 'confirm' | 'up' | 'down' | 'left' | 'right';
+export type Action = CombatAction | 'swap' | 'mute' | 'menu' | 'map' | 'interact' | 'confirm' | 'up' | 'down' | 'left' | 'right';
 type Button = CombatAction | 'swap' | 'interact' | 'left' | 'right';
 
 const DEADZONE = 0.3;
 /** Para descer, o analógico precisa ir bem para baixo, e não só um pouco torto. */
 const STICK_DOWN = 0.6;
 const BUTTON_RADIUS = 21;
-const ACTIONS: Action[] = ['jump', 'attack', 'dodge', 'flask', 'parry', 'drop', 'swap', 'weapon1', 'weapon2', 'weapon3', 'mute', 'menu', 'map', 'interact', 'confirm', 'up', 'down', 'left', 'right'];
+const ACTIONS: Action[] = ['jump', 'attack', 'dodge', 'flask', 'parry', 'drop', 'swap', 'mute', 'menu', 'map', 'interact', 'confirm', 'up', 'down', 'left', 'right'];
 
 /** Canto do ícone de som, no alto à direita. */
 export const SOUND_ICON = { x: 306, y: 32 };
@@ -57,7 +57,7 @@ export class Controls {
     /** Fora do jogo em si, os botões de toque só atrapalham. */
     withTouchButtons = true,
   ) {
-    this.keys = scene.input.keyboard!.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S,SPACE,ENTER,J,K,L,E,Q,F,M,N,I,TAB,ESC,SHIFT,ONE,TWO,THREE') as Record<
+    this.keys = scene.input.keyboard!.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S,SPACE,ENTER,J,K,L,E,Q,F,M,N,I,TAB,ESC,SHIFT') as Record<
       string,
       Phaser.Input.Keyboard.Key
     >;
@@ -112,9 +112,6 @@ export class Controls {
       attack: k.J.isDown || !!pad?.X || this.touching('attack') || this.mouseAttack(),
       dodge: k.K.isDown || k.SHIFT.isDown || !!pad?.B || this.touching('dodge'),
       flask: k.F.isDown || !!pad?.L1 || this.touching('flask'),
-      weapon1: k.ONE.isDown,
-      weapon2: k.TWO.isDown,
-      weapon3: k.THREE.isDown,
       mute: k.M.isDown || onIcon(SOUND_ICON),
       // O 9 é o botão Start ou Options.
       menu: k.TAB.isDown || k.I.isDown || k.ESC.isDown || !!pad?.buttons[9]?.pressed || onIcon(MENU_ICON),

@@ -62,6 +62,30 @@ export function forgeCost(level: number): { saudade: number; fragments: number }
 
 /** O que cada lembrança guarda, pela chave dela no mapa. */
 export const MEMORIES: Record<string, { title: string; text: string }> = {
+  'mercado:28,3': {
+    title: 'Lista de compras',
+    text: '“Coentro, farinha, dois quilos de charque. Comprar sapato para...” O nome foi riscado por uma letra diferente.',
+  },
+  'gruta:14,6': {
+    title: 'Risco na pedra',
+    text: 'Homens, bois e um sol, pintados há milhares de anos. O sol é preto. Já era preto naquele tempo.',
+  },
+  'estaleiro:2,2': {
+    title: 'Encomenda do estaleiro',
+    text: '“Um barco para vinte pessoas, com quilha dos dois lados. O cliente não disse em que água vai usar.”',
+  },
+  'maloca:18,5': {
+    title: 'Desenho de criança',
+    text: 'Uma casa grande e muita gente de mãos dadas. Em cima, no céu, as mesmas pessoas, de cabeça para baixo.',
+  },
+  'igarape:37,20': {
+    title: 'Fita número 9',
+    text: '“Dia quarenta. As araras repetem a minha voz com um segundo de atraso. Hoje uma delas falou antes de mim.”',
+  },
+  'copa:2,12': {
+    title: 'Fita número 31',
+    text: '“Já tenho todas as vozes da mata. Falta a minha, que não sai mais. Se alguém achar esta fita, fale alto.”',
+  },
   'pouso:23,0': {
     title: 'Bilhete na parede',
     text: '“Mãe, a luz caiu e a rua ficou vazia. Fui atrás do pai no mercado. A panela está no fogo, não esquece.”',
