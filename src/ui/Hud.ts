@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { BODY, TITLE } from './fonts';
 import { FLASK } from '../art/characterArt';
 import { addImage } from '../art/imagens';
 import { audio } from '../audio/engine';
@@ -38,7 +39,7 @@ export class Hud {
     this.health = this.addBar(8, 6, 0x9c2a26);
     this.stamina = this.addBar(17, 4, 0x6f7d4e);
     this.saudade = scene.add
-      .text(312, 13, '', { resolution: DETAIL, fontFamily: 'monospace', fontSize: '12px', color: '#d9c2ff' })
+      .text(312, 13, '', { resolution: DETAIL, fontFamily: BODY, fontSize: '13px', color: '#d9c2ff' })
       .setOrigin(1, 0.5)
       .setScrollFactor(0)
       .setDepth(91);
@@ -52,12 +53,12 @@ export class Hud {
     for (let i = 0; i < 3; i++) this.mapIcon.fillStyle(i % 2 ? 0x7d7362 : 0xa59c94).fillRect(MAP_ICON.x - 6 + i * 4, MAP_ICON.y - 5 + (i % 2), 4, 9);
     this.mapIcon.fillStyle(0x9c2a26).fillRect(MAP_ICON.x + 3, MAP_ICON.y - 2, 2, 2);
     const label = (color: string) =>
-      scene.add.text(7, 44, '', { resolution: DETAIL, fontFamily: 'monospace', fontSize: '10px', color, stroke: '#0b0a12', strokeThickness: 3 }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(91);
+      scene.add.text(7, 44, '', { resolution: DETAIL, fontFamily: BODY, fontSize: '11.5px', color, stroke: '#0b0a12', strokeThickness: 3 }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(91);
     this.weapon = label('#ffc766');
     this.spare = label('#8d8276');
 
     this.bossName = scene.add
-      .text(160, 58, '', { resolution: DETAIL, fontFamily: 'serif', fontSize: '11px', color: '#e3d3b4' })
+      .text(160, 58, '', { resolution: DETAIL, fontFamily: TITLE, fontSize: '11px', color: '#e3d3b4' })
       .setOrigin(0.5);
     const bossBack = scene.add.rectangle(59, 66, 202, 6, 0x000000, 0.6).setOrigin(0);
     this.bossFill = scene.add.rectangle(60, 67, 200, 4, 0x9c2a26).setOrigin(0);

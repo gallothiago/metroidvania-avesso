@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { BODY } from '../ui/fonts';
 import { CARRANCA, CARRANCA_HEADS, CARRANCA_HEIGHT, CarrancaFrames, WATER_ACROSS, WATER_DEEP } from '../art/chicoArt';
 import { addStrip } from '../art/imagens';
 import { audio } from '../audio/engine';
@@ -81,7 +82,7 @@ export class Carranca implements Boss {
     this.water = addStrip(scene, 16, floor, roomWidth - 32, SURFACE, WATER_ACROSS).setAlpha(0.7).setDepth(13);
     this.deepWater = addStrip(scene, 16, floor, roomWidth - 32, 64, WATER_DEEP).setAlpha(0.7).setDepth(13);
     this.warning = scene.add
-      .text(x, floor, '!', { resolution: DETAIL, fontFamily: 'monospace', fontSize: '16px', color: WARNING_COLOR, fontStyle: 'bold' })
+      .text(x, floor, '!', { resolution: DETAIL, fontFamily: BODY, fontSize: '16px', color: WARNING_COLOR, fontStyle: 'bold' })
       .setOrigin(0.5)
       .setDepth(83)
       .setVisible(false);

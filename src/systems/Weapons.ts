@@ -240,7 +240,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
     motion: 'corte',
     rest: { x: 5, y: 1, angle: -2.8 },
     restBehind: true,
-    trait: 'O mais pesado: fere os dois lados e abre qualquer guarda.',
+    trait: 'Fere os dois lados e abre qualquer guarda.',
     around: true,
   },
   espadao: {

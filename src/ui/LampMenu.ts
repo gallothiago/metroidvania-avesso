@@ -2,6 +2,7 @@ import * as Phaser from 'phaser';
 import { audio } from '../audio/engine';
 import type { Controls } from '../input/Controls';
 import type { Attribute, Progress } from '../systems/Progress';
+import { addLayer, addPanel, addRow, addText, addTitle, COLORS, isInside, lightRow } from './theme';
 import { DETAIL } from './view';
 
 type Action = Attribute | 'levantar' | 'viajar' | 'chefe';
@@ -15,10 +16,10 @@ const ROWS: { action: Action; label: string }[] = [
   { action: 'viajar', label: 'Viajar' },
   { action: 'chefe', label: 'Enfrentar um chefe de novo' },
 ];
-const ROW_TOP = 57;
+const ROW = { x: 46, y: 47, width: 228 };
 const ROW_HEIGHT = 20;
 /** Com a linha do chefe, as sete precisam caber no mesmo painel. */
-const TIGHT_ROW_HEIGHT = 16;
+const TIGHT_ROW_HEIGHT = 17;
 
 /** Quanto a arma na mão ganha com cada ponto do atributo. */
 function gain(p: Progress, attribute: 'forca' | 'destreza'): string {
@@ -32,50 +33,33 @@ export class LampMenu {
   isOpen = false;
 
   private selected = 0;
-  /** Linha tocada, tratada só no update para o mesmo toque não virar também um golpe. */
-  private tapped: number | null = null;
   private readonly container: Phaser.GameObjects.Container;
   private readonly title: Phaser.GameObjects.Text;
   private readonly cost: Phaser.GameObjects.Text;
-  private readonly rows: { box: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text; value: Phaser.GameObjects.Text }[];
+  private readonly rows: { box: Phaser.GameObjects.NineSlice; label: Phaser.GameObjects.Text; value: Phaser.GameObjects.Text }[];
 
   constructor(
     scene: Phaser.Scene,
     private readonly progress: Progress,
   ) {
-    const text = (x: number, y: number, size: number, color: string) =>
-      scene.add.text(x, y, '', { resolution: DETAIL, fontFamily: 'monospace', fontSize: `${size}px`, color }).setOrigin(0, 0.5);
-
-    this.title = text(50, 22, 13, '#ffc65c');
-    this.cost = text(50, 41, 10, '#d9c2ff');
-    this.rows = ROWS.map((_, i) => {
-      const y = ROW_TOP + i * ROW_HEIGHT;
-      const box = scene.add.rectangle(160, y, 228, ROW_HEIGHT - 3, 0x221a22).setInteractive();
-      // Sem isto, a área de toque se desloca junto com a câmera.
-      box.setScrollFactor(0);
-      box.on('pointerdown', () => {
-        if (this.isOpen) this.tapped = i;
-      });
-      return { box, label: text(56, y, 12, '#ffffff'), value: text(126, y, 11, '#ffffff') };
-    });
-
-    this.container = scene.add
-      .container(0, 0, [
-        scene.add.rectangle(160, 90, 320, 180, 0x0b0a12, 0.75),
-        scene.add.rectangle(160, 88, 244, 160, 0x0e0a10).setStrokeStyle(1, 0x7d7362),
-        this.title,
-        this.cost,
-        ...this.rows.flatMap((r) => [r.box, r.label, r.value]),
-      ])
-      .setDepth(200)
-      .setScrollFactor(0, 0, true)
-      .setVisible(false);
+    this.title = addTitle(scene, 48, 12, 12, COLORS.gold);
+    this.cost = addText(scene, 48, 28, 10, COLORS.saudade);
+    this.rows = ROWS.map(() => ({
+      box: addRow(scene, { ...ROW, height: ROW_HEIGHT - 1 }),
+      label: addText(scene, ROW.x + 8, 0, 11, COLORS.plain).setOrigin(0, 0.5),
+      value: addText(scene, ROW.x + 72, 0, 11, COLORS.saudade).setOrigin(0, 0.5),
+    }));
+    this.container = addLayer(scene, [
+      ...addPanel(scene, { x: 32, y: 4, width: 256, height: 172 }),
+      this.title,
+      this.cost,
+      ...this.rows.flatMap((r) => [r.box, r.label, r.value]),
+    ]);
   }
 
   open(): void {
     this.isOpen = true;
     this.selected = 0;
-    this.tapped = null;
     this.container.setVisible(true);
     this.layout();
     this.draw();
@@ -84,10 +68,9 @@ export class LampMenu {
   /** Diz o que aconteceu neste quadro, ou null. */
   update(controls: Controls): 'nivel' | 'viajar' | 'chefe' | null {
     let chosen: number | null = null;
-    if (this.tapped !== null) {
-      chosen = this.selected = this.tapped;
-      this.tapped = null;
-    } else if (controls.pressed.has('dodge') || controls.pressed.has('interact') || controls.pressed.has('menu')) {
+    const tapped = this.rows.findIndex(({ box }, i) => this.isAvailable(i) && isInside({ ...ROW, y: box.y, height: this.rowHeight }, controls.tap));
+    if (tapped >= 0) chosen = this.selected = tapped;
+    else if (controls.pressed.has('dodge') || controls.pressed.has('interact') || controls.pressed.has('menu')) {
       this.close();
       return null;
     } else if (controls.pressed.has('confirm')) {
@@ -118,14 +101,18 @@ export class LampMenu {
     return ROWS[row].action !== 'chefe' || this.progress.defeatedBosses.length > 0;
   }
 
+  private get rowHeight(): number {
+    return this.progress.defeatedBosses.length > 0 ? TIGHT_ROW_HEIGHT : ROW_HEIGHT;
+  }
+
   private layout(): void {
-    const height = this.progress.defeatedBosses.length > 0 ? TIGHT_ROW_HEIGHT : ROW_HEIGHT;
-    let y = ROW_TOP;
-    this.rows.forEach((row, i) => {
+    let { y } = ROW;
+    this.rows.forEach(({ box, label, value }, i) => {
       const visible = this.isAvailable(i);
-      for (const part of [row.box, row.label, row.value]) part.setY(y).setVisible(visible);
-      row.box.setSize(228, height - 3).setInteractive();
-      if (visible) y += height;
+      box.setY(y).setSize(ROW.width * DETAIL, (this.rowHeight - 1) * DETAIL);
+      for (const part of [box, label, value]) part.setVisible(visible);
+      for (const part of [label, value]) part.setY(y + this.rowHeight / 2 - 1);
+      if (visible) y += this.rowHeight;
     });
   }
 
@@ -148,7 +135,7 @@ export class LampMenu {
     this.rows.forEach(({ box, label, value }, i) => {
       const { action, label: name } = ROWS[i];
       const isAttribute = action !== 'levantar' && action !== 'viajar' && action !== 'chefe';
-      box.setFillStyle(i === this.selected ? 0x5a1f22 : 0x221a22);
+      lightRow(box, i === this.selected);
       const alpha = !isAttribute || affordable ? 1 : 0.5;
       label.setText(name).setAlpha(alpha);
       value.setText(isAttribute ? values[action] : '').setAlpha(alpha);

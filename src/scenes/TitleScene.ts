@@ -7,13 +7,13 @@ import { LANTERN, Props } from '../art/worldArt';
 import { audio } from '../audio/engine';
 import { Controls } from '../input/Controls';
 import { clearProgress, hasSave, loadProgress } from '../systems/Save';
-import { controlsHelp } from '../ui/help';
-import { addLayer, addPanel, addText, COLORS, isInside } from '../ui/theme';
+import { addControlsHelp } from '../ui/help';
+import { addLayer, addPanel, addText, addTitle, COLORS, isInside } from '../ui/theme';
 import { addLight, Ambience } from '../world/Ambience';
 import { ROOMS } from '../world/rooms';
-import { DETAIL, setUpCamera } from '../ui/view';
+import { setUpCamera } from '../ui/view';
 
-const ROW = { x: 18, y: 94, width: 150, height: 18 };
+const ROW = { x: 18, y: 92, width: 150, height: 16.5 };
 
 interface Option {
   label: () => string;
@@ -46,8 +46,8 @@ export class TitleScene extends Phaser.Scene {
     this.drawShore();
     this.controls = new Controls(this, false);
 
-    this.add.text(21, 21, 'HÓSPEDES', { resolution: DETAIL, fontFamily: 'serif', fontSize: '34px', color: '#561a20', fontStyle: 'bold' }).setDepth(90);
-    this.add.text(20, 19, 'HÓSPEDES', { resolution: DETAIL, fontFamily: 'serif', fontSize: '34px', color: '#e3d3b4', fontStyle: 'bold' }).setDepth(91);
+    addTitle(this, 21, 21, 32, '#561a20', 'HÓSPEDES').setDepth(90);
+    addTitle(this, 20, 19, 32, COLORS.light, 'HÓSPEDES').setDepth(91);
     addText(this, 23, 59, 11, COLORS.gold, 'Brasil no Avesso').setStroke('#0b0a12', 3).setDepth(91);
 
     const saved = hasSave();
@@ -58,17 +58,18 @@ export class TitleScene extends Phaser.Scene {
     this.options = [
       ...(saved ? [{ label: () => 'Continuar', choose: () => this.leave('game') }] : []),
       { label: () => (this.confirmingNew ? 'Apagar tudo? Repita' : 'Novo jogo'), choose: () => this.startNew(saved) },
+      ...(saved ? [{ label: () => 'Rever a abertura', choose: () => this.leave('intro', { replay: true }) }] : []),
       { label: () => 'Controles', choose: () => this.help.setVisible(true) },
       { label: () => `Som: ${audio.muted ? 'desligado' : 'ligado'}`, choose: () => audio.toggleMute() },
     ];
-    this.labels = this.options.map((_, i) => addText(this, ROW.x + 5, ROW.y + 2 + i * ROW.height, 12, COLORS.plain).setStroke('#0b0a12', 3).setDepth(91));
+    this.labels = this.options.map((_, i) => addText(this, ROW.x + 5, ROW.y + i * ROW.height, 12, COLORS.plain).setStroke('#0b0a12', 3).setDepth(91));
 
     const touch = Controls.hasTouch(this);
     this.help = addLayer(this, [
-      ...addPanel(this, { x: 60, y: 8, width: 200, height: 164 }, 0.8),
-      addText(this, 74, 15, 12, COLORS.gold, 'Controles'),
-      addText(this, 74, 32, 9, COLORS.light, controlsHelp(touch)),
-      addText(this, 74, 157, 9, COLORS.muted, touch ? 'Toque para voltar' : 'Controle externo também funciona'),
+      ...addPanel(this, { x: 60, y: 6, width: 200, height: 168 }, 0.8),
+      addTitle(this, 160, 23, 12, COLORS.gold, 'Controles').setOrigin(0.5),
+      ...addControlsHelp(this, 88, 32, touch),
+      addText(this, 160, 159, 9, COLORS.muted, touch ? 'Toque para voltar' : 'Controle externo também funciona').setOrigin(0.5),
     ]);
     this.draw();
     audio.setMusic('orla');
@@ -113,11 +114,11 @@ export class TitleScene extends Phaser.Scene {
     this.leave('intro');
   }
 
-  private leave(scene: 'game' | 'intro'): void {
+  private leave(scene: 'game' | 'intro', data?: { replay: boolean }): void {
     this.leaving = true;
     audio.play('descanso');
     this.cameras.main.fadeOut(500, 4, 3, 8);
-    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start(scene));
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start(scene, data));
   }
 
   private drawShore(): void {

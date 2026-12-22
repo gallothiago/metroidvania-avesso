@@ -132,6 +132,16 @@ export class Progress {
     return true;
   }
 
+  /** Põe o amuleto num espaço do corpo; o que já está nele sai. Vindo do outro espaço, os dois trocam. */
+  placeAmulet(id: AmuletId, slot: number): void {
+    const worn = this.wornAmulets;
+    const from = worn.indexOf(id);
+    if (from === slot) worn.splice(slot, 1);
+    else if (from >= 0) {
+      if (slot < worn.length) [worn[from], worn[slot]] = [worn[slot], worn[from]];
+    } else worn[Math.min(slot, worn.length)] = id;
+  }
+
   /** Guarda um amuleto novo e já o usa, se houver lugar. */
   addAmulet(id: AmuletId): void {
     if (this.amulets.includes(id)) return;

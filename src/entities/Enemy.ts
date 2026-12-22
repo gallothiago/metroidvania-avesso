@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { BODY } from '../ui/fonts';
 import { audio } from '../audio/engine';
 import { bodyArea } from './geometry';
 import type { Player } from './Player';
@@ -77,7 +78,7 @@ export abstract class Enemy<State extends string = string> {
     this.body.setSize(body.width * DETAIL, body.height * DETAIL, false).setOffset(origin.x - (body.width * DETAIL) / 2, origin.y - (body.height * DETAIL) / 2);
     this.body.setCollideWorldBounds(true);
     this.warning = scene.add
-      .text(x, y, '!', { resolution: DETAIL, fontFamily: 'monospace', fontSize: '14px', color: WARNING_COLOR, fontStyle: 'bold' })
+      .text(x, y, '!', { resolution: DETAIL, fontFamily: BODY, fontSize: '14px', color: WARNING_COLOR, fontStyle: 'bold' })
       .setOrigin(0.5)
       .setDepth(83)
       .setVisible(false);

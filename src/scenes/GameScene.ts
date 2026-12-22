@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { BODY, TITLE } from '../ui/fonts';
 import type { NpcId } from '../art/maceioArt';
 import { audio } from '../audio/engine';
 import type { TrackName } from '../audio/music';
@@ -107,11 +108,11 @@ export class GameScene extends Phaser.Scene {
         this.scene.start('title');
       },
     });
-    const text = (x: number, y: number, size: number, color: string, family = 'monospace') =>
+    const text = (x: number, y: number, size: number, color: string, family = BODY) =>
       this.add.text(x, y, '', { resolution: DETAIL, fontFamily: family, fontSize: `${size}px`, color }).setOrigin(0.5).setDepth(95);
-    this.hint = text(0, 0, 10, '#ffc65c').setDepth(84).setStroke('#0b0a12', 3);
-    this.banner = text(160, 80, 16, '#e3d3b4', 'serif').setAlign('center').setScrollFactor(0).setAlpha(0);
-    this.deathText = text(160, 90, 20, '#d9534f', 'serif').setScrollFactor(0).setText('VOCÊ FOI APAGADO').setVisible(false);
+    this.hint = text(0, 0, 11.5, '#ffc65c').setDepth(84).setStroke('#0b0a12', 3);
+    this.banner = text(160, 80, 16, '#e3d3b4', TITLE).setAlign('center').setScrollFactor(0).setAlpha(0);
+    this.deathText = text(160, 90, 20, '#d9534f', TITLE).setScrollFactor(0).setText('VOCÊ FOI APAGADO').setVisible(false);
 
     this.region = null;
     if (isNew) {
@@ -489,7 +490,7 @@ export class GameScene extends Phaser.Scene {
             this.confirmStarter(id);
             return true;
           };
-          return { label: name, value: `${damage} dano`, detail: `${story}\n${trait}`, choose };
+          return { icon: id, label: name, value: `${damage} dano`, detail: `${story}\n${trait}`, choose };
         }),
         { label: 'Ainda não', choose: () => false },
       ],
@@ -504,6 +505,7 @@ export class GameScene extends Phaser.Scene {
       subtitle: 'Esta escolha não volta atrás.',
       choices: [
         {
+          icon: id,
           label: 'Deixa eu pensar',
           detail: trait,
           choose: () => {
@@ -512,6 +514,7 @@ export class GameScene extends Phaser.Scene {
           },
         },
         {
+          icon: id,
           label: 'Sim, é esta',
           detail: trait,
           choose: () => {
@@ -537,11 +540,12 @@ export class GameScene extends Phaser.Scene {
           const level = progress.weaponLevels[id];
           const { name } = WEAPONS[id];
           if (level >= MAX_WEAPON_LEVEL) {
-            return { label: `${name} +${level}`, value: 'no limite', disabled: true, detail: 'O ferro comum não aguenta mais do que isso.', choose: () => true };
+            return { icon: id, label: `${name} +${level}`, value: 'no limite', disabled: true, detail: 'O ferro comum não aguenta mais do que isso.', choose: () => true };
           }
           const cost = forgeCost(level);
           const next = Math.round((progress.damageOf(id) / (1 + level * DAMAGE_PER_WEAPON_LEVEL)) * (1 + (level + 1) * DAMAGE_PER_WEAPON_LEVEL));
           return {
+            icon: id,
             label: `${name}${level ? ` +${level}` : ''}`,
             value: `${progress.damageOf(id)} > ${next} dano`,
             detail: `Custa ${cost.saudade} de Saudade e ${cost.fragments} ${cost.fragments > 1 ? 'fragmentos' : 'fragmento'}.`,
@@ -573,6 +577,7 @@ export class GameScene extends Phaser.Scene {
       subtitle: `Saudade: ${progress.saudade}   Fragmentos: ${progress.fragments}`,
       choices: [
         {
+          icon: 'fragmento',
           label: FRAGMENT.name,
           value: `${FRAGMENT.price}`,
           detail: 'A Ferreira usa para melhorar armas.',
@@ -585,6 +590,7 @@ export class GameScene extends Phaser.Scene {
           const owned = progress.amulets.includes(id);
           return [
             {
+              icon: id,
               label: name,
               value: owned ? 'já é seu' : `${price}`,
               detail: effect,
@@ -717,7 +723,7 @@ export class GameScene extends Phaser.Scene {
   private floatText(content: string, duration: number, color = '#d9c2ff'): void {
     const { x, y } = this.player.sprite;
     const label = this.add
-      .text(x, y - 22, content, { resolution: DETAIL, fontFamily: 'monospace', fontSize: '11px', color })
+      .text(x, y - 22, content, { resolution: DETAIL, fontFamily: BODY, fontSize: '12px', color })
       .setOrigin(0.5)
       .setDepth(84);
     this.tweens.add({ targets: label, y: y - 44, alpha: 0, duration, ease: 'Quad.easeIn', onComplete: () => label.destroy() });

@@ -17,6 +17,16 @@ const FRAMES: Record<string, { frameWidth: number; frameHeight: number }> = {
   remeiro: { frameWidth: 224, frameHeight: 144 },
   'carranca-viva': { frameWidth: 384, frameHeight: 248 },
   'arara-oca': { frameWidth: 96, frameHeight: 80 },
+  'virada-luzes': { frameWidth: 640, frameHeight: 280 },
+  'virada-pessoa': { frameWidth: 96, frameHeight: 168 },
+  'virada-rostos': { frameWidth: 84, frameHeight: 64 },
+  'virada-predios': { frameWidth: 112, frameHeight: 176 },
+  'virada-sombras': { frameWidth: 128, frameHeight: 190 },
+  'menu-linha': { frameWidth: 64, frameHeight: 32 },
+  'menu-espaco': { frameWidth: 60, frameHeight: 60 },
+  'icones-armas': { frameWidth: 52, frameHeight: 52 },
+  'icones-itens': { frameWidth: 52, frameHeight: 52 },
+  'intocado-grande': { frameWidth: 312, frameHeight: 216 },
   piranha: { frameWidth: 72, frameHeight: 56 },
 };
 

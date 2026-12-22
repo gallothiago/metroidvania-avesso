@@ -54,16 +54,17 @@ class AudioEngine {
     }
   }
 
-  /** `x` é a posição de onde vem o som; sem ela, ele toca no centro. */
-  play(name: EffectName, { x, volume = 1, vary = 0.06, rate = 1 }: { x?: number; volume?: number; vary?: number; rate?: number } = {}): void {
+  /** `x` é a posição de onde vem o som; sem ela, ele toca no centro. Devolve como calar o som antes do fim. */
+  play(name: EffectName, { x, volume = 1, vary = 0.06, rate = 1 }: { x?: number; volume?: number; vary?: number; rate?: number } = {}): () => void {
+    const nothing = () => {};
     const { ctx, master } = this;
     const buffer = this.effects.get(name);
-    if (!ctx || !master || !buffer || ctx.state !== 'running' || this.muted) return;
+    if (!ctx || !master || !buffer || ctx.state !== 'running' || this.muted) return nothing;
     // O mesmo som duas vezes quase juntas só soma volume.
-    if (ctx.currentTime - (this.lastPlayed.get(name) ?? -1) < 0.03) return;
+    if (ctx.currentTime - (this.lastPlayed.get(name) ?? -1) < 0.03) return nothing;
     const distance = x === undefined ? 0 : x - this.listenerX;
     const near = Math.max(0, 1 - Math.abs(distance) / HEARING);
-    if (near === 0) return;
+    if (near === 0) return nothing;
     this.lastPlayed.set(name, ctx.currentTime);
 
     const source = ctx.createBufferSource();
@@ -75,6 +76,7 @@ class AudioEngine {
     pan.pan.value = Math.max(-0.7, Math.min(0.7, distance / 200));
     source.connect(gain).connect(pan).connect(master);
     source.start();
+    return () => gain.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
   }
 
   /** Define quais músicas devem estar tocando; as outras somem aos poucos. */

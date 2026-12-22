@@ -22,8 +22,7 @@ MADEIRA_NEGRA = ["#080608", "#1d1413", "#3a2820", "#694c38"]
 AGUA = ["#0c1428", "#1d3a55", "#46687a", "#9fc0c0"]
 
 # ---------------------------------------------------------------- Intocado
-LARGURA, ALTURA, PES = 104, 72, 66
-E = 0.9
+LARGURA, ALTURA = 104, 72
 
 
 def cachecol(x, y, comprimento, onda, fase, cai):
@@ -40,9 +39,10 @@ def cachecol(x, y, comprimento, onda, fase, cai):
     return cima + [(fx - 7, fy - 4), (fx + 1, fy), (fx - 4, fy + 6)] + baixo[::-1]
 
 
-def intocado(i):
-    t = Tela(LARGURA, ALTURA, seed=i)
-    cx = LARGURA / 2
+def intocado(i, vezes=1):
+    """Com `vezes`, pinta o mesmo quadro maior e com mais detalhe, para a tela de equipamento."""
+    t = Tela(LARGURA * vezes, ALTURA * vezes, seed=i)
+    cx, PES, E = LARGURA * vezes / 2, 66 * vezes, 0.9 * vezes
     if i == 12:
         # Rolamento: tudo enrolado em volta do centro do corpo.
         roda = [(math.cos(a) * 17, math.sin(a) * 16) for a in np.linspace(0, 6.28, 18)]
@@ -142,15 +142,15 @@ def intocado(i):
     ]
     t.figura(partes, 60, desl=(cx - 1, PES), escala=E)
     ax, ay = cx - 1 + hx * E, PES + hy * E
-    rosto = t.poligono([(ax + 1, ay - 7), (ax + 6.5, ay - 6), (ax + 7.4, ay), (ax + 4, ay + 3.4), (ax, ay + 1.6)])
+    rosto = t.poligono([(ax + x * vezes, ay + y * vezes) for x, y in ((1, -7), (6.5, -6), (7.4, 0), (4, 3.4), (0, 1.6))])
     t.put(rosto, [5, 3, 9])
     if i != 13:
-        t.put((np.abs(t.X - round(ax + 4.6)) < 1) & (np.abs(t.Y - round(ay - 2)) < 0.6), "#ffe2b0")
+        t.put((np.abs(t.X - round(ax + 4.6 * vezes)) < vezes) & (np.abs(t.Y - round(ay - 2 * vezes)) < 0.6 * vezes), "#ffe2b0")
     # Chama pequena na cintura.
     lx, ly = cx + (1 + s(b + 15)) * E, PES + (b + 15) * E
-    t.put(np.hypot(t.X - lx, (t.Y - ly) * 0.9) < 2.5, "#ffbf5a")
-    t.put(np.hypot(t.X - lx, t.Y - ly) < 1.2, "#fff0c0")
-    t.brilho(lx, ly, 7, "#8a4a14", 0.55)
+    t.put(np.hypot(t.X - lx, (t.Y - ly) * 0.9) < 2.5 * vezes, "#ffbf5a")
+    t.put(np.hypot(t.X - lx, t.Y - ly) < 1.2 * vezes, "#fff0c0")
+    t.brilho(lx, ly, 7 * vezes, "#8a4a14", 0.55)
     if i == 13:
         t.put(np.hypot(t.X - cx - 2, t.Y - PES + 26) < 2.6, "#d2503a")
     return t.quadro(6)

@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { BODY } from '../ui/fonts';
 import { DETAIL, toView } from '../ui/view';
 
 export type CombatAction = 'jump' | 'attack' | 'dodge' | 'flask' | 'parry' | 'drop';
@@ -150,7 +151,7 @@ export class Controls {
   private addTouchButton(button: Button, x: number, y: number, label: string): void {
     const circle = this.scene.add.circle(x, y, BUTTON_RADIUS, 0xffffff, 0.15).setScrollFactor(0).setDepth(100);
     const text = this.scene.add
-      .text(x, y, label, { fontFamily: 'monospace', fontSize: '16px' })
+      .text(x, y, label, { fontFamily: BODY, fontSize: '16px' })
       .setResolution(DETAIL)
       .setOrigin(0.5)
       .setAlpha(0.7)

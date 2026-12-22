@@ -1,9 +1,9 @@
 import * as Phaser from 'phaser';
 import { audio } from '../audio/engine';
 import type { Controls } from '../input/Controls';
-import { addLayer, addText, COLORS } from './theme';
+import { addFrame, addLayer, addText, addTitle, COLORS } from './theme';
 
-const BOX = { x: 14, y: 108, width: 292, height: 64 };
+const BOX = { x: 12, y: 104, width: 296, height: 70 };
 const LETTERS_PER_SECOND = 60;
 
 /** Caixa de fala: o texto aparece aos poucos, e um toque completa ou passa a página. */
@@ -19,11 +19,10 @@ export class Dialogue {
   private readonly next: Phaser.GameObjects.Text;
 
   constructor(scene: Phaser.Scene) {
-    this.name = addText(scene, BOX.x + 8, BOX.y + 5, 11, COLORS.gold);
-    this.text = addText(scene, BOX.x + 8, BOX.y + 20, 10, COLORS.light).setWordWrapWidth(BOX.width - 16);
-    this.next = addText(scene, BOX.x + BOX.width - 14, BOX.y + BOX.height - 14, 9, COLORS.gold, '▼');
-    const back = scene.add.rectangle(BOX.x, BOX.y, BOX.width, BOX.height, COLORS.panel, 0.96).setOrigin(0).setStrokeStyle(1, COLORS.edge);
-    this.layer = addLayer(scene, [back, this.name, this.text, this.next]);
+    this.name = addTitle(scene, BOX.x + 14, BOX.y + 7, 11, COLORS.gold);
+    this.text = addText(scene, BOX.x + 14, BOX.y + 23, 11, COLORS.light).setWordWrapWidth(BOX.width - 28);
+    this.next = addText(scene, BOX.x + BOX.width - 20, BOX.y + BOX.height - 18, 9, COLORS.gold, '▼');
+    this.layer = addLayer(scene, [addFrame(scene, BOX), this.name, this.text, this.next]);
   }
 
   open(name: string, pages: string[], onDone: () => void = () => {}): void {

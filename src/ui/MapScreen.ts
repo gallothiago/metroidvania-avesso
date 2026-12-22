@@ -4,7 +4,7 @@ import type { Controls } from '../input/Controls';
 import type { Progress } from '../systems/Progress';
 import { LINKS, PLACEMENTS } from '../world/atlas';
 import { REGION_NAMES, ROOMS, TILE, type Region, type RoomId } from '../world/rooms';
-import { addText, COLORS, isInside, MENU_DEPTH } from './theme';
+import { addText, addTitle, COLORS, isInside, MENU_DEPTH } from './theme';
 import { toView } from './view';
 
 const VIEW = { x: 0, y: 24, width: 320, height: 132 };
@@ -45,7 +45,7 @@ export class MapScreen {
   ) {
     this.sheet = scene.add.container(0, 0);
     this.marker = scene.add.rectangle(0, 0, 5, 5, 0xffffff).setStrokeStyle(1, 0x040308);
-    this.title = addText(scene, 10, 7, 11, COLORS.gold);
+    this.title = addTitle(scene, 10, 6, 10, COLORS.gold);
     this.zoomLabel = addText(scene, 310, 163, 9, COLORS.muted).setOrigin(1, 0);
     const bars = [scene.add.rectangle(0, 0, 320, VIEW.y, COLORS.panel).setOrigin(0), scene.add.rectangle(0, 156, 320, 24, COLORS.panel).setOrigin(0)];
     this.frame = scene.add

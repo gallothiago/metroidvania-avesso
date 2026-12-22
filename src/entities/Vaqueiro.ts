@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { BODY } from '../ui/fonts';
 import { VAQUEIRO, VaqueiroFrames as Frames } from '../art/sertaoArt';
 import { audio } from '../audio/engine';
 import type { Boss } from './Boss';
@@ -66,7 +67,7 @@ export class Vaqueiro implements Boss {
     this.body.setSize(44 * DETAIL, 34 * DETAIL, false).setOffset(14 * DETAIL, 33 * DETAIL);
     this.rope = scene.add.rectangle(x, floor - 10, 1, 2, 0xc9ab70).setDepth(9).setVisible(false);
     this.warning = scene.add
-      .text(x, floor, '!', { resolution: DETAIL, fontFamily: 'monospace', fontSize: '16px', color: WARNING_COLOR, fontStyle: 'bold' })
+      .text(x, floor, '!', { resolution: DETAIL, fontFamily: BODY, fontSize: '16px', color: WARNING_COLOR, fontStyle: 'bold' })
       .setOrigin(0.5)
       .setDepth(83)
       .setVisible(false);

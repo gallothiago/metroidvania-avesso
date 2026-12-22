@@ -20,7 +20,78 @@ function growl(ctx: Ctx, out: AudioNode, at: number, duration: number, from: num
 const thud = (ctx: Ctx, out: AudioNode, at: number, from: number, volume: number, duration = 0.2) =>
   tone(ctx, out, { at, duration, from, to: from * 0.35, volume });
 
+/** Fala de rádio: cada sílaba é um zumbido que passa por três ressonâncias, como uma boca. */
+function speak(ctx: Ctx, out: AudioNode, at: number, pitch: number, volume: number, syllables: [seconds: number, f1: number, f2: number, bend: number][]): void {
+  for (const [seconds, f1, f2, bend] of syllables) {
+    for (const [frequency, q, gain] of [[f1, 7, 1], [f2, 11, 0.7], [2700, 9, 0.25]]) {
+      const mouth = filter(ctx, out, 'bandpass', frequency, q);
+      tone(ctx, mouth, { at, duration: seconds * 1.15, from: pitch * bend, to: pitch * bend * 0.94, volume: volume * gain, type: 'sawtooth', attack: seconds * 0.2, vibrato: { rate: 5, depth: pitch * 0.02 } });
+    }
+    at += seconds;
+  }
+}
+
+/** “Tem alguém aí?” */
+const ANYONE: [number, number, number, number][] = [[0.24, 480, 1850, 1], [0.17, 740, 1180, 1.04], [0.3, 450, 1950, 1.1], [0.16, 760, 1250, 1.02], [0.42, 300, 2250, 1.28]];
+
+// Os sons são gravados nesta ordem; os primeiros a tocar vêm antes.
 const EFFECTS_DATA = {
+  menu: { seconds: 0.08, peak: 0.14, draw: (c, o) => pluck(c, o, 0, 520, 0.07, 0.6) },
+  // Cena de abertura, que pode começar segundos depois de abrir o jogo
+  noite: { seconds: 9, peak: 0.16, draw: (c, o) => {
+    hiss(c, o, { duration: 9, volume: 0.3, type: 'lowpass', from: 260, attack: 1 });
+    for (let at = 0.2; at < 8.4; at += 0.42 + Math.random() * 0.3) {
+      for (let i = 0; i < 3; i++) tone(c, o, { at: at + i * 0.05, duration: 0.045, from: 4300, volume: 0.13, attack: 0.012 });
+    }
+    // Um carro que passa longe.
+    hiss(c, o, { at: 2.5, duration: 4.5, volume: 0.5, from: 300, to: 180, attack: 2 });
+  } },
+  chiado: { seconds: 5, peak: 0.24, draw: (c, o) => {
+    const radio = filter(c, o, 'highpass', 500);
+    for (let at = 0; at < 4.6; at += 0.25) hiss(c, radio, { at, duration: 0.4, volume: 0.1 + Math.random() * 0.3, from: 1500 + Math.random() * 2500, q: 0.8, attack: 0.08 });
+    tone(c, radio, { at: 0.4, duration: 3.6, from: 900, to: 2300, volume: 0.07, attack: 1.2, vibrato: { rate: 7, depth: 60 } });
+  } },
+  vozDaRadio: { seconds: 2.4, peak: 0.5, draw: (c, o) => {
+    const radio = filter(c, filter(c, drive(c, o, 1.6), 'highpass', 380), 'lowpass', 2900);
+    speak(c, radio, 0.25, 104, 0.8, ANYONE);
+    speak(c, radio, 0.27, 52, 0.4, ANYONE);
+    hiss(c, radio, { duration: 2.3, volume: 0.06, from: 2000, q: 0.5, attack: 0.1 });
+  } },
+  vozes: { seconds: 8, peak: 0.6, draw: (c, o) => {
+    const room = reverb(c, o, 1.8, 0.6);
+    // Cada vez mais gente respondendo por cima dos outros.
+    for (let i = 0; i < 26; i++) {
+      const at = 6.4 * (i / 26) ** 0.6 + Math.random() * 0.3;
+      const syllables = Array.from({ length: 4 }, () => [0.14 + Math.random() * 0.18, 300 + Math.random() * 500, 1000 + Math.random() * 1300, 0.9 + Math.random() * 0.35] as [number, number, number, number]);
+      speak(c, i % 3 ? room : o, at, 85 + Math.random() * 170, 0.1 + i * 0.016, syllables);
+    }
+  } },
+  solta: { seconds: 2.6, peak: 0.6, draw: (c, o) => {
+    hiss(c, o, { duration: 1.3, volume: 0.5, from: 700, to: 3400, q: 0.7, attack: 0.9 });
+    thud(c, o, 1.2, 70, 1.2, 1.2);
+  } },
+  ronco: { seconds: 11, peak: 0.85, draw: (c, o) => {
+    const deep = drive(c, filter(c, o, 'lowpass', 420), 2.4);
+    for (const [from, to, volume] of [[27, 58, 0.5], [40.5, 88, 0.35], [55, 121, 0.2]]) {
+      tone(c, deep, { duration: 10.6, from, to, volume, type: 'sawtooth', attack: 9.4, vibrato: { rate: 9, depth: from * 0.05 } });
+    }
+    hiss(c, o, { duration: 10.6, volume: 0.7, type: 'lowpass', from: 90, to: 1500, attack: 9.8 });
+  } },
+  apaga: { seconds: 0.9, peak: 0.6, draw: (c, o) => {
+    hiss(c, o, { duration: 0.05, volume: 0.9, from: 2600, q: 0.8 });
+    tone(c, o, { duration: 0.8, from: 120, to: 32, volume: 0.6, type: 'sawtooth', lowpass: 500 });
+  } },
+  queimada: { seconds: 1.2, peak: 0.5, draw: (c, o) => {
+    hiss(c, o, { duration: 1.1, volume: 0.8, from: 5200, to: 500, q: 0.6, attack: 0.01 });
+    thud(c, o, 0, 95, 0.9, 0.5);
+  } },
+  ondas: { seconds: 9, peak: 0.34, draw: (c, o) => {
+    for (const at of [0, 2.9, 5.6]) {
+      hiss(c, o, { at, duration: 3.3, volume: 0.6, type: 'lowpass', from: 380, to: 1500, attack: 1.5 });
+      hiss(c, o, { at: at + 1.2, duration: 2, volume: 0.13, from: 4200, to: 2200, q: 0.5, attack: 0.5 });
+    }
+  } },
+
   // Jogador
   passo: { seconds: 0.12, peak: 0.16, draw: (c, o) => {
     hiss(c, o, { duration: 0.07, volume: 0.5, from: 1400, to: 500, q: 0.6 });
@@ -130,7 +201,6 @@ const EFFECTS_DATA = {
       pluck(c, o, i * 0.07, f * 2, 1.2, 0.3);
     });
   } },
-  menu: { seconds: 0.08, peak: 0.14, draw: (c, o) => pluck(c, o, 0, 520, 0.07, 0.6) },
   negado: { seconds: 0.2, peak: 0.24, draw: (c, o) => tone(c, o, { duration: 0.17, from: 120, to: 90, volume: 0.6, type: 'square', lowpass: 600 }) },
   portao: { seconds: 1.3, peak: 0.55, draw: (c, o) => {
     for (let i = 0; i < 9; i++) {

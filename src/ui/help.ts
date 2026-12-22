@@ -1,7 +1,13 @@
-/** Resumo dos controles, em linhas curtas o bastante para a coluna do menu. */
-export function controlsHelp(touch: boolean): string {
-  if (touch) {
-    return ['< >  andar', '^    pular', '†    atacar', '»    esquivar', '◊    aparar', '+    frasco', '⇄    trocar arma', 'v    descer', '☼    interagir'].join('\n');
-  }
-  return ['A D      andar', 'Espaço   pular', 'J        atacar', 'K        esquivar', 'L        aparar', 'F        frasco', 'Q        trocar arma', 'S+Espaço descer', 'E        interagir', 'Tab, N   menu e mapa'].join('\n');
+import type * as Phaser from 'phaser';
+import { addText, COLORS } from './theme';
+
+const TOUCH = [['< >', 'andar'], ['^', 'pular'], ['†', 'atacar'], ['»', 'esquivar'], ['◊', 'aparar'], ['+', 'frasco'], ['⇄', 'trocar arma'], ['v', 'descer'], ['☼', 'interagir']];
+const KEYS = [['A D', 'andar'], ['Espaço', 'pular'], ['J', 'atacar'], ['K', 'esquivar'], ['L', 'aparar'], ['F', 'frasco'], ['Q', 'trocar arma'], ['S + Espaço', 'descer'], ['E', 'interagir'], ['Tab, N', 'menu e mapa']];
+
+/** Resumo dos controles, em duas colunas. */
+export function addControlsHelp(scene: Phaser.Scene, x: number, y: number, touch: boolean): Phaser.GameObjects.Text[] {
+  const lines = touch ? TOUCH : KEYS;
+  return [0, 1].map((side) =>
+    addText(scene, x + side * 54, y, 9.5, side ? COLORS.light : COLORS.gold, lines.map((line) => line[side]).join('\n')).setLineSpacing(-1.4),
+  );
 }
