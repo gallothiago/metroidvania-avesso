@@ -53,6 +53,7 @@ Com `false`, o jogo começa só com a espada, e as outras aparecem no Sertão.
 - Ao morrer, toda a Saudade fica numa mancha no chão. Encoste nela para recuperar.
 - Morrer de novo antes disso apaga a mancha anterior.
 - O progresso fica salvo no navegador. Ao voltar, o jogo começa no Candeeiro.
+- Depois de vencer o Vaqueiro, o menu do Candeeiro deixa enfrentá-lo de novo, sem perder o progresso e sem repetir a recompensa.
 - Para apagar tudo, use "Recomeçar o jogo" no menu do Candeeiro.
 
 ## Mapa

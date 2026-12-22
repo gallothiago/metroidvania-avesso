@@ -185,14 +185,17 @@ export class GameScene extends Phaser.Scene {
   }
 
   private winBossFight(): void {
+    const firstWin = !this.progress.doubleJump;
     this.progress.vaqueiroDefeated = true;
     this.progress.doubleJump = true;
-    this.gainSaudade(VAQUEIRO_REWARD);
+    // A recompensa vale uma vez só; repetir a luta é pelo desafio.
+    if (firstWin) this.gainSaudade(VAQUEIRO_REWARD);
+    else saveProgress(this.progress);
     this.hud.showBoss(null);
     audio.setMusic('ambiente');
     this.impact(0.015, 350);
     this.cameras.main.flash(500, 213, 236, 242);
-    this.showBanner('Salto Duplo\nPule de novo no ar', 4000);
+    this.showBanner(firstWin ? 'Salto Duplo\nPule de novo no ar' : 'O Vaqueiro caiu de novo', 4000);
   }
 
   private updateHosts(delta: number): void {
@@ -303,6 +306,13 @@ export class GameScene extends Phaser.Scene {
       clearProgress();
       this.physics.resume();
       this.scene.restart();
+      return;
+    }
+    if (result === 'chefe') {
+      this.progress.vaqueiroDefeated = false;
+      saveProgress(this.progress);
+      this.physics.resume();
+      this.enterRoom('curral', { col: 4, row: 8 });
       return;
     }
     if (result === 'nivel') {

@@ -4,16 +4,21 @@ import type { Controls } from '../input/Controls';
 import type { Attribute, Progress } from '../systems/Progress';
 import { WEAPONS } from '../systems/Weapons';
 
-const ROWS: { action: Attribute | 'levantar' | 'recomecar'; label: string }[] = [
+type Action = Attribute | 'levantar' | 'chefe' | 'recomecar';
+
+const ROWS: { action: Action; label: string }[] = [
   { action: 'vigor', label: 'Vigor' },
   { action: 'folego', label: 'Fôlego' },
   { action: 'forca', label: 'Força' },
   { action: 'destreza', label: 'Destreza' },
   { action: 'levantar', label: 'Levantar' },
+  { action: 'chefe', label: 'Enfrentar o Vaqueiro de novo' },
   { action: 'recomecar', label: 'Recomeçar o jogo' },
 ];
 const ROW_TOP = 57;
 const ROW_HEIGHT = 20;
+/** Com a linha do chefe, as sete precisam caber no mesmo painel. */
+const TIGHT_ROW_HEIGHT = 16;
 
 /** Armas cujo dano cresce com o atributo. */
 function weaponsFor(attribute: 'forca' | 'destreza'): string {
@@ -49,6 +54,8 @@ export class LampMenu {
     this.rows = ROWS.map((_, i) => {
       const y = ROW_TOP + i * ROW_HEIGHT;
       const box = scene.add.rectangle(160, y, 228, ROW_HEIGHT - 3, 0x221a22).setInteractive();
+      // Sem isto, a área de toque se desloca junto com a câmera.
+      box.setScrollFactor(0);
       box.on('pointerdown', () => {
         if (this.isOpen) this.tapped = i;
       });
@@ -74,11 +81,12 @@ export class LampMenu {
     this.tapped = null;
     this.confirmingRestart = false;
     this.container.setVisible(true);
+    this.layout();
     this.draw();
   }
 
   /** Diz o que aconteceu neste quadro, ou null. */
-  update(controls: Controls): 'nivel' | 'recomecar' | null {
+  update(controls: Controls): 'nivel' | 'chefe' | 'recomecar' | null {
     let chosen: number | null = null;
     if (this.tapped !== null) {
       chosen = this.selected = this.tapped;
@@ -90,7 +98,8 @@ export class LampMenu {
       chosen = this.selected;
     } else {
       const step = Number(controls.pressed.has('down')) - Number(controls.pressed.has('up'));
-      this.selected = Phaser.Math.Wrap(this.selected + step, 0, ROWS.length);
+      do this.selected = Phaser.Math.Wrap(this.selected + step, 0, ROWS.length);
+      while (!this.isAvailable(this.selected));
       if (step !== 0) audio.play('menu');
     }
 
@@ -98,9 +107,9 @@ export class LampMenu {
     const { action } = ROWS[this.selected];
     if (action !== 'recomecar') this.confirmingRestart = false;
     if (chosen !== null) {
-      if (action === 'levantar') {
+      if (action === 'levantar' || action === 'chefe') {
         this.close();
-        return null;
+        return action === 'chefe' ? 'chefe' : null;
       }
       if (action === 'recomecar') {
         if (this.confirmingRestart) return 'recomecar';
@@ -112,6 +121,22 @@ export class LampMenu {
     }
     this.draw();
     return leveled ? 'nivel' : null;
+  }
+
+  /** Só dá para repetir um chefe já vencido. */
+  private isAvailable(row: number): boolean {
+    return ROWS[row].action !== 'chefe' || this.progress.vaqueiroDefeated;
+  }
+
+  private layout(): void {
+    const height = this.progress.vaqueiroDefeated ? TIGHT_ROW_HEIGHT : ROW_HEIGHT;
+    let y = ROW_TOP;
+    this.rows.forEach((row, i) => {
+      const visible = this.isAvailable(i);
+      for (const part of [row.box, row.label, row.value]) part.setY(y).setVisible(visible);
+      row.box.setSize(228, height - 3).setInteractive();
+      if (visible) y += height;
+    });
   }
 
   private close(): void {
@@ -132,7 +157,7 @@ export class LampMenu {
     };
     this.rows.forEach(({ box, label, value }, i) => {
       const { action, label: name } = ROWS[i];
-      const isAttribute = action !== 'levantar' && action !== 'recomecar';
+      const isAttribute = action !== 'levantar' && action !== 'chefe' && action !== 'recomecar';
       const confirming = action === 'recomecar' && this.confirmingRestart;
       box.setFillStyle(i === this.selected ? 0x5a1f22 : 0x221a22);
       const alpha = !isAttribute || affordable ? 1 : 0.5;
