@@ -296,6 +296,15 @@ def itens():
         t.brilho(30, 26, 18, "#2e1a5a", 0.6)
 
     novo([], voz)
+
+    # Escalada: três sulcos de unha descendo a pedra.
+    def escalada(t, X, Y):
+        for k in range(4):
+            x = -10 + k * 6
+            t.put(t.linha([(26 + x, 10 + abs(k - 1) * 2), (26 + x - 3, 26), (26 + x - 2, 42 - k * 3)], 2), "#050308")
+            t.put(t.linha([(27.5 + x, 10 + abs(k - 1) * 2), (27.5 + x - 3, 26)]), "#b9d0c8")
+
+    novo([([(-19, -20), (17, -21), (20, 6), (15, 21), (-17, 20), (-21, -4)], ["#0e1a12", "#24382a", "#4a6a4a", "#8aa87a"], 0.15, 0.5)], escalada)
     salva("icones-itens", *quadros)
 
 

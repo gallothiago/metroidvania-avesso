@@ -3,11 +3,13 @@ import { audio } from '../audio/engine';
 import type { Boss } from '../entities/Boss';
 import { Carranca } from '../entities/Carranca';
 import type { Enemy, EnemySpot } from '../entities/Enemy';
+import { Coletor } from '../entities/Coletor';
 import { Espinheiro } from '../entities/Espinheiro';
 import { Host } from '../entities/Host';
 import { Remeiro } from '../entities/Remeiro';
 import { Porteiro } from '../entities/Porteiro';
 import type { Player } from '../entities/Player';
+import { Sentado } from '../entities/Sentado';
 import { Vaqueiro } from '../entities/Vaqueiro';
 import { Voador } from '../entities/Voador';
 import { WeaponPickup } from '../entities/WeaponPickup';
@@ -298,7 +300,7 @@ export class Room {
   private dress(): void {
     const { scene, map, width, height } = this;
     const { ground, edge, mist, railing, rows } = SCENERY[this.region];
-    const { wall } = ROOMS[this.id];
+    const { wall, floor: planks } = ROOMS[this.id];
     const solid = (row: number, col: number) => (map[row]?.[col] ?? '#') === '#';
     const empty = (row: number, col: number) => !solid(row, col) && map[row][col] !== '-';
     const size = TILE * DETAIL;
@@ -342,7 +344,8 @@ export class Room {
     if (wall) {
       const top = (wall.from ?? 0) * TILE;
       this.props.push(addStrip(scene, 0, top, width, floor - top, wall.art).setDepth(-7));
-    } else if (railing) this.props.push(addStrip(scene, 0, floor - PAVEMENT - 30, width, 32, railing).setDepth(-7));
+    } else if (planks) this.props.push(addStrip(scene, 0, floor - PAVEMENT, width, height - floor + PAVEMENT, planks));
+    else if (railing) this.props.push(addStrip(scene, 0, floor - PAVEMENT - 30, width, 32, railing).setDepth(-7));
     this.mist = addStrip(scene, 0, floor - 25, width, 36, mist).setDepth(14);
     this.props.push(this.mist);
   }
@@ -422,11 +425,25 @@ export class Room {
         prop(AmazoniaProps.recorder).setDepth(-1);
         this.props.push(addLight(scene, x + 13, floor - 20, 0xff6a3c, 0.4, 0.6));
         break;
+      case 'N':
+        prop(AmazoniaProps.tent, mirrored).setDepth(-2);
+        this.props.push(addLight(scene, x, floor - 14, 0xff8a3c, 0.5, 0.5));
+        break;
+      case 'd':
+        prop(AmazoniaProps.horn, mirrored).setDepth(-2);
+        this.props.push(addLight(scene, x, floor - 66, 0x58e0c8, 0.5, 0.5));
+        break;
       case 'V':
         if (!progress.defeatedBosses.includes('vaqueiro')) this.boss = new Vaqueiro(scene, x, floor);
         break;
       case 'W':
         if (!progress.defeatedBosses.includes('carranca')) this.boss = new Carranca(scene, x, floor, this.width);
+        break;
+      case 'M':
+        if (!progress.defeatedBosses.includes('sentado')) this.boss = new Sentado(scene, x, floor, this.width);
+        break;
+      case 'v':
+        if (!progress.defeatedBosses.includes('coletor')) this.boss = new Coletor(scene, x, floor, this.width);
         break;
       case 'Q': {
         const { power } = ROOMS[this.id];
@@ -546,6 +563,10 @@ export class Room {
         this.gate = addImage(scene, x, at.row * TILE + 24, Props.gate).setDepth(-1);
         this.props.push(this.gate);
         scene.physics.add.existing(this.gate, true);
+        break;
+      case 'u':
+        this.door = { x, y: floor };
+        prop(MaceioProps.rope).setDepth(-1);
         break;
       case 'B':
         this.door = { x, y: floor };

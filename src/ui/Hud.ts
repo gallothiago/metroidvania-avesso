@@ -66,10 +66,10 @@ export class Hud {
     this.spare = label('#8d8276');
 
     this.bossName = scene.add
-      .text(160, 58, '', { resolution: DETAIL, fontFamily: TITLE, fontSize: '11px', color: '#e3d3b4' })
+      .text(168, 58, '', { resolution: DETAIL, fontFamily: TITLE, fontSize: '11px', color: '#e3d3b4' })
       .setOrigin(0.5);
-    const bossBack = scene.add.rectangle(59, 66, 202, 6, 0x000000, 0.6).setOrigin(0);
-    this.bossFill = scene.add.rectangle(60, 67, 200, 4, 0x9c2a26).setOrigin(0);
+    const bossBack = scene.add.rectangle(75, 66, 186, 6, 0x000000, 0.6).setOrigin(0);
+    this.bossFill = scene.add.rectangle(76, 67, 184, 4, 0x9c2a26).setOrigin(0);
     this.bossParts = [this.bossName, bossBack, this.bossFill];
     for (const part of [this.bossName, bossBack, this.bossFill]) part.setScrollFactor(0).setDepth(91).setVisible(false);
   }

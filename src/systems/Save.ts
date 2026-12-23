@@ -53,6 +53,7 @@ export function loadProgress(): Progress {
     progress.memories.push(...(data.memories ?? []));
     progress.lamps.push(...(data.lamps ?? [progress.lampRoom]).filter((room: RoomId) => !progress.lamps.includes(room)));
     progress.dive = data.dive ?? false;
+    progress.climb = data.climb ?? false;
     progress.hasMap = data.hasMap ?? false;
     progress.maps.push(...(data.maps ?? []));
     progress.visited.push(...(data.visited ?? progress.lamps));

@@ -250,6 +250,14 @@ export class PowerCaster {
     const { x, y } = this.player.sprite;
     const near = (e: Enemy) => Phaser.Math.Distance.Between(x, y, e.sprite.x, e.sprite.y);
     const heard = this.room.enemies.filter((e) => e.state !== 'dead' && near(e) <= VOICE.listen).sort((a, b) => near(a) - near(b))[0];
+    const boss = this.room.boss;
+    if (!heard && boss?.lends && boss.state !== 'dead' && Math.abs(boss.sprite.x - x) <= VOICE.listen) {
+      this.voice = boss.lends;
+      this.playVoice(boss.lends, boss.sprite.x, 0.7);
+      this.rings(boss.sprite.x, y, { x, y });
+      this.stage.floatText('Você guardou uma das vozes dele', 1800, VIOLET_TEXT);
+      return;
+    }
     if (!heard) {
       this.refuse('Ninguém por perto para ouvir');
       return;
@@ -268,7 +276,7 @@ export class PowerCaster {
     this.voice = null;
     this.endBait();
     this.bait = { x, y, left: VOICE.duration, next: 0, kind, light: addLight(this.scene, x, y, VIOLET, 0.7, 0.7) };
-    if (room.answer(kind, x, VOICE.door)) this.stage.impact(0.006, 80);
+    if (room.answer(kind, x, VOICE.door) || room.boss?.hear?.(x)) this.stage.impact(0.006, 80);
   }
 
   private updateBait(delta: number): void {

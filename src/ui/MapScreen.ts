@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { audio } from '../audio/engine';
 import type { Controls } from '../input/Controls';
+import { BOSS_ORDER, BOSS_SYMBOLS } from '../entities/Boss';
 import type { Progress } from '../systems/Progress';
 import { LINKS, PLACEMENTS } from '../world/atlas';
 import { REGION_NAMES, ROOMS, TILE, type Region, type RoomId } from '../world/rooms';
@@ -145,8 +146,7 @@ export class MapScreen {
           if (col >= 0) add(scene.add.rectangle(x + col + 0.5, y + row - 0.5, 3, 3, color));
         });
       if (progress.lamps.includes(id)) mark('L', 0xffa648);
-      if (!progress.defeatedBosses.includes('vaqueiro')) mark('V', 0xd9443a);
-      if (!progress.defeatedBosses.includes('carranca')) mark('W', 0xd9443a);
+      for (const boss of BOSS_ORDER) if (!progress.defeatedBosses.includes(boss)) mark(BOSS_SYMBOLS[boss], 0xd9443a);
       const { stain } = progress;
       if (stain?.room === id) add(scene.add.rectangle(x + stain.x / TILE, y + stain.y / TILE, 3, 3, 0x9a7aff));
     }

@@ -28,6 +28,8 @@ export const PLAYER = {
   drop: { duration: 300, speed: 70 },
   /** Nado com o Mergulho. Sem ele, o corpo só boia. */
   swim: { speed: 88, up: 98, down: 105, sink: 16, float: 85 },
+  /** Escalada: agarrado à parede, cada segundo gasta fôlego, e subir gasta mais. */
+  climb: { speed: 62, slide: 80, drainUp: 20, drainHold: 5, letGo: 180, leap: 300, hop: 175, hopTime: 230, top: 14 },
   hurt: { duration: 260, invulnerable: 600, knockback: 130 },
 };
 
@@ -62,6 +64,12 @@ export class Player {
   private invulnerable = 0;
   private regenDelay = 0;
   private airJumpUsed = false;
+  /** Lado da parede em que está agarrado, ou 0. */
+  private grip = 0;
+  /** Há quanto tempo ele puxa para longe da parede. */
+  private pulling = 0;
+  /** Impulso para o lado depois de largar a parede. */
+  private push = { direction: 0, left: 0 };
   private drank = false;
   private dropTime = 0;
   private dropY = 0;
@@ -147,7 +155,7 @@ export class Player {
 
     switch (this.state) {
       case 'free':
-        this.updateFree(controls);
+        this.updateFree(controls, delta);
         break;
       case 'attack': {
         const { windup, active, recovery, swingSound, hits = 1, lunge = 0 } = this.progress.weapon;
@@ -314,6 +322,7 @@ export class Player {
   }
 
   respawn(x: number, y: number): void {
+    this.push.left = 0;
     this.rest();
     this.body.reset(x, y);
     this.buffered = null;
@@ -330,10 +339,74 @@ export class Player {
     this.weaponSprite.setWeapon(this.progress.equipped);
   }
 
-  private updateFree(controls: Controls): void {
+  /** Agarra-se à parede e sobe por ela. Devolve true enquanto a parede manda no corpo. */
+  private updateClimb(controls: Controls, delta: number): boolean {
+    const { climb } = PLAYER;
+    const { x, y } = this.sprite;
+    const { moveX, moveY } = controls;
+    const beside = (side: number, dy: number) => this.isWall(x + side * 8, y + dy);
+    this.push.left = Math.max(0, this.push.left - delta);
+    if (this.grip === 0) {
+      const wants = this.progress.climb && moveX !== 0 && !this.body.blocked.down && this.waterSurface === null && this.push.left === 0;
+      if (!wants || this.stamina <= 0 || this.body.velocity.y < -60 || y < climb.top || !beside(moveX, -6) || !beside(moveX, 6)) return false;
+      this.grip = this.facing = moveX;
+      this.pulling = 0;
+      this.airJumpUsed = false;
+      audio.play('passo', { vary: 0.2 });
+    }
+    const side = this.grip;
+    const away = moveX === -side;
+    this.pulling = away ? this.pulling + delta : 0;
+    if (away && this.buffered?.action === 'jump') {
+      this.letGo(-side, climb.hopTime);
+      this.buffered = null;
+      this.facing = -side;
+      this.body.setVelocity(-side * PLAYER.speed, -PLAYER.jumpSpeed);
+      audio.play('pulo');
+      return false;
+    }
+    if (this.pulling > climb.letGo || this.stamina <= 0 || (this.body.blocked.down && moveY >= 0)) {
+      this.letGo(0, this.stamina <= 0 ? 400 : 0);
+      return false;
+    }
+    const up = moveY < 0 && !away;
+    if (up && !beside(side, 7)) {
+      // Chegou à beirada: um impulso o põe de pé lá em cima.
+      this.letGo(side, climb.hopTime);
+      this.body.setVelocity(side * PLAYER.speed * 0.7, -climb.hop);
+      this.buffered = null;
+      return false;
+    }
+    if (!beside(side, -8) && !beside(side, 7)) {
+      this.letGo(0, 0);
+      return false;
+    }
+    const speed = up && y > climb.top ? -climb.speed : moveY > 0 ? climb.slide : 0;
+    this.body.setGravityY(-this.scene.physics.world.gravity.y);
+    this.body.setVelocity(0, speed);
+    this.stamina = Math.max(0, this.stamina - ((speed < 0 ? climb.drainUp : climb.drainHold) * delta) / 1000);
+    this.regenDelay = PLAYER.staminaRegenDelay;
+    // Só o pulo para longe interessa aqui; o resto se perde.
+    if (this.buffered?.action !== 'jump') this.buffered = null;
+    this.stepTime += speed === 0 ? 0 : delta;
+    if (this.stepTime > 420) {
+      this.stepTime = 0;
+      audio.play('passo', { vary: 0.25, volume: 0.7 });
+    }
+    return true;
+  }
+
+  private letGo(direction: number, time: number): void {
+    this.grip = 0;
+    this.push = { direction, left: time };
+  }
+
+  private updateFree(controls: Controls, delta: number): void {
+    if (this.updateClimb(controls, delta)) return;
     if (controls.moveX !== 0) this.facing = controls.moveX;
     const swimming = this.waterSurface !== null;
-    this.body.setVelocityX(controls.moveX * (swimming ? PLAYER.swim.speed : PLAYER.speed));
+    const pushed = this.push.left > 0 ? this.push.direction : 0;
+    this.body.setVelocityX((pushed || controls.moveX) * (swimming ? PLAYER.swim.speed : PLAYER.speed));
 
     const onGround = this.body.blocked.down;
     // Perto da superfície, dá para pular para fora da água.
@@ -493,6 +566,7 @@ export class Player {
   }
 
   private setState(state: State): void {
+    this.grip = 0;
     this.state = state;
     this.stateTime = 0;
   }
@@ -514,6 +588,7 @@ export class Player {
       case 'attack':
         return this.stateTime < this.progress.weapon.windup ? F.windup : F.strike;
       default:
+        if (this.grip !== 0) return this.body.velocity.y < 0 && Math.floor(this.animTime / 170) % 2 ? F.fall : F.rise;
         if (this.waterSurface !== null && !this.body.blocked.down) return vx === 0 && vy > -30 ? F.fall : F.run[Math.floor(this.animTime / 160) % F.run.length];
         if (!this.body.blocked.down && Math.abs(vy) > 20) return vy < 0 ? F.rise : F.fall;
         if (vx !== 0) return F.run[Math.floor(this.animTime / 80) % F.run.length];
@@ -537,7 +612,7 @@ export class Player {
     const swing = this.state === 'attack' ? this.stateTime : null;
     const { weaponSprite } = this;
     weaponSprite.setTone(tint, alpha);
-    weaponSprite.setVisible(this.progress.armed && !rolling && this.state !== 'dead');
+    weaponSprite.setVisible(this.progress.armed && !rolling && this.grip === 0 && this.state !== 'dead');
     if (this.isParrying) weaponSprite.guard(sprite.x, sprite.y, facing);
     else if (this.state === 'drink' && !this.drank) weaponSprite.drink(sprite.x, sprite.y, facing);
     else if (this.progress.armed && !rolling && this.state !== 'dead') {

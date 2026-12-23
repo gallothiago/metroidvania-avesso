@@ -349,6 +349,36 @@ const EFFECTS_DATA = {
     thud(c, o, 1.7, 80, 1.1, 0.9);
     hiss(c, room, { at: 1.2, duration: 2.4, volume: 0.4, from: 5000, to: 400, attack: 0.6 });
   } },
+  // O Sentado e o Coletor de Vozes
+  risoSentado: { seconds: 0.9, peak: 0.5, draw: (c, o) => {
+    speak(c, o, 0, 92, 0.5, [[0.13, 620, 1150, 1], [0.13, 600, 1100, 0.92], [0.3, 560, 1000, 0.8]]);
+    growl(c, o, 0.05, 0.7, 60, 52, 9);
+  } },
+  morteSentado: { seconds: 4, peak: 0.8, draw: (c, o) => {
+    const room = reverb(c, o, 2.6, 0.9);
+    growl(c, o, 0, 1.8, 120, 38, 8);
+    // O mar em pé enfim desaba, longe.
+    hiss(c, room, { at: 0.9, duration: 3, volume: 0.9, type: 'lowpass', from: 1600, to: 240, attack: 0.7 });
+    thud(c, o, 1.1, 70, 1, 1);
+  } },
+  avisoColetor: { seconds: 0.7, peak: 0.45, draw: (c, o) => {
+    // Fita puxada de volta, e uma sílaba presa nela.
+    tone(c, o, { duration: 0.35, from: 300, to: 1900, volume: 0.2, type: 'sawtooth', lowpass: 2600, attack: 0.1, vibrato: { rate: 31, depth: 90 } });
+    speak(c, filter(c, o, 'highpass', 420), 0.3, 170, 0.5, [[0.12, 740, 1180, 1.1], [0.16, 480, 1900, 1.3]]);
+  } },
+  gritoColetor: { seconds: 1.2, peak: 0.7, draw: (c, o) => {
+    const horn = filter(c, drive(c, o, 3), 'highpass', 300);
+    // Várias pessoas gritando pela mesma corneta.
+    for (const [pitch, at] of [[196, 0], [247, 0.03], [311, 0.05]]) speak(c, horn, at, pitch, 0.45, [[0.3, 760, 1250, 1.1], [0.5, 620, 1100, 0.8]]);
+    hiss(c, horn, { duration: 0.8, volume: 0.3, from: 1500, to: 600, attack: 0.05 });
+  } },
+  morteColetor: { seconds: 4.6, peak: 0.8, draw: (c, o) => {
+    const room = reverb(c, o, 2.8, 0.9);
+    // As vozes saem uma por uma, e a fita acaba.
+    [220, 294, 165, 262, 196, 330].forEach((pitch, i) => speak(c, room, i * 0.42, pitch, 0.4 - i * 0.04, [[0.2, 700, 1200, 1], [0.35, 420, 900, 0.8]]));
+    tone(c, o, { at: 0.2, duration: 3, from: 900, to: 60, volume: 0.2, type: 'sawtooth', lowpass: 1500, attack: 0.1, vibrato: { rate: 9, depth: 50 } });
+    for (let i = 0; i < 8; i++) hiss(c, o, { at: 3 + i * 0.14, duration: 0.05, volume: 0.35, from: 2600, q: 3 });
+  } },
 } satisfies Record<string, Effect>;
 
 export type EffectName = keyof typeof EFFECTS_DATA;

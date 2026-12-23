@@ -47,6 +47,8 @@ export class Progress {
   doubleJump = false;
   /** Dado pela Carranca. */
   dive = false;
+  /** Dado pelo Coletor de Vozes. */
+  climb = false;
   /** Poderes da Visita já despertos, e os que estão em uso, um em cada espaço. */
   readonly powers: PowerId[] = [];
   readonly heldPowers: (PowerId | null)[] = Array(POWER_SLOTS).fill(null);

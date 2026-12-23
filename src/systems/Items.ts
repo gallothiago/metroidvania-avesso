@@ -74,6 +74,18 @@ export const MEMORIES: Record<string, { title: string; text: string }> = {
     title: 'Fita sem número',
     text: '“Toquei a fita ao contrário. Não é eco. É alguém respondendo do outro lado, com educação. Ele pergunta se aqui está vago.”',
   },
+  'recife:11,8': {
+    title: 'Bilhete numa garrafa',
+    text: '“A voz perguntou se tinha alguém. Meu irmão é educado. Ele respondeu.”',
+  },
+  'acampamento:24,8': {
+    title: 'Caderno do pesquisador',
+    text: '“Toquei a voz ao contrário. Não é ameaça. É alguém descrevendo uma cozinha.”',
+  },
+  'paredao:13,4': {
+    title: 'Fita número 1',
+    text: 'A gravação é de antes da Virada. Alguém ri, tropeça e pede desculpas. A voz é a sua, e você nunca esteve aqui.',
+  },
   'mercado:28,3': {
     title: 'Lista de compras',
     text: '“Coentro, farinha, dois quilos de charque. Comprar sapato para...” O nome foi riscado por uma letra diferente.',

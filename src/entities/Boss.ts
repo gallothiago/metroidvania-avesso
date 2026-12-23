@@ -1,8 +1,10 @@
 import type * as Phaser from 'phaser';
+import type { TrackName } from '../audio/music';
 import type { RoomId, TilePosition } from '../world/rooms';
+import type { EnemyKind } from './Kinds';
 import type { Player } from './Player';
 
-export type BossId = 'vaqueiro' | 'carranca';
+export type BossId = 'vaqueiro' | 'carranca' | 'sentado' | 'coletor';
 
 /** O que a cena precisa saber de qualquer chefe. */
 export interface Boss {
@@ -21,18 +23,22 @@ export interface Boss {
   readonly canBeVisited: boolean;
   /** Ferido por um poder, e não pela arma. */
   suffer(damage: number): void;
+  /** De quem é a voz que ele deixa gravar, se deixa. */
+  readonly lends?: EnemyKind;
+  /** Uma Voz Emprestada soou neste ponto. Devolve true se ela o confundiu. */
+  hear?(x: number): boolean;
   destroy(): void;
 }
 
 export interface BossData {
   name: string;
-  /** Poder que ele guarda, com a explicação mostrada ao vencer. */
-  power: { key: 'doubleJump' | 'dive'; name: string; text: string };
+  /** O que ele guarda, com a explicação mostrada ao vencer: um poder ou mais um Frasco de Luz. */
+  power: { key: 'doubleJump' | 'dive' | 'climb' | 'frasco'; name: string; text: string };
   reward: number;
   /** Onde a luta recomeça quando o jogador pede para repetir. */
   arena: RoomId;
   arrive: TilePosition;
-  music: 'chefe' | 'carranca';
+  music: TrackName;
   /** Frase de quando ele cai outra vez. */
   again: string;
 }
@@ -56,5 +62,25 @@ export const BOSSES: Record<BossId, BossData> = {
     music: 'carranca',
     again: 'A Carranca afundou de novo',
   },
+  sentado: {
+    name: 'O Sentado',
+    power: { key: 'frasco', name: 'Frasco de Luz', text: 'Agora você leva mais um' },
+    reward: 300,
+    arena: 'assento',
+    arrive: { col: 4, row: 8 },
+    music: 'sentado',
+    again: 'O Sentado voltou a esperar',
+  },
+  coletor: {
+    name: 'O Coletor de Vozes',
+    power: { key: 'climb', name: 'Escalada', text: 'No ar, ande contra a parede\npara se agarrar e subir' },
+    reward: 800,
+    arena: 'gravacao',
+    arrive: { col: 4, row: 8 },
+    music: 'coletor',
+    again: 'O Coletor calou de novo',
+  },
 };
-export const BOSS_ORDER: BossId[] = ['vaqueiro', 'carranca'];
+export const BOSS_ORDER: BossId[] = ['sentado', 'vaqueiro', 'carranca', 'coletor'];
+/** Letra de cada chefe no desenho da sala. */
+export const BOSS_SYMBOLS: Record<BossId, string> = { vaqueiro: 'V', carranca: 'W', sentado: 'M', coletor: 'v' };

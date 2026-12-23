@@ -27,6 +27,9 @@ const FRAMES: Record<string, { frameWidth: number; frameHeight: number }> = {
   'icones-armas': { frameWidth: 52, frameHeight: 52 },
   'icones-itens': { frameWidth: 52, frameHeight: 52 },
   'intocado-grande': { frameWidth: 312, frameHeight: 216 },
+  sentado: { frameWidth: 320, frameHeight: 192 },
+  onda: { frameWidth: 72, frameHeight: 60 },
+  coletor: { frameWidth: 352, frameHeight: 240 },
   piranha: { frameWidth: 72, frameHeight: 56 },
 };
 

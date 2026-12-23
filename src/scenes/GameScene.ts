@@ -8,7 +8,7 @@ import { BOSS_ORDER, BOSSES, type BossId } from '../entities/Boss';
 import { PowerCaster } from '../entities/PowerCaster';
 import { Stain } from '../entities/Stain';
 import { Controls, POWER_KEYS } from '../input/Controls';
-import { FRAGMENTS_FOUND, MEMORY_REWARD, type Progress } from '../systems/Progress';
+import { FLASK_KEY, FRAGMENTS_FOUND, MEMORY_REWARD, type Progress } from '../systems/Progress';
 import { AMULET_ORDER, AMULETS, DAMAGE_PER_WEAPON_LEVEL, forgeCost, FRAGMENT, MAX_WEAPON_LEVEL, MEMORIES } from '../systems/Items';
 import { ABSENCE, POWERS } from '../systems/Powers';
 import { loadProgress, saveProgress } from '../systems/Save';
@@ -270,9 +270,20 @@ export class GameScene extends Phaser.Scene {
 
   private winBossFight(id: BossId): void {
     const { power, reward, again } = BOSSES[id];
-    const firstWin = !this.progress[power.key];
-    this.progress.defeatedBosses.push(id);
-    this.progress[power.key] = true;
+    const { progress } = this;
+    progress.defeatedBosses.push(id);
+    let firstWin: boolean;
+    if (power.key === 'frasco') {
+      const flask = `${FLASK_KEY}${this.room.id}`;
+      firstWin = !progress.memories.includes(flask);
+      if (firstWin) {
+        progress.memories.push(flask);
+        this.player.flasks++;
+      }
+    } else {
+      firstWin = !progress[power.key];
+      progress[power.key] = true;
+    }
     // A recompensa vale uma vez só; repetir a luta é pelo desafio.
     if (firstWin) this.gainSaudade(reward);
     else saveProgress(this.progress);
@@ -367,6 +378,12 @@ export class GameScene extends Phaser.Scene {
   private updateGround(): void {
     const { body, sprite } = this.player;
     if (!this.player.isThere) return;
+    // As paredes continuam acima da tela: ninguém passa por cima delas.
+    const side = Math.sign(body.velocity.x);
+    if (sprite.y < PLAYER_FEET && side !== 0 && this.room.isWall(sprite.x + side * 7, 1)) {
+      sprite.x = (Math.floor((sprite.x + side * 7) / TILE) + (side < 0 ? 1 : 0)) * TILE - side * 7;
+      body.setVelocityX(0);
+    }
     if (sprite.y > this.room.height + 20) {
       this.player.fallIntoPit(PIT_DAMAGE, this.safeSpot.x, this.safeSpot.y);
       this.cameras.main.shake(120, 0.004);
@@ -448,6 +465,10 @@ export class GameScene extends Phaser.Scene {
       this.cameras.main.shake(400, 0.002);
       saveProgress(this.progress);
     } else if (door && doorData) {
+      if (doorData.to === 'assento' && !this.progress.armed) {
+        this.showBanner('Tem alguém sentado lá em cima\nNão suba de mãos vazias', 2200);
+        return;
+      }
       audio.play('porta');
       this.enterRoom(doorData.to, doorData.arrive);
     } else if (resident) this.talkTo(resident.id);

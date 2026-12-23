@@ -49,7 +49,7 @@ function placeRooms(): Map<RoomId, Placement> {
 }
 
 function doorColumn(id: RoomId): number {
-  return Math.max(0, ...ROOMS[id].map.map((line) => line.search(/[BK]/)));
+  return Math.max(0, ...ROOMS[id].map.map((line) => line.search(/[BKu]/)));
 }
 
 export const PLACEMENTS: ReadonlyMap<RoomId, Placement> = placeRooms();

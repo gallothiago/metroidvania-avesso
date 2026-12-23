@@ -8,7 +8,7 @@ export interface Track {
   draw: (ctx: Ctx, out: AudioNode) => void;
 }
 
-export type TrackName = 'ambiente' | 'candeeiro' | 'rio' | 'mata' | 'orla' | 'chefe' | 'carranca';
+export type TrackName = 'ambiente' | 'candeeiro' | 'rio' | 'mata' | 'orla' | 'chefe' | 'carranca' | 'sentado' | 'coletor';
 
 /** Frequência a partir do número da nota (69 = lá de 440 Hz). */
 const note = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
@@ -367,4 +367,104 @@ const carranca: Track = {
   },
 };
 
-export const TRACKS: Record<TrackName, Track> = { orla, ambiente, candeeiro, rio, mata, chefe, carranca };
+const CHAIR_STEP = 60 / 116 / 4;
+const CHAIR_BARS = 12;
+
+/** Tema do Sentado: a bossa da orla que apodreceu e virou rock, com as ondas por baixo. */
+const sentado: Track = {
+  seconds: CHAIR_BARS * 16 * CHAIR_STEP,
+  tail: 3,
+  peak: 0.8,
+  draw: (ctx, out) => {
+    const { mix, room, guitar, bass, kick, snare, triangle, crash, tom, fiddle } = createBand(ctx, out, CHAIR_STEP);
+    const roots = [38, 38, 35, 35, 43, 43, 45, 44, 38, 41, 43, 44];
+    // Acordes com sétima no violão, meio tom fora do lugar de vez em quando.
+    const colors = [[57, 61, 66], [57, 61, 65], [54, 57, 62], [54, 58, 62], [54, 59, 62], [55, 59, 62], [55, 61, 64], [54, 60, 63]];
+    roots.forEach((root, bar) => {
+      const start = bar * 16;
+      const heavy = bar >= 8;
+      for (const step of [0, 3, 6, 10, 12]) {
+        for (const midi of colors[bar % 8]) {
+          pluck(ctx, mix, (start + step) * CHAIR_STEP, note(midi), 0.7, heavy ? 0.1 : 0.17, 0.992);
+          pluck(ctx, room, (start + step) * CHAIR_STEP, note(midi), 0.6, 0.08, 0.992);
+        }
+      }
+      if (heavy) for (const step of [0, 3, 6, 8, 11, 14]) guitar(start + step, root + (step === 14 ? 1 : 0), 1.8);
+      else {
+        guitar(start, root, 5);
+        guitar(start + 6, root + 7, 1.6);
+        guitar(start + 10, root, 4);
+      }
+      for (const [step, interval] of [[0, 0], [6, 7], [8, 0], [14, 7]]) bass(start + step, root - 12 + interval, 2);
+      for (const step of heavy ? [0, 3, 6, 8, 11, 14] : [0, 6, 8, 14]) kick(start + step, 0.9);
+      // O aro da bossa, em dois compassos.
+      for (const step of bar % 2 ? [4, 10] : [0, 6, 12]) snare(start + step, 0.22);
+      if (heavy) for (const step of [4, 12]) snare(start + step);
+      for (let step = 0; step < 16; step += 2) triangle(start + step, step % 8 === 6);
+      if (bar % 4 === 0) crash(start);
+      if (bar % 4 === 3) [12, 13, 14, 15].forEach((step, i) => tom(start + step, 200 - i * 24));
+      if (bar % 2 === 0) hiss(ctx, mix, { at: start * CHAIR_STEP, duration: 3.6, volume: 0.1, from: 380, to: 1500, q: 0.5, attack: 1.6 });
+    });
+    const melody: [number, number, number][] = [
+      [32, 73, 6], [38, 74, 2], [40, 73, 4], [44, 69, 10], [64, 71, 6], [70, 73, 2], [72, 74, 4], [76, 78, 10], [96, 76, 6], [102, 74, 2], [104, 73, 4], [112, 72, 12],
+      [128, 74, 8], [136, 73, 4], [140, 69, 4], [144, 72, 12], [160, 74, 8], [168, 78, 8], [176, 80, 6], [182, 79, 10],
+    ];
+    for (const [step, midi, steps] of melody) fiddle(step, midi, steps);
+  },
+};
+
+const TAPE_STEP = 60 / 124 / 4;
+const TAPE_BARS = 16;
+
+/** Tema do Coletor: rock torto em cima de sons da mata gravados, com coros que voltam atrasados do outro lado. */
+const coletor: Track = {
+  seconds: TAPE_BARS * 16 * TAPE_STEP,
+  tail: 3,
+  peak: 0.8,
+  draw: (ctx, out) => {
+    const { mix, room, guitar, bass, kick, snare, crash, tom } = createBand(ctx, out, TAPE_STEP);
+    /** Uma voz que canta e, três semicolcheias depois, responde mais fraca na outra caixa. */
+    const sides = [-0.8, 0.8].map((pan) => {
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = pan;
+      panner.connect(room);
+      panner.connect(mix);
+      return panner;
+    });
+    const call = (step: number, midi: number, steps: number, vowel: number) => {
+      sides.forEach((side, echo) => {
+        const mouth = filter(ctx, side, 'bandpass', vowel, 4);
+        for (const detune of [0.99, 1.008]) {
+          tone(ctx, mouth, { at: (step + echo * 3) * TAPE_STEP, duration: steps * TAPE_STEP, from: note(midi) * detune, to: note(midi) * detune * 0.97, volume: echo ? 0.16 : 0.3, type: 'sawtooth', attack: 0.05, vibrato: { rate: 6, depth: note(midi) * 0.012 } });
+        }
+      });
+    };
+    const roots = [40, 40, 41, 40, 40, 40, 46, 45, 40, 40, 41, 40, 36, 38, 41, 47];
+    roots.forEach((root, bar) => {
+      const start = bar * 16;
+      const isBridge = bar >= 12;
+      // Grupos de três que não fecham com o compasso.
+      const hits = isBridge ? [0, 8] : [0, 3, 6, 9, 12, 14];
+      hits.forEach((step, i) => {
+        const pitch = root + (!isBridge && i === 4 ? 6 : !isBridge && i === 5 ? 5 : 0);
+        guitar(start + step, pitch, isBridge ? 7 : 1.7);
+        bass(start + step, pitch - 12, isBridge ? 7 : 2);
+      });
+      for (const step of isBridge ? [0, 6, 10] : [0, 3, 6, 9, 12]) kick(start + step);
+      for (const step of [4, 12]) snare(start + step, 0.6);
+      // Tambor grave da mata e chocalho de sementes.
+      for (const step of [2, 7, 10, 15]) tom(start + step, step % 2 ? 88 : 112);
+      for (let step = 0; step < 16; step++) hiss(ctx, mix, { at: (start + step) * TAPE_STEP, duration: 0.05, volume: step % 3 ? 0.05 : 0.11, type: 'highpass', from: 5200 });
+      if (bar % 4 === 0) crash(start);
+      // Um pássaro de fita, que passa rodando na velocidade errada.
+      if (bar % 4 === 2) tone(ctx, sides[(bar >> 2) % 2], { at: (start + 10) * TAPE_STEP, duration: 0.35, from: 2400, to: 900, volume: 0.09, attack: 0.02, vibrato: { rate: 17, depth: 260 } });
+    });
+    const calls: [number, number, number, number][] = [
+      [32, 64, 6, 700], [40, 65, 5, 480], [48, 64, 8, 700], [64, 67, 6, 700], [72, 65, 5, 480], [96, 70, 8, 760], [112, 69, 8, 520],
+      [128, 64, 5, 700], [134, 67, 5, 480], [140, 65, 6, 700], [160, 71, 8, 760], [176, 70, 8, 520], [192, 60, 12, 700], [208, 62, 12, 480], [224, 65, 12, 700], [240, 71, 10, 760],
+    ];
+    for (const [step, midi, steps, vowel] of calls) call(step, midi, steps, vowel);
+  },
+};
+
+export const TRACKS: Record<TrackName, Track> = { orla, ambiente, candeeiro, rio, mata, chefe, carranca, sentado, coletor };
