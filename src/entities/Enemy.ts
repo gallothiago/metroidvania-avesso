@@ -3,7 +3,7 @@ import { BODY } from '../ui/fonts';
 import { audio } from '../audio/engine';
 import { bodyArea } from './geometry';
 import { LOANS, type EnemyKind, type Loan } from './Kinds';
-import type { Player } from './Player';
+import type { Player, Striker } from './Player';
 import { DETAIL } from '../ui/view';
 
 /** Onde o inimigo nasce e o que ele sabe da sala. */
@@ -16,6 +16,10 @@ export interface EnemySpot {
   hasGround: (x: number, y: number) => boolean;
   /** Há parede neste ponto? */
   isWall: (x: number, y: number) => boolean;
+  /** Há água funda neste ponto? */
+  isDeep: (x: number, y: number) => boolean;
+  /** Do Pantanal em diante, cada inimigo comum tem um segundo golpe. */
+  fierce: boolean;
 }
 
 interface EnemyLook {
@@ -65,7 +69,8 @@ export abstract class Enemy<State extends string = string> {
   protected facing = -1;
   private flash = 0;
   private exposed = false;
-  private lastSwingId = 0;
+  /** Último golpe que já contou, de cada um que bate. */
+  private readonly lastSwings = new Map<Striker, number>();
   /** Tempo do golpe em andamento quando o jogador está dentro, ou null. */
   private swing: number | null = null;
   private voice = { x: 0, y: 0, left: 0 };
@@ -133,12 +138,12 @@ export abstract class Enemy<State extends string = string> {
   abstract tryHit(player: Player): boolean;
 
   /** Diz o que o golpe do jogador fez neste quadro, ou null se não acertou. */
-  tryTakeHit(player: Player, damage: number, breaksPoise: boolean): HitResult | null {
+  tryTakeHit(player: Striker, damage: number, breaksPoise: boolean): HitResult | null {
     const area = player.attackArea;
-    if (!area || this.state === 'dead' || this.lastSwingId === player.swingId) return null;
+    if (!area || this.state === 'dead' || this.lastSwings.get(player) === player.swingId) return null;
     if (!Phaser.Geom.Intersects.RectangleToRectangle(area, bodyArea(this.body))) return null;
 
-    this.lastSwingId = player.swingId;
+    this.lastSwings.set(player, player.swingId);
     if (this.isGuarding(player)) {
       if (!breaksPoise) return 'blocked';
       this.onGuardBroken();
@@ -217,7 +222,7 @@ export abstract class Enemy<State extends string = string> {
 
   /** Uma voz conhecida chama daquele ponto. Quem já está atacando não escuta. */
   hear(x: number, y: number, time: number): void {
-    const busy = ['dead', 'stunned', 'visited', 'attack', 'swoop', 'hurt'].includes(this.state) || this.strikeIn() !== null;
+    const busy = ['dead', 'stunned', 'visited', 'attack', 'swoop', 'leap', 'cast', 'hurt'].includes(this.state) || this.strikeIn() !== null;
     if (busy || this.deaf > 0) return;
     this.voice = { x, y, left: time };
     if (this.state !== 'lured') this.setState('lured');
@@ -261,9 +266,9 @@ export abstract class Enemy<State extends string = string> {
   protected abstract frame(): number;
   /** Tempo que falta para o golpe, ou null se ele não está prestes a atacar. */
   protected abstract strikeIn(): number | null;
-  protected abstract onHurt(player: Player, breaksPoise: boolean): void;
+  protected abstract onHurt(player: Striker, breaksPoise: boolean): void;
 
-  protected isGuarding(_player: Player): boolean {
+  protected isGuarding(_player: Striker): boolean {
     return false;
   }
 
@@ -293,6 +298,11 @@ export abstract class Enemy<State extends string = string> {
     return true;
   }
 
+  /** Em cima de quem o aviso de ataque aparece. */
+  protected get striker(): { x: number; y: number } {
+    return this.sprite;
+  }
+
   protected draw(): void {
     const { sprite, facing } = this;
     const { x, y } = sprite;
@@ -305,7 +315,7 @@ export abstract class Enemy<State extends string = string> {
     else if (this.state === 'visited') sprite.setTint(0xc3a8ff).setTintMode(Phaser.TintModes.MULTIPLY);
     else sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
     sprite.setAlpha(dead ? Math.max(0, 1 - this.stateTime / 700) : 1);
-    showWarning(this.warning, dead ? null : this.strikeIn(), x, y - headroom - 7);
+    showWarning(this.warning, dead ? null : this.strikeIn(), this.striker.x, this.striker.y - headroom - 7);
     this.bar
       .setVisible(!dead && this.health < maxHealth)
       .setPosition(x - 10, y - headroom)

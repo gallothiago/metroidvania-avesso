@@ -30,11 +30,16 @@ export const PLAYER = {
   swim: { speed: 88, up: 98, down: 105, sink: 16, float: 85 },
   /** Escalada: agarrado à parede, cada segundo gasta fôlego, e subir gasta mais. */
   climb: { speed: 62, slide: 80, drainUp: 20, drainHold: 5, letGo: 180, leap: 300, hop: 175, hopTime: 230, top: 14 },
+  /** Passo Avesso: a esquiva fica longa, vale no ar e atravessa golpes e grades. */
+  step: { speed: 320, extra: 260, ghost: 38 },
   hurt: { duration: 260, invulnerable: 600, knockback: 130 },
 };
 
 /** Distância do centro do corpo até os pés. */
 export const PLAYER_FEET = 10;
+
+/** Quem dá golpes: o jogador, ou a sombra dele que chega atrasada. */
+export type Striker = Pick<Player, 'attackArea' | 'swingId' | 'facing'> & { readonly sprite: { x: number; y: number } };
 
 type State = 'free' | 'attack' | 'dodge' | 'drink' | 'parry' | 'hurt' | 'visiting' | 'dead';
 
@@ -55,6 +60,8 @@ export class Player {
   onThinPlatform = false;
   /** Onde fica a superfície da água funda em que ele está, ou null fora dela. A cena atualiza a cada quadro. */
   waterSurface: number | null = null;
+  /** Está no meio de uma grade do Avesso. A sala atualiza a cada quadro. */
+  inGrate = false;
   /** Há parede neste ponto da sala? A cena troca a cada sala. */
   isWall: (x: number, y: number) => boolean = () => false;
   /** Muda a cada golpe, para cada golpe acertar o mesmo inimigo só uma vez. */
@@ -64,6 +71,8 @@ export class Player {
   private invulnerable = 0;
   private regenDelay = 0;
   private airJumpUsed = false;
+  private airStepUsed = false;
+  private ghostTime = 0;
   /** Lado da parede em que está agarrado, ou 0. */
   private grip = 0;
   /** Há quanto tempo ele puxa para longe da parede. */
@@ -126,6 +135,11 @@ export class Player {
     return new Phaser.Geom.Rectangle(x, this.sprite.y - height / 2, reach, height);
   }
 
+  /** Está atravessando para o outro lado: as grades não o seguram. */
+  get isSlipping(): boolean {
+    return this.state === 'dodge' && this.progress.step;
+  }
+
   /** Só o começo do gesto apara. */
   private get isParrying(): boolean {
     return this.state === 'parry' && this.stateTime < PLAYER.parry.window;
@@ -177,8 +191,7 @@ export class Player {
         break;
       }
       case 'dodge':
-        this.body.setVelocityX(this.facing * PLAYER.dodge.speed);
-        if (this.stateTime >= PLAYER.dodge.duration) this.setState('free');
+        this.updateDodge(delta);
         break;
       case 'drink':
         this.updateDrink(controls);
@@ -351,7 +364,7 @@ export class Player {
       if (!wants || this.stamina <= 0 || this.body.velocity.y < -60 || y < climb.top || !beside(moveX, -6) || !beside(moveX, 6)) return false;
       this.grip = this.facing = moveX;
       this.pulling = 0;
-      this.airJumpUsed = false;
+      this.airJumpUsed = this.airStepUsed = false;
       audio.play('passo', { vary: 0.2 });
     }
     const side = this.grip;
@@ -414,6 +427,7 @@ export class Player {
     // Subindo encostado na margem, ele sai da água sozinho.
     const climbing = canLeap && controls.moveY < 0 && (this.facing > 0 ? this.body.blocked.right : this.body.blocked.left);
     if (onGround) this.airJumpUsed = false;
+    if (onGround || swimming) this.airStepUsed = false;
     const dropping = onGround && this.onThinPlatform;
     // Fora de uma plataforma fina, baixo e pulo juntos são só um pulo.
     const action = this.buffered?.action === 'drop' && !dropping && !swimming ? 'jump' : this.buffered?.action;
@@ -435,11 +449,12 @@ export class Player {
       this.spend(this.progress.weapon.stamina);
       this.swingId++;
       this.setState('attack');
-    } else if (action === 'dodge' && (onGround || (swimming && this.progress.dive)) && this.stamina > 0) {
+    } else if (action === 'dodge' && (onGround || (swimming && this.progress.dive) || (this.progress.step && !this.airStepUsed)) && this.stamina > 0) {
+      this.airStepUsed = !onGround;
       this.spend(PLAYER.dodge.stamina * this.progress.dodgeCost);
-      this.invulnerable = Math.max(this.invulnerable, PLAYER.dodge.invulnerable);
+      this.invulnerable = Math.max(this.invulnerable, this.progress.step ? PLAYER.dodge.duration + 60 : PLAYER.dodge.invulnerable);
       this.setState('dodge');
-      audio.play('esquiva');
+      audio.play(this.progress.step ? 'passoAvesso' : 'esquiva');
     } else if (action === 'parry' && this.stamina > 0 && this.progress.armed) {
       this.spend(PLAYER.parry.stamina);
       this.setState('parry');
@@ -450,6 +465,41 @@ export class Player {
       this.setState('drink');
       audio.play('gole');
     }
+  }
+
+  private updateDodge(delta: number): void {
+    const { dodge, step } = PLAYER;
+    if (!this.progress.step) {
+      this.body.setVelocityX(this.facing * dodge.speed);
+      if (this.stateTime >= dodge.duration) this.setState('free');
+      return;
+    }
+    this.body.setGravityY(-this.scene.physics.world.gravity.y);
+    this.body.setVelocity(this.facing * step.speed, 0);
+    if ((this.ghostTime += delta) >= step.ghost) {
+      this.ghostTime = 0;
+      this.leaveTrace();
+    }
+    // Ninguém para no meio de uma grade.
+    if (this.stateTime >= dodge.duration + (this.inGrate ? step.extra : 0)) {
+      this.body.setVelocityX(this.facing * PLAYER.speed);
+      this.setState('free');
+    }
+  }
+
+  /** O corpo que ficou para trás por um instante. */
+  private leaveTrace(): void {
+    const { scene, sprite } = this;
+    const trace = scene.add
+      .sprite(sprite.x, sprite.y, INTOCADO, sprite.frame.name)
+      .setDisplayOrigin(sprite.displayOriginX, sprite.displayOriginY)
+      .setScale(sprite.scaleX, sprite.scaleY)
+      .setFlipX(this.facing < 0)
+      .setTint(0xa98cff)
+      .setTintMode(Phaser.TintModes.FILL)
+      .setAlpha(0.5)
+      .setDepth(9);
+    scene.tweens.add({ targets: trace, alpha: 0, duration: 260, onComplete: () => trace.destroy() });
   }
 
   private updateDrink(controls: Controls): void {
@@ -602,7 +652,9 @@ export class Player {
     const rolling = this.state === 'dodge';
     sprite.setFrame(this.frame());
     sprite.setFlipX(facing < 0);
-    sprite.setRotation(rolling ? facing * (this.stateTime / PLAYER.dodge.duration) * Math.PI * 2 : 0);
+    // No Passo Avesso ele não rola: já está quase do outro lado.
+    if (this.isSlipping) sprite.setFrame(PlayerFrames.run[1]);
+    sprite.setRotation(rolling && !this.isSlipping ? facing * (this.stateTime / PLAYER.dodge.duration) * Math.PI * 2 : 0);
     const tint = this.state === 'hurt' ? 0xff7a70 : null;
     const alpha = this.invulnerable > 0 && this.state !== 'dead' ? 0.6 : 1;
     if (tint === null) sprite.clearTint();

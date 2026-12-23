@@ -8,7 +8,7 @@ export interface Track {
   draw: (ctx: Ctx, out: AudioNode) => void;
 }
 
-export type TrackName = 'ambiente' | 'candeeiro' | 'rio' | 'mata' | 'orla' | 'chefe' | 'carranca' | 'sentado' | 'coletor';
+export type TrackName = 'ambiente' | 'candeeiro' | 'rio' | 'mata' | 'pantanal' | 'orla' | 'chefe' | 'carranca' | 'sentado' | 'coletor' | 'guia';
 
 /** Frequência a partir do número da nota (69 = lá de 440 Hz). */
 const note = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
@@ -173,6 +173,35 @@ const mata: Track = {
       flute(at, midi, length);
       echo(at + 7.5, midi - 12 - (i % 3 === 2 ? 1 : 0), length);
     });
+  },
+};
+
+/** Pantanal: viola de cocho sobre água parada. Tudo soa duas vezes, e a segunda vem um pouco mais grave. */
+const pantanal: Track = {
+  seconds: 30,
+  tail: 6,
+  peak: 0.5,
+  draw: (ctx, out) => {
+    const beat = 0.625;
+    const room = reverb(ctx, out, 3.4, 1);
+    // Ar parado em cima da cheia, e sapos que respondem uns aos outros.
+    for (let i = 0; i < 6; i++) {
+      hiss(ctx, out, { at: i * 5, duration: 8, volume: 0.16, type: 'lowpass', from: 420, to: 300, q: 0.5, attack: 3.2 });
+      [0.03, 0.022].forEach((volume, octave) => tone(ctx, out, { at: i * 5, duration: 8, from: (i % 3 === 2 ? 43.65 : 49) * 2 ** octave, volume, attack: 3.4 }));
+      for (let k = 0; k < 4; k++) tone(ctx, room, { at: i * 5 + 1.2 + k * 0.21, duration: 0.12, from: i % 2 ? 196 : 262, to: i % 2 ? 175 : 240, volume: 0.06, type: 'triangle', attack: 0.02 });
+    }
+    // Pingos.
+    for (let i = 0; i < 15; i++) tone(ctx, room, { at: i * 2 + ((i * 7) % 5) * 0.19, duration: 0.16, from: 700 + ((i * 3) % 4) * 160, to: 1500 + ((i * 5) % 4) * 170, volume: 0.05, attack: 0.004 });
+    const phrases: [number, number][] = [
+      [0, 55], [1, 62], [1.5, 65], [2, 67], [4, 65], [4.5, 62], [5, 58], [12, 55], [13, 60], [13.5, 63], [14, 62], [16, 58], [17, 55],
+      [24, 53], [25, 60], [25.5, 63], [26, 65], [28, 67], [28.5, 70], [29, 68], [31, 67], [36, 55], [37, 62], [37.5, 61], [38, 58], [40, 55], [41, 50],
+    ];
+    for (const [step, midi] of phrases) {
+      pluck(ctx, out, step * beat, note(midi), 2.6, 0.3, 0.995);
+      pluck(ctx, room, step * beat, note(midi), 2.2, 0.16, 0.995);
+      // A segunda sombra da nota: atrasada, e quase no tom.
+      pluck(ctx, room, (step + 3.25) * beat, note(midi - 12) * 0.985, 3, 0.3, 0.996);
+    }
   },
 };
 
@@ -467,4 +496,48 @@ const coletor: Track = {
   },
 };
 
-export const TRACKS: Record<TrackName, Track> = { orla, ambiente, candeeiro, rio, mata, chefe, carranca, sentado, coletor };
+const HUNT_STEP = 60 / 132 / 4;
+const HUNT_BARS = 16;
+
+/** Tema da Guia: rock em seis por oito, no galope do siriri. Cada frase da rabeca é seguida pela sombra dela, meio tom abaixo. */
+const guia: Track = {
+  seconds: HUNT_BARS * 12 * HUNT_STEP,
+  tail: 3,
+  peak: 0.8,
+  draw: (ctx, out) => {
+    const { mix, room, guitar, bass, kick, snare, crash, tom, fiddle } = createBand(ctx, out, HUNT_STEP);
+    const roots = [43, 43, 46, 45, 43, 43, 48, 49, 43, 43, 46, 45, 39, 41, 42, 42];
+    roots.forEach((root, bar) => {
+      const start = bar * 12;
+      const wide = bar >= 12;
+      const hits = wide ? [0, 6] : bar % 2 ? [0, 3, 6, 8, 10] : [0, 2, 4, 6, 9];
+      hits.forEach((step, i) => {
+        const pitch = root + (!wide && i === 4 ? 1 : 0);
+        guitar(start + step, pitch, wide ? 5.5 : 1.6);
+        bass(start + step, pitch - 12, wide ? 5.5 : 1.8);
+      });
+      for (const step of wide ? [0, 5, 6] : [0, 4, 6, 10]) kick(start + step);
+      for (const step of [3, 9]) snare(start + step, wide ? 0.4 : 0.6);
+      // Mocho e ganzá do siriri.
+      for (const step of [0, 2, 3, 5, 6, 8, 9, 11]) tom(start + step, step % 3 ? 176 : 118);
+      for (let step = 0; step < 12; step++) hiss(ctx, mix, { at: (start + step) * HUNT_STEP, duration: 0.045, volume: step % 3 === 2 ? 0.12 : 0.05, type: 'highpass', from: 5600 });
+      // Viola de cocho dedilhada por cima.
+      for (const [step, interval] of [[0, 12], [2, 19], [4, 22], [6, 24], [8, 22], [10, 19]]) pluck(ctx, mix, (start + step) * HUNT_STEP, note(root + interval), 0.5, 0.13, 0.991);
+      if (bar % 4 === 0) crash(start);
+      if (bar % 4 === 3) [6, 7, 8, 9, 10, 11].forEach((step, i) => tom(start + step, 220 - i * 20));
+    });
+    const melody: [number, number, number][] = [
+      [24, 74, 3], [27, 75, 3], [30, 77, 5], [48, 79, 3], [51, 77, 3], [54, 74, 5], [72, 80, 4], [76, 79, 2], [78, 75, 5],
+      [96, 74, 3], [99, 77, 3], [102, 79, 5], [120, 82, 4], [124, 80, 2], [126, 79, 5], [144, 75, 10], [156, 77, 10], [168, 78, 10], [180, 73, 10],
+    ];
+    for (const [step, midi, steps] of melody) {
+      fiddle(step, midi, steps);
+      // O rosnado que repete a frase.
+      const throat = filter(ctx, room, 'peaking', 520, 2, 9);
+      const f = note(midi - 25);
+      tone(ctx, throat, { at: (step + 6) * HUNT_STEP, duration: steps * HUNT_STEP * 1.2, from: f, to: f * 0.97, volume: 0.2, type: 'sawtooth', lowpass: 1400, attack: 0.06, vibrato: { rate: 24, depth: f * 0.05 } });
+    }
+  },
+};
+
+export const TRACKS: Record<TrackName, Track> = { orla, ambiente, candeeiro, rio, mata, pantanal, chefe, carranca, sentado, coletor, guia };

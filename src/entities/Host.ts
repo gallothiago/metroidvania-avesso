@@ -3,7 +3,7 @@ import { HOSPEDEIRO, HostFrames, SLASH } from '../art/characterArt';
 import { audio } from '../audio/engine';
 import { Enemy, type EnemySpot } from './Enemy';
 import { bodyArea } from './geometry';
-import type { Player } from './Player';
+import type { Player, Striker } from './Player';
 import { pauseOf } from '../systems/Difficulty';
 import { DETAIL } from '../ui/view';
 
@@ -17,6 +17,8 @@ export const HOST = {
   attackRange: 30,
   /** O aviso varia entre estes dois tempos, para não dar para esquivar no automático. */
   windups: [480, 780],
+  /** O segundo golpe, dos que passaram do Pantanal, vem quase colado. */
+  again: 430,
   attack: { damage: 28, active: 140, recovery: 750, reach: 34, height: 20, lunge: 90 },
   hurt: { duration: 220, knockback: 70 },
 };
@@ -27,6 +29,7 @@ type State = 'patrol' | 'chase' | 'windup' | 'attack' | 'recovery' | 'hurt';
 export class Host extends Enemy<State> {
   private windup = HOST.windups[0];
   private landedHit = false;
+  private struckTwice = false;
   private readonly slash: Phaser.GameObjects.Image;
 
   constructor(scene: Phaser.Scene, spot: EnemySpot) {
@@ -80,6 +83,7 @@ export class Host extends Enemy<State> {
           this.facing = Math.sign(dx) || this.facing;
           this.body.setVelocityX(0);
           if (dy < 24) {
+            this.struckTwice = !this.spot.fierce;
             this.windup = Phaser.Utils.Array.GetRandom(HOST.windups);
             this.setState('windup');
             audio.play('avisoHospedeiro', { x: this.sprite.x, vary: 0.12 });
@@ -99,7 +103,14 @@ export class Host extends Enemy<State> {
         break;
       case 'attack':
         this.body.setVelocityX(this.facing * HOST.attack.lunge);
-        if (this.stateTime >= HOST.attack.active) this.setState('recovery');
+        if (this.stateTime < HOST.attack.active) break;
+        if (this.struckTwice) this.setState('recovery');
+        else {
+          this.struckTwice = true;
+          this.facing = Math.sign(dx) || this.facing;
+          this.windup = HOST.again;
+          this.setState('windup');
+        }
         break;
       case 'recovery':
         this.body.setVelocityX(0);
@@ -112,7 +123,7 @@ export class Host extends Enemy<State> {
     this.stopAtEdge();
   }
 
-  protected onHurt(player: Player, breaksPoise: boolean): void {
+  protected onHurt(player: Striker, breaksPoise: boolean): void {
     // Quem já começou a atacar só é interrompido por armas pesadas.
     if (!breaksPoise && (this.state === 'windup' || this.state === 'attack')) return;
     this.body.setVelocityX(player.facing * HOST.hurt.knockback);

@@ -379,6 +379,48 @@ const EFFECTS_DATA = {
     tone(c, o, { at: 0.2, duration: 3, from: 900, to: 60, volume: 0.2, type: 'sawtooth', lowpass: 1500, attack: 0.1, vibrato: { rate: 9, depth: 50 } });
     for (let i = 0; i < 8; i++) hiss(c, o, { at: 3 + i * 0.14, duration: 0.05, volume: 0.35, from: 2600, q: 3 });
   } },
+  passoAvesso: { seconds: 0.45, peak: 0.4, draw: (c, o) => {
+    hiss(c, o, { duration: 0.3, volume: 0.5, from: 2600, to: 500, q: 1.2, attack: 0.02 });
+    tone(c, o, { duration: 0.38, from: 520, to: 130, volume: 0.35, type: 'triangle', attack: 0.02 });
+    tone(c, o, { at: 0.05, duration: 0.35, from: 260, to: 780, volume: 0.12, attack: 0.1 });
+  } },
+  sombraSolta: { seconds: 0.8, peak: 0.45, draw: (c, o) => {
+    // Pano molhado que se descola do chão.
+    hiss(c, o, { duration: 0.6, volume: 0.6, from: 300, to: 1300, q: 2, attack: 0.25 });
+    growl(c, o, 0.1, 0.55, 58, 92, 17);
+  } },
+  avisoSombra: { seconds: 0.6, peak: 0.45, draw: (c, o) => {
+    growl(c, o, 0, 0.5, 110, 190, 23);
+    for (let i = 0; i < 4; i++) thud(c, o, i * 0.09, 120 + i * 16, 0.4, 0.07);
+  } },
+  avisoJacare: { seconds: 1, peak: 0.55, draw: (c, o) => {
+    // O ronco que faz a água tremer.
+    growl(c, o, 0, 0.9, 44, 38, 13);
+    for (let i = 0; i < 9; i++) tone(c, o, { at: 0.1 + i * 0.08, duration: 0.09, from: 300 + (i % 3) * 130, to: 620 + (i % 3) * 150, volume: 0.14 });
+  } },
+  avisoGuia: { seconds: 0.5, peak: 0.4, draw: (c, o) => {
+    speak(c, o, 0, 196, 0.5, [[0.1, 700, 1250, 1], [0.22, 520, 1050, 1.18]]);
+    hiss(c, o, { at: 0.06, duration: 0.3, volume: 0.25, from: 900, to: 2400, attack: 0.1 });
+  } },
+  apito: { seconds: 0.9, peak: 0.4, draw: (c, o) => {
+    const room = reverb(c, o, 0.8, 0.5);
+    for (const bus of [o, room]) {
+      tone(c, bus, { duration: 0.28, from: 1450, to: 1900, volume: 0.3, attack: 0.03, vibrato: { rate: 34, depth: 70 } });
+      tone(c, bus, { at: 0.32, duration: 0.42, from: 1980, to: 1180, volume: 0.32, attack: 0.03, vibrato: { rate: 34, depth: 70 } });
+    }
+  } },
+  rosnado: { seconds: 1.1, peak: 0.65, draw: (c, o) => {
+    // Esturro de onça: rosnados curtos, como serra em madeira.
+    [0, 0.26, 0.5].forEach((at, i) => growl(c, o, at, 0.3 + i * 0.08, 88 - i * 8, 62 - i * 6, 29));
+  } },
+  morteGuia: { seconds: 4.4, peak: 0.8, draw: (c, o) => {
+    const room = reverb(c, o, 2.8, 0.9);
+    growl(c, room, 0, 1.6, 100, 40, 21);
+    // A onça se cala primeiro. Depois, só alguém respirando.
+    speak(c, room, 1.5, 208, 0.4, [[0.4, 640, 1150, 1], [0.8, 480, 980, 0.8]]);
+    hiss(c, room, { at: 1.9, duration: 2.2, volume: 0.5, type: 'lowpass', from: 1100, to: 260, attack: 0.8 });
+    thud(c, o, 0.9, 74, 1, 0.8);
+  } },
 } satisfies Record<string, Effect>;
 
 export type EffectName = keyof typeof EFFECTS_DATA;

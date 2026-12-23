@@ -7,7 +7,7 @@ import { DETAIL } from '../ui/view';
 import type { Boss, BossId } from './Boss';
 import { PARRY, showWarning, WARNING_COLOR } from './Enemy';
 import { bodyArea } from './geometry';
-import type { Player } from './Player';
+import type { Player, Striker } from './Player';
 
 interface BossLook {
   texture: string;
@@ -38,7 +38,7 @@ export abstract class BossBase<State extends string> implements Boss {
   private recoveryTime = 0;
   private exposed = false;
   private flash = 0;
-  private lastSwingId = 0;
+  private readonly lastSwings = new Map<Striker, number>();
   private readonly warning: Phaser.GameObjects.Text;
 
   constructor(
@@ -83,11 +83,11 @@ export abstract class BossBase<State extends string> implements Boss {
 
   abstract tryHit(player: Player): boolean;
 
-  tryTakeHit(player: Player, damage: number): 'hit' | 'critical' | null {
+  tryTakeHit(player: Striker, damage: number): 'hit' | 'critical' | null {
     const area = player.attackArea;
-    if (!area || this.state === 'intro' || this.state === 'dead' || this.lastSwingId === player.swingId) return null;
+    if (!area || this.state === 'intro' || this.state === 'dead' || this.lastSwings.get(player) === player.swingId) return null;
     if (!this.hurtArea || !Phaser.Geom.Intersects.RectangleToRectangle(area, this.hurtArea)) return null;
-    this.lastSwingId = player.swingId;
+    this.lastSwings.set(player, player.swingId);
     const critical = this.exposed && this.state === 'stun';
     this.exposed = false;
     this.loseHealth(critical ? damage * PARRY.critical : damage);

@@ -4,7 +4,7 @@ import type { AmuletId } from '../systems/Items';
 import { WEAPON_ORDER, type WeaponId } from '../systems/Weapons';
 
 /** Na ordem em que arte/menu.py pinta. */
-const ITEMS = ['figa', 'santinho', 'concha', 'patua', 'medalha', 'frasco', 'fragmento', 'salto', 'mergulho', 'mapa', 'olho', 'bilhete', 'visita', 'sombra', 'voz', 'escalada'] as const;
+const ITEMS = ['figa', 'santinho', 'concha', 'patua', 'medalha', 'frasco', 'fragmento', 'salto', 'mergulho', 'mapa', 'olho', 'bilhete', 'visita', 'sombra', 'voz', 'escalada', 'atraso', 'passo'] as const;
 const WEAPONS_DRAWN = ['espada', 'machado', 'lanca', 'foice', 'faca', 'arpao', 'chicote', 'arco', 'forcado', 'espadao', 'borduna', 'peixeiras', 'marreta', 'baladeira', 'remo'];
 
 export type IconId = WeaponId | AmuletId | (typeof ITEMS)[number];

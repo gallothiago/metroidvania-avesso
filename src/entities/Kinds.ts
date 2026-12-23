@@ -1,10 +1,11 @@
 import { VoadorFrames } from '../art/amazoniaArt';
 import { HostFrames } from '../art/characterArt';
 import { RemeiroFrames } from '../art/chicoArt';
+import { CapivaraFrames, JacareFrames } from '../art/pantanalArt';
 import { EspinheiroFrames, PorteiroFrames } from '../art/sertaoArt';
 import type { EffectName } from '../audio/effects';
 
-export type EnemyKind = 'hospedeiro' | 'espinheiro' | 'porteiro' | 'remeiro' | 'arara' | 'piranha';
+export type EnemyKind = 'hospedeiro' | 'espinheiro' | 'porteiro' | 'remeiro' | 'arara' | 'piranha' | 'capivara' | 'jacare';
 
 /** O que um inimigo empresta a quem o visita ou grava a voz dele. */
 export interface Loan {
@@ -48,5 +49,13 @@ export const LOANS: Record<EnemyKind, Loan> = {
   piranha: {
     name: 'uma Piranha', voice: { effect: 'mordida', rate: 1.5 }, speed: 85, damage: 22, reach: 18, height: 18, lunge: 200, sound: 'mordida', free: true,
     frames: { windup: VoadorFrames.windup, strike: VoadorFrames.strike },
+  },
+  capivara: {
+    name: 'uma Capivara', voice: { effect: 'sombraSolta', rate: 1.2 }, speed: 58, damage: 24, reach: 34, height: 26, lunge: 150, sound: 'pisada',
+    frames: { windup: [CapivaraFrames.scared], strike: CapivaraFrames.walk[1] },
+  },
+  jacare: {
+    name: 'um Jacaré', voice: { effect: 'avisoJacare', rate: 1 }, speed: 62, damage: 36, reach: 46, height: 22, lunge: 130, sound: 'mordida',
+    frames: { windup: [JacareFrames.snap], strike: JacareFrames.leap },
   },
 };

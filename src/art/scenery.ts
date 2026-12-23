@@ -47,4 +47,5 @@ export const SCENERY: Record<Region, Scenery> = {
   sertao: scenery('sertao', WILD),
   chico: scenery('chico', WILD),
   amazonia: scenery('amazonia', WILD),
+  pantanal: scenery('pantanal', WILD),
 };

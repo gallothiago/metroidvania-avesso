@@ -4,7 +4,7 @@ import { audio } from '../audio/engine';
 import type { EffectName } from '../audio/effects';
 import { Enemy, type EnemySpot } from './Enemy';
 import { bodyArea } from './geometry';
-import type { Player } from './Player';
+import type { Player, Striker } from './Player';
 import { pauseOf } from '../systems/Difficulty';
 
 interface VoadorStats {
@@ -37,7 +37,7 @@ export const VOADORES = {
   },
 } satisfies Record<string, VoadorStats>;
 
-const SWOOP = { duration: 480, recovery: 900 };
+const SWOOP = { duration: 480, recovery: 900, again: 440 };
 const HURT = 260;
 
 type State = 'idle' | 'approach' | 'windup' | 'swoop' | 'recovery' | 'hurt';
@@ -49,13 +49,12 @@ export class Voador extends Enemy<State> {
   private readonly aim = new Phaser.Math.Vector2();
   private windup = 0;
   private landedHit = false;
+  private struckTwice = false;
 
   constructor(
     scene: Phaser.Scene,
     spot: EnemySpot,
     kind: keyof typeof VOADORES,
-    /** Há água funda neste ponto? */
-    private readonly isDeep: (x: number, y: number) => boolean,
   ) {
     const stats: VoadorStats = VOADORES[kind];
     const { texture, maxHealth, reward, body } = stats;
@@ -98,6 +97,7 @@ export class Voador extends Enemy<State> {
         this.glide(goal.x, goal.y, stats.speed);
         const ready = Math.hypot(goal.x - sprite.x, goal.y - sprite.y) < 16 || this.stateTime > 1500;
         if (ready && this.stateTime > 500) {
+          this.struckTwice = !this.spot.fierce;
           this.windup = Phaser.Utils.Array.GetRandom(stats.windups);
           this.setState('windup');
           audio.play(stats.sound.name, { x: sprite.x, vary: 0.1, rate: stats.sound.rate });
@@ -116,7 +116,15 @@ export class Voador extends Enemy<State> {
         break;
       case 'swoop':
         body.setVelocity(this.aim.x * stats.swoopSpeed, this.aim.y * stats.swoopSpeed);
-        if (this.stateTime >= SWOOP.duration || body.blocked.down || body.blocked.left || body.blocked.right) this.setState('recovery');
+        if (this.stateTime >= SWOOP.duration || body.blocked.down || body.blocked.left || body.blocked.right) {
+          // Do Pantanal em diante, ele emenda um segundo mergulho.
+          if (this.struckTwice || !sees) this.setState('recovery');
+          else {
+            this.struckTwice = true;
+            this.windup = SWOOP.again;
+            this.setState('windup');
+          }
+        }
         break;
       case 'recovery':
         // Cansado e parado: é a hora de bater.
@@ -141,7 +149,7 @@ export class Voador extends Enemy<State> {
     if (this.stats.aquatic) this.stayInWater();
   }
 
-  protected onHurt(player: Player, breaksPoise: boolean): void {
+  protected onHurt(player: Striker, breaksPoise: boolean): void {
     if (!breaksPoise && (this.state === 'windup' || this.state === 'swoop')) return;
     this.body.setVelocity(player.facing * 90, -20);
     this.setState('hurt');
@@ -180,7 +188,7 @@ export class Voador extends Enemy<State> {
   private stayInWater(): void {
     const { x, y } = this.sprite;
     const { velocity, halfWidth, halfHeight } = this.body;
-    if (!this.isDeep(x + Math.sign(velocity.x) * (halfWidth + 4), y)) this.body.setVelocityX(0);
-    if (!this.isDeep(x, y + Math.sign(velocity.y) * (halfHeight + 4))) this.body.setVelocityY(0);
+    if (!this.spot.isDeep(x + Math.sign(velocity.x) * (halfWidth + 4), y)) this.body.setVelocityX(0);
+    if (!this.spot.isDeep(x, y + Math.sign(velocity.y) * (halfHeight + 4))) this.body.setVelocityY(0);
   }
 }

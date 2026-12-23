@@ -1,16 +1,16 @@
 import * as Phaser from 'phaser';
-import { INTOCADO } from '../art/characterArt';
+import { INTOCADO, SLASH } from '../art/characterArt';
 import { artScale } from '../art/imagens';
 import { audio } from '../audio/engine';
 import type { Controls } from '../input/Controls';
-import { POWERS, SHADOW, VISIT, VOICE, type PowerId } from '../systems/Powers';
+import { DELAY, POWERS, SHADOW, VISIT, VOICE, type PowerId } from '../systems/Powers';
 import type { Progress } from '../systems/Progress';
 import { addLight } from '../world/Ambience';
 import type { Room } from '../world/Room';
 import type { Enemy } from './Enemy';
 import { bodyArea } from './geometry';
 import { LOANS, type EnemyKind } from './Kinds';
-import type { Player } from './Player';
+import type { Player, Striker } from './Player';
 
 /** O que os poderes pedem à cena. */
 interface Stage {
@@ -18,6 +18,42 @@ interface Stage {
   floatText(content: string, duration: number, color: string): void;
   /** Algo que fica salvo mudou. */
   save(): void;
+}
+
+/** O que o jogador fazia num instante, para a sombra repetir depois. */
+interface Moment {
+  time: number;
+  x: number;
+  y: number;
+  facing: number;
+  frame: string | number;
+  visible: boolean;
+  area: Phaser.Geom.Rectangle | null;
+  swingId: number;
+  /** Puxou uma alavanca aqui? */
+  pulled: boolean;
+}
+
+/** A sombra que chega um segundo depois, e que bate por conta própria. */
+class Echo implements Striker {
+  attackArea: Phaser.Geom.Rectangle | null = null;
+  swingId = 0;
+  facing = 1;
+  time = 0;
+  readonly past: Moment[] = [];
+  readonly slash: Phaser.GameObjects.Image;
+
+  constructor(
+    readonly sprite: Phaser.GameObjects.Sprite,
+    scene: Phaser.Scene,
+  ) {
+    this.slash = scene.add.image(0, 0, SLASH).setDepth(12).setTint(0xa98cff).setVisible(false);
+  }
+
+  destroy(): void {
+    this.sprite.destroy();
+    this.slash.destroy();
+  }
 }
 
 const VIOLET = 0xa98cff;
@@ -31,6 +67,9 @@ export class PowerCaster {
   /** A voz guardada, que vai com ele de sala em sala. */
   voice: EnemyKind | null = null;
   private room!: Room;
+  /** A Sombra Atrasada, enquanto dura. */
+  echo: Echo | null = null;
+  private pulled = false;
   private readonly struck = new Set<Enemy>();
   private hostLight: Phaser.GameObjects.Image | null = null;
   private shadow: { x: number; y: number; facing: number; parts: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] } | null = null;
@@ -51,6 +90,7 @@ export class PowerCaster {
     this.hostLight = null;
     this.dropShadow();
     this.endBait();
+    this.endEcho();
   }
 
   get hasShadow(): boolean {
@@ -79,6 +119,7 @@ export class PowerCaster {
     });
     if (this.host) this.updateVisit(this.host, controls, delta);
     this.updateBait(delta);
+    this.updateEcho(delta);
   }
 
   private use(id: PowerId): void {
@@ -98,6 +139,7 @@ export class PowerCaster {
     else if (player.absence < POWERS[id].cost) this.refuse('Falta Ausência');
     else if (id === 'visita') this.visit();
     else if (id === 'sombra') this.leaveShadow();
+    else if (id === 'atraso') this.startEcho();
     else this.speak();
   }
 
@@ -242,6 +284,66 @@ export class PowerCaster {
       const ember = scene.add.rectangle(x + Phaser.Math.Between(-7, 7), y + Phaser.Math.Between(-10, 10), 1, 1 + (i % 2), i % 3 ? 0xff7a3c : 0x050308).setDepth(83);
       scene.tweens.add({ targets: ember, y: ember.y - Phaser.Math.Between(12, 30), alpha: 0, duration: Phaser.Math.Between(300, 620), onComplete: () => ember.destroy() });
     }
+  }
+
+  // ---------------------------------------------------------------- Sombra Atrasada
+
+  private startEcho(): void {
+    const { player, scene } = this;
+    player.absence -= POWERS.atraso.cost;
+    this.endEcho();
+    const { x, y } = player.sprite;
+    const sprite = scene.add.sprite(x, y, INTOCADO, 0).setScale(artScale(INTOCADO)).setDepth(9).setTint(0x3a2470).setTintMode(Phaser.TintModes.FILL).setAlpha(0);
+    this.echo = new Echo(sprite, scene);
+    this.burst(x, y);
+    audio.play('sombraSolta', { rate: 1.3 });
+  }
+
+  /** A cena avisa que o jogador puxou uma alavanca. */
+  notePull(): void {
+    this.pulled = true;
+  }
+
+  private updateEcho(delta: number): void {
+    const { echo, player, room } = this;
+    const pulled = this.pulled;
+    this.pulled = false;
+    if (!echo) return;
+    echo.time += delta;
+    if (echo.time < DELAY.duration) {
+      const { x, y, frame, visible } = player.sprite;
+      echo.past.push({ time: echo.time, x, y, facing: player.facing, frame: frame.name, visible, area: player.attackArea, swingId: player.swingId, pulled });
+    }
+    let now: Moment | undefined;
+    while (echo.past[0] && echo.past[0].time <= echo.time - DELAY.lag) {
+      now = echo.past.shift()!;
+      if (now.pulled) room.pullSealLever(now);
+    }
+    if (!now) {
+      echo.attackArea = null;
+      if (echo.time >= DELAY.duration && echo.past.length === 0) this.endEcho();
+      return;
+    }
+    const { sprite, slash } = echo;
+    echo.attackArea = now.visible ? now.area : null;
+    echo.swingId = now.swingId;
+    echo.facing = now.facing;
+    // O fim dela treme, para avisar.
+    const fading = echo.time > DELAY.duration - 700 ? 0.35 : 0.8;
+    sprite
+      .setPosition(now.x, now.y)
+      .setFrame(now.frame)
+      .setFlipX(now.facing < 0)
+      .setDisplayOrigin(player.sprite.displayOriginX, player.sprite.displayOriginY)
+      .setAlpha(now.visible ? fading : 0);
+    const { area } = now;
+    slash.setVisible(echo.attackArea !== null);
+    if (area) slash.setPosition(area.centerX, area.centerY).setScale((now.facing * area.width) / 60, area.height / 60).setAlpha(0.8);
+  }
+
+  private endEcho(): void {
+    this.echo?.destroy();
+    this.echo = null;
   }
 
   // ---------------------------------------------------------------- Voz Emprestada

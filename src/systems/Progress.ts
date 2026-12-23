@@ -49,6 +49,8 @@ export class Progress {
   dive = false;
   /** Dado pelo Coletor de Vozes. */
   climb = false;
+  /** O Passo Avesso, dado pela Guia de Duas Sombras. */
+  step = false;
   /** Poderes da Visita já despertos, e os que estão em uso, um em cada espaço. */
   readonly powers: PowerId[] = [];
   readonly heldPowers: (PowerId | null)[] = Array(POWER_SLOTS).fill(null);

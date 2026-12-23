@@ -10,7 +10,7 @@ import { Stain } from '../entities/Stain';
 import { Controls, POWER_KEYS } from '../input/Controls';
 import { FLASK_KEY, FRAGMENTS_FOUND, MEMORY_REWARD, type Progress } from '../systems/Progress';
 import { AMULET_ORDER, AMULETS, DAMAGE_PER_WEAPON_LEVEL, forgeCost, FRAGMENT, MAX_WEAPON_LEVEL, MEMORIES } from '../systems/Items';
-import { ABSENCE, POWERS } from '../systems/Powers';
+import { ABSENCE, DELAY, POWERS } from '../systems/Powers';
 import { loadProgress, saveProgress } from '../systems/Save';
 import { STARTERS, WEAPONS, type StarterId } from '../systems/Weapons';
 import { CharacterMenu } from '../ui/CharacterMenu';
@@ -35,9 +35,9 @@ const CRITICAL_HIT_STOP = 130;
 const DEATH_DELAY = 1800;
 const PIT_DAMAGE = 25;
 const REACH = 18;
-const REGION_MUSIC: Record<Region, TrackName> = { maceio: 'orla', sertao: 'ambiente', chico: 'rio', amazonia: 'mata' };
+const REGION_MUSIC: Record<Region, TrackName> = { maceio: 'orla', sertao: 'ambiente', chico: 'rio', amazonia: 'mata', pantanal: 'pantanal' };
 /** Preço do contorno de cada região na Cartógrafa. */
-const MAP_PRICES: Partial<Record<Region, number>> = { sertao: 120, chico: 160, amazonia: 200 };
+const MAP_PRICES: Partial<Record<Region, number>> = { sertao: 120, chico: 160, amazonia: 200, pantanal: 240 };
 
 /** O jogo em si: monta as salas, liga uma na outra e junta combate, Candeeiro e salvamento. */
 export class GameScene extends Phaser.Scene {
@@ -259,6 +259,9 @@ export class GameScene extends Phaser.Scene {
       this.player.mend();
       this.player.landShot();
     }
+    const { echo } = this.caster;
+    const echoed = echo && boss.tryTakeHit(echo, Math.round(this.progress.damage * DELAY.damage));
+    if (echoed) this.showHit(echoed === 'critical', false, 30);
     if (boss.phaseTwo) audio.setIntensity(1.06);
     if (boss.health === 0) {
       this.winBossFight(boss.id);
@@ -322,6 +325,10 @@ export class GameScene extends Phaser.Scene {
         audio.play(broken ? 'guardaAberta' : 'bloqueio', { x: enemy.sprite.x });
         this.showSparks(enemy.sprite.x - this.player.facing * 14, enemy.sprite.y, broken ? 9 : 5);
       }
+      const { echo } = this.caster;
+      const echoed = echo && enemy.tryTakeHit(echo, Math.round(this.progress.damage * DELAY.damage), breaksPoise);
+      if (echoed === 'hit' || echoed === 'critical') this.showHit(echoed === 'critical', false, 30);
+      else if (echoed) audio.play('bloqueio', { x: enemy.sprite.x, volume: 0.6 });
       if (enemy.tryHit(this.player)) this.impact(0.01, HURT_HIT_STOP);
       // Vale também para quem cai com o próprio espinho devolvido.
       if (enemy.state === 'dead' && !this.defeated.has(enemy.key)) {
@@ -430,7 +437,7 @@ export class GameScene extends Phaser.Scene {
     const raft = near(room.raft, 24);
     const resident = room.residents.find((r) => near(r));
     const note = room.notes.find((n) => near(n, 22));
-    const sealLever = room.seal ? near(room.sealLever) : null;
+    const sealLever = room.seal ? (room.sealLevers.find((l) => near(l)) ?? null) : null;
     const power = near(room.power);
     const invitation = this.caster.invitation;
 
@@ -456,7 +463,10 @@ export class GameScene extends Phaser.Scene {
 
     if (!this.controls.pressed.has('interact')) return;
     if (power) this.awaken();
-    else if (sealLever) room.pullSealLever();
+    else if (sealLever) {
+      room.pullSealLever(sealLever);
+      this.caster.notePull();
+    }
     else if (lamp) this.restAtLamp();
     else if (lever) {
       this.progress.shortcutOpen = true;

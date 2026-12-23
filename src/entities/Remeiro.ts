@@ -4,7 +4,7 @@ import { SLASH } from '../art/characterArt';
 import { audio } from '../audio/engine';
 import { Enemy, type EnemySpot } from './Enemy';
 import { bodyArea } from './geometry';
-import type { Player } from './Player';
+import type { Player, Striker } from './Player';
 import { pauseOf } from '../systems/Difficulty';
 import { DETAIL } from '../ui/view';
 
@@ -114,7 +114,7 @@ export class Remeiro extends Enemy<State> {
     this.stopAtEdge();
   }
 
-  protected onHurt(player: Player, breaksPoise: boolean): void {
+  protected onHurt(player: Striker, breaksPoise: boolean): void {
     // No meio da sequência, só armas pesadas o interrompem.
     if (!breaksPoise && (this.state === 'windup' || this.state === 'attack')) return;
     this.body.setVelocityX(player.facing * REMEIRO_STATS.hurt.knockback);

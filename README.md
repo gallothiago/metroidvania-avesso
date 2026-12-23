@@ -3,7 +3,7 @@
 Metroidvania 2D em pixel art para navegador, no celular e no PC, com suporte a controle externo.
 Feito com [Phaser](https://phaser.io), TypeScript e Vite.
 
-O jogo abre numa tela inicial e mostra a cena de abertura, “A Virada”, com pouco mais de um minuto. Ela passa sozinha, dá para adiantar (Enter ou toque), pular (Esc) e rever pela tela inicial. O refúgio é a orla de Maceió, com forja, loja e viagem de jangada. São 42 salas em quatro regiões, cada uma com um chefe: Maceió, o Sertão, o Velho Chico e a Amazônia. São seis tipos de inimigo e 15 armas. A arte é pixel art sombria, pintada pelos programas da pasta `arte`.
+O jogo abre numa tela inicial e mostra a cena de abertura, “A Virada”, com pouco mais de um minuto. Ela passa sozinha, dá para adiantar (Enter ou toque), pular (Esc) e rever pela tela inicial. O refúgio é a orla de Maceió, com forja, loja e viagem de jangada. São 53 salas em cinco regiões, cada uma com um chefe: Maceió, o Sertão, o Velho Chico, a Amazônia e o Pantanal. São oito tipos de inimigo e 15 armas. A arte é pixel art sombria, pintada pelos programas da pasta `arte`.
 
 ## Rodar
 
@@ -33,6 +33,7 @@ O terminal mostra um endereço "Network": abra-o no celular, na mesma rede Wi-Fi
 | Mapa    | N ou clique no ícone  | Select / Share                | Ícone no alto  |
 | Nadar (com o Mergulho) | Cima e baixo, ou espaço para subir | Direcional ou analógico | Botões `^` e `v` |
 | Escalar (com a Escalada) | No ar, andar contra a parede; pular sobe, baixo desce, pular para o lado oposto salta | Igual | Igual |
+| Passo Avesso (depois da Guia) | Esquivar, também no ar | Igual | Igual |
 | Interagir (descansar, falar, abrir, viajar) | E | Y / Triângulo               | Botão `☼`      |
 
 ## Combate
@@ -50,7 +51,11 @@ O terminal mostra um endereço "Network": abra-o no celular, na mesma rede Wi-Fi
 - O Coletor de Vozes bate com a vara do microfone (apare), grita (pule, role ou apare para devolver), grava por onde você passou (não pare de andar) e cai do alto. Na segunda fase, cada grito volta sozinho pelo outro lado. Com a Voz Emprestada, dá para gravar uma voz dele e soltá-la por perto: ele se confunde e fica exposto.
 - O Remeiro dá dois golpes seguidos com o remo. Aparar qualquer um deles interrompe a sequência.
 - A Arara Oca ronda pelo alto e mergulha em linha reta. A Piranha faz o mesmo dentro da água funda, e só ataca quem está nela. As duas podem ser aparadas e ficam paradas depois de errar.
-- São três Frascos de Luz (há outros três escondidos, e mais um com O Sentado), que curam 45 cada. Ser atingido antes do fim do gole interrompe a cura.
+- A Capivara de Duas Sombras é mansa. Quem morde é a segunda sombra dela, que corre pelo chão e sobe embaixo de você: saia de cima ou apare. Bater no bicho fere as duas.
+- O Jacaré fica na superfície só com os olhos de fora. A água treme antes de ele saltar, e em terra ele ainda morde uma vez antes de cansar.
+- Do Pantanal em diante, os inimigos comuns emendam um segundo golpe.
+- A Guia de Duas Sombras estoca (apare), atira a zagaia (pule ou apare para devolver) e apita para soltar a onça, que dá o bote ou corre estendida no chão e sobe embaixo de você. Aparar a onça tonteia a Guia. A sombra não entra em água limpa, mas a poça escurece se você ficar nela. Com meia vida, a onça vem logo depois de cada golpe.
+- São três Frascos de Luz (há outros quatro escondidos, e mais um com O Sentado), que curam 45 cada. Ser atingido antes do fim do gole interrompe a cura.
 - Descansar no Candeeiro recupera tudo, inclusive os frascos, mas traz os inimigos de volta. Ao morrer, você renasce no último em que descansou.
 
 ## Poderes da Visita
@@ -62,6 +67,7 @@ Só um Intocado consegue usar. Gastam Ausência, a barra violeta, que enche ao a
 | Visita | Entra em quem teve o golpe aparado e usa o corpo e o ataque dele. Num chefe, dura um instante e tira 70 de vida. | Casa de Farinha | Porta na Caixa-d'Água Seca |
 | Sombra Queimada | Deixa a sombra na parede e volta até ela, de qualquer ponto da sala. | Barcos nas Árvores | Grade no Casco do Vapor |
 | Voz Emprestada | Guarda a voz de um inimigo e a solta em outro lugar, como isca. | Mata das Vozes | Porta na Clareira do Gravador |
+| Sombra Atrasada | Por oito segundos, a sombra repete tudo um segundo depois: golpes, com 60% do dano, e alavancas. | Capão das Sombras | Comporta Velha |
 
 Os números ficam em `src/systems/Powers.ts`.
 
@@ -84,7 +90,7 @@ As outras doze estão espalhadas pelo mapa. A troca rápida alterna entre as dua
 | Âncora Afogada | Avança junto com a estocada. | Galeria Inundada |
 | Espinha | O maior alcance entre as armas de mão. | Cemitério de Bois |
 | Arco de Tendão | Flechas fortes, de longe. | Copa das Vozes |
-| Garfo de Três Almas | Estocada mais alta que a da Estaca. | Garganta de Sal |
+| Garfo de Três Almas | Estocada mais alta que a da Estaca. | Ninho do Tuiuiú |
 | Lápide | Longa e pesada, abre guardas. | Mina de Gesso |
 | Porrete de Pregos | Pesado, mas rápido para o que faz. | Clareira do Gravador |
 | Gêmeas Caladas | Acerta duas vezes por golpe. | Maloca Vazia |
@@ -97,7 +103,7 @@ As outras doze estão espalhadas pelo mapa. A troca rápida alterna entre as dua
 - O menu do personagem abre no equipamento: o Intocado com a arma da mão, em volta dele duas armas, dois amuletos, os Frascos de Luz e dois poderes. Escolher um espaço abre a grade para trocar, com a comparação. As outras abas são atributos, itens, memórias e sistema. Q e F, ou os botões de ombro do controle, passam de aba. O jogo fica parado enquanto ele está aberto.
 - Amuletos mudam o personagem. Dá para usar dois ao mesmo tempo: três são vendidos em Maceió e dois estão escondidos no Velho Chico.
 - Inimigos às vezes deixam Fragmentos do Avesso. Com eles e Saudade, a Ferreira melhora cada arma até o nível 5, com 12% de dano a mais por nível.
-- Seis salas guardam um punhado de Fragmentos: Recife Emerso, Mercado do Jaraguá, Salina Branca, Gruta dos Ossos, Oco da Sumaúma e Paredão de Raízes.
+- Onze salas guardam um punhado de Fragmentos: Recife Emerso, Mercado do Jaraguá, Salina Branca, Caixa-d'Água Seca, Gruta dos Ossos, Casco do Vapor, Oco da Sumaúma, Paredão de Raízes, Corixo das Duas Sombras, Baía Funda e Travessia da Boiada.
 - Memórias encontradas pelo caminho ficam guardadas para reler.
 - Os números ficam em `src/systems/Items.ts`, e as falas dos moradores em `src/world/hub.ts`.
 
@@ -136,6 +142,12 @@ Amazônia                                                          |
                                   Maloca Vazia
   porta da Clareira, com a Voz Emprestada:  Sala da Escuta -- Trilha que Repete -- Oco da Sumaúma -- Pontes de Cipó
      -- Acampamento do Pesquisador (Candeeiro, porta do Coletor) -- Paredão de Raízes (pede a Escalada)
+                                                                                  |
+Pantanal                                                                          |
+  Cheia que Não Baixa (Candeeiro) -- Corixo das Duas Sombras -- Ninho do Tuiuiú -- Baía Funda -- Capão das Sombras (Candeeiro)
+                                         porta: Casa sobre a Água
+     -- Comporta Velha (pede a Sombra Atrasada) -- Fazenda Alagada -- Pousada da Onça (Candeeiro, porta da Guia)
+     -- Travessia da Boiada (pede o Passo Avesso)
 ```
 
 No Velho Chico, a água rasa empurra para um lado, para e inverte. As colunas de água que sobem carregam o jogador para o alto.
@@ -148,12 +160,16 @@ O Sentado, no alto da cadeira gigante da orla, é opcional e dá um Frasco de Lu
 
 O Coletor de Vozes fica atrás da porta no Acampamento do Pesquisador e dá a Escalada. Agarrar-se gasta fôlego, e subir gasta mais.
 
+A Guia de Duas Sombras fica atrás da porta na Pousada da Onça e dá o Passo Avesso: a esquiva vai mais longe, vale uma vez no ar e atravessa golpes e grades de sombra.
+
+No Pantanal, as folhas de vitória-régia afundam com quem fica parado em cima delas.
+
 A Cartógrafa entrega o mapa do jogo, que mostra as salas visitadas, e vende o contorno das regiões. Ele é montado sozinho a partir das saídas das salas, em `src/world/atlas.ts`.
 
 As salas são desenhadas em texto em `src/world/rooms.ts`, com a legenda dos símbolos no próprio arquivo.
 Cair num abismo tira 25 de vida e devolve o jogador ao último chão firme.
 
-Os números ficam em `PLAYER` (`src/entities/Player.ts`), `HOST` (`src/entities/Host.ts`), `ESPINHEIRO_STATS` (`src/entities/Espinheiro.ts`), `PORTEIRO_STATS` (`src/entities/Porteiro.ts`), `REMEIRO_STATS` (`src/entities/Remeiro.ts`), `VOADORES` (`src/entities/Voador.ts`), `RIVER` (`src/world/River.ts`), `PARRY` (`src/entities/Enemy.ts`), `BOSS` (`src/entities/Vaqueiro.ts`), `CARRANCA_STATS` (`src/entities/Carranca.ts`), `SENTADO_STATS` (`src/entities/Sentado.ts`), `COLETOR_STATS` (`src/entities/Coletor.ts`), `BOSSES` (`src/entities/Boss.ts`), `src/systems/Weapons.ts` e `src/systems/Progress.ts`.
+Os números ficam em `PLAYER` (`src/entities/Player.ts`), `HOST` (`src/entities/Host.ts`), `ESPINHEIRO_STATS` (`src/entities/Espinheiro.ts`), `PORTEIRO_STATS` (`src/entities/Porteiro.ts`), `REMEIRO_STATS` (`src/entities/Remeiro.ts`), `VOADORES` (`src/entities/Voador.ts`), `RIVER` (`src/world/River.ts`), `PARRY` (`src/entities/Enemy.ts`), `BOSS` (`src/entities/Vaqueiro.ts`), `CARRANCA_STATS` (`src/entities/Carranca.ts`), `SENTADO_STATS` (`src/entities/Sentado.ts`), `COLETOR_STATS` (`src/entities/Coletor.ts`), `GUIA_STATS` e `ONCA_STATS` (`src/entities/Guia.ts`), `CAPIVARA_STATS` (`src/entities/Capivara.ts`), `JACARE_STATS` (`src/entities/Jacare.ts`), `BOSSES` (`src/entities/Boss.ts`), `src/systems/Weapons.ts` e `src/systems/Progress.ts`.
 
 ## Estrutura
 
@@ -161,7 +177,7 @@ Os números ficam em `PLAYER` (`src/entities/Player.ts`), `HOST` (`src/entities/
 - `src/input/Controls.ts`: teclado, controle e toque numa única leitura
 - `src/entities/`: jogador e inimigos
 - `src/audio/`: efeitos e músicas originais, criados por código ao abrir o jogo
-- `arte/`: programas em Python (numpy e Pillow) que pintam o jogo e gravam em `src/art/imagens/`. Para refazer: `cd arte && python3 maceio.py && python3 regioes.py && python3 gente.py && python3 criaturas.py && python3 cenario.py && python3 enfeites.py && python3 chefes.py && python3 virada.py && python3 menu.py` (o `menu.py` usa os desenhos das armas, então vem por último). O contorno do Brasil em `mapa.json` vem do Natural Earth, de domínio público
+- `arte/`: programas em Python (numpy e Pillow) que pintam o jogo e gravam em `src/art/imagens/`. Para refazer: `cd arte && python3 maceio.py && python3 regioes.py && python3 pantanal.py && python3 gente.py && python3 criaturas.py && python3 cenario.py && python3 enfeites.py && python3 chefes.py && python3 virada.py && python3 menu.py` (o `menu.py` usa os desenhos das armas, então vem por último). O contorno do Brasil em `mapa.json` vem do Natural Earth, de domínio público
 - `src/art/`: imagens prontas e os nomes dos quadros de cada uma
 - `src/world/`: salas, moradores de Maceió, correntezas, céu, luz e escuridão
 - `src/systems/`: Saudade, níveis, armas, itens e salvamento

@@ -30,6 +30,11 @@ const FRAMES: Record<string, { frameWidth: number; frameHeight: number }> = {
   sentado: { frameWidth: 320, frameHeight: 192 },
   onda: { frameWidth: 72, frameHeight: 60 },
   coletor: { frameWidth: 352, frameHeight: 240 },
+  capivara: { frameWidth: 104, frameHeight: 72 },
+  'sombra-do-bicho': { frameWidth: 112, frameHeight: 104 },
+  jacare: { frameWidth: 168, frameHeight: 88 },
+  guia: { frameWidth: 272, frameHeight: 176 },
+  onca: { frameWidth: 224, frameHeight: 128 },
   piranha: { frameWidth: 72, frameHeight: 56 },
 };
 

@@ -305,6 +305,31 @@ def itens():
             t.put(t.linha([(27.5 + x, 10 + abs(k - 1) * 2), (27.5 + x - 3, 26)]), "#b9d0c8")
 
     novo([([(-19, -20), (17, -21), (20, 6), (15, 21), (-17, 20), (-21, -4)], ["#0e1a12", "#24382a", "#4a6a4a", "#8aa87a"], 0.15, 0.5)], escalada)
+
+    # Sombra Atrasada: alguém que golpeia, e a sombra que ainda vai golpear.
+    def atraso(t, X, Y):
+        for dx, c, luz in ((9, "#2e1a5a", "#a98cff"), (-7, "#d8c8ac", "#fff2d2")):
+            corpo = (np.hypot(X - dx, Y + 10) < 5) | ((np.abs(X - dx) < 4 + np.clip(Y + 5, 0, 7) * 0.4) & (Y > -5) & (Y < 19))
+            corpo |= t.linha([(26 + dx, 24), (26 + dx - 10, 15)], 3)
+            t.put(corpo, c)
+            t.put(corpo & ~t.sh(corpo, 1, 0), luz)
+            t.put(t.linha([(26 + dx - 10, 15), (26 + dx - 13, 4)], 2), luz)
+        t.brilho(35, 27, 16, "#4a2a8a", 0.7)
+
+    novo([], atraso)
+
+    # Passo Avesso: o pé que já está do outro lado da grade.
+    def passo(t, X, Y):
+        for k in range(3):
+            c = ("#2e1a5a", "#6a4ab8", "#f0e6ff")[k]
+            dx = -13 + k * 11
+            m = (np.hypot(X - dx, Y + 11) < 4.5) | t.linha([(26 + dx, 20), (24 + dx, 31)], 7) | t.linha([(24 + dx, 31), (31 + dx, 38), (29 + dx, 46)], 3) | t.linha([(24 + dx, 31), (16 + dx, 38), (10 + dx, 37)], 3)
+            t.put(m, c)
+        for x in (-4, 4):
+            t.put(np.abs(X - x) < 1.6, "#050308")
+            t.put(np.abs(X - x) < 0.6, "#a98cff")
+
+    novo([], passo)
     salva("icones-itens", *quadros)
 
 

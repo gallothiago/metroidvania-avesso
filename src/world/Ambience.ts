@@ -8,7 +8,7 @@ import type { Region } from './rooms';
 const WIDTH = 320;
 const HEIGHT = 180;
 /** Cor do que flutua no ar: cinzas com brasas no Sertão, gotas que sobem no Velho Chico. */
-const MOTES: Record<Region, [common: number, rare: number]> = { sertao: [0x8f8371, 0xff6a3c], chico: [0x5f9a98, 0x9ff0dc], maceio: [0x9a8fa8, 0xffc08a], amazonia: [0x5f7f4a, 0xd8ff8a] };
+const MOTES: Record<Region, [common: number, rare: number]> = { sertao: [0x8f8371, 0xff6a3c], chico: [0x5f9a98, 0x9ff0dc], maceio: [0x9a8fa8, 0xffc08a], amazonia: [0x5f7f4a, 0xd8ff8a], pantanal: [0x7690a0, 0xfff4d0] };
 const DARKNESS = 'escuridao';
 const GLOW = 'brilho';
 /** O fundo já é escuro onde precisa ser. */

@@ -6,7 +6,7 @@ import { audio } from '../audio/engine';
 import type { Boss } from './Boss';
 import { PARRY, showWarning, WARNING_COLOR } from './Enemy';
 import { bodyArea } from './geometry';
-import type { Player } from './Player';
+import type { Player, Striker } from './Player';
 import { pauseOf } from '../systems/Difficulty';
 import { DETAIL } from '../ui/view';
 
@@ -62,7 +62,7 @@ export class Carranca implements Boss {
   private recoveryTime = 0;
   private flash = 0;
   private bubbleTime = 0;
-  private lastSwingId = 0;
+  private readonly lastSwings = new Map<Striker, number>();
   private landedHit = false;
   private exposed = false;
   private waterLevel = SHALLOW;
@@ -171,11 +171,11 @@ export class Carranca implements Boss {
     return this.landedHit;
   }
 
-  tryTakeHit(player: Player, damage: number): 'hit' | 'critical' | null {
+  tryTakeHit(player: Striker, damage: number): 'hit' | 'critical' | null {
     const area = player.attackArea;
-    if (!area || ['intro', 'sink', 'lurk', 'dead'].includes(this.state) || this.lastSwingId === player.swingId) return null;
+    if (!area || ['intro', 'sink', 'lurk', 'dead'].includes(this.state) || this.lastSwings.get(player) === player.swingId) return null;
     if (!this.hurtAreas.some((part) => Phaser.Geom.Intersects.RectangleToRectangle(area, part))) return null;
-    this.lastSwingId = player.swingId;
+    this.lastSwings.set(player, player.swingId);
     const critical = this.exposed && this.state === 'stun';
     this.exposed = false;
     this.loseHealth(critical ? damage * PARRY.critical : damage);

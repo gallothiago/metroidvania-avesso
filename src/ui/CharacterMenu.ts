@@ -404,6 +404,7 @@ export class CharacterMenu {
         if (p.doubleJump) rows.push({ label: '', icon: 'salto', title: 'Salto Duplo', text: 'Pule de novo no ar.\n\nArrancado do Vaqueiro de Couro Vivo.' });
         if (p.dive) rows.push({ label: '', icon: 'mergulho', title: 'Mergulho', text: 'Nade e respire na água funda. Cima e baixo escolhem a altura.\n\nA última coisa que a Carranca soltou.' });
         if (p.climb) rows.push({ label: '', icon: 'escalada', title: 'Escalada', text: 'No ar, ande contra uma parede para se agarrar. Pular sobe; pular para o outro lado salta. Gasta fôlego.\n\nO Coletor subia assim atrás dos sons.' });
+        if (p.step) rows.push({ label: '', icon: 'passo', title: 'Passo Avesso', text: 'A esquiva vai mais longe, vale uma vez no ar e atravessa ataques e grades de sombra.\n\nA Guia já não sabia qual das duas dava o passo.' });
         for (const id of AMULET_ORDER.filter((a) => p.amulets.includes(a))) {
           rows.push({ label: '', icon: id, active: p.wears(id), title: AMULETS[id].name, kind: p.wears(id) ? 'Amuleto em uso' : 'Amuleto', text: `${AMULETS[id].effect}\n\n${AMULETS[id].story}` });
         }

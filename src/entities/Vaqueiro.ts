@@ -5,7 +5,7 @@ import { audio } from '../audio/engine';
 import type { Boss } from './Boss';
 import { PARRY, showWarning, WARNING_COLOR } from './Enemy';
 import { bodyArea } from './geometry';
-import type { Player } from './Player';
+import type { Player, Striker } from './Player';
 import { pauseOf } from '../systems/Difficulty';
 import { DETAIL } from '../ui/view';
 
@@ -51,7 +51,7 @@ export class Vaqueiro implements Boss {
   private recoveryTime = 0;
   private flash = 0;
   private hoofTime = 0;
-  private lastSwingId = 0;
+  private readonly lastSwings = new Map<Striker, number>();
   private landedHit = false;
   private exposed = false;
   private readonly waves: Wave[] = [];
@@ -154,11 +154,11 @@ export class Vaqueiro implements Boss {
   }
 
   /** Diz o que o golpe do jogador fez neste quadro. Só um aparo interrompe o chefe. */
-  tryTakeHit(player: Player, damage: number): 'hit' | 'critical' | null {
+  tryTakeHit(player: Striker, damage: number): 'hit' | 'critical' | null {
     const area = player.attackArea;
-    if (!area || this.state === 'dead' || this.state === 'intro' || this.lastSwingId === player.swingId) return null;
+    if (!area || this.state === 'dead' || this.state === 'intro' || this.lastSwings.get(player) === player.swingId) return null;
     if (!Phaser.Geom.Intersects.RectangleToRectangle(area, bodyArea(this.body))) return null;
-    this.lastSwingId = player.swingId;
+    this.lastSwings.set(player, player.swingId);
     const critical = this.exposed && this.state === 'stun';
     this.exposed = false;
     this.loseHealth(critical ? damage * PARRY.critical : damage);

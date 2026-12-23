@@ -1,5 +1,5 @@
 /** Poderes da Visita: o que só um Intocado consegue fazer. Gastam Ausência. */
-export type PowerId = 'visita' | 'sombra' | 'voz';
+export type PowerId = 'visita' | 'sombra' | 'voz' | 'atraso';
 
 export interface Power {
   name: string;
@@ -55,6 +55,14 @@ export const VOICE = {
   door: 60,
 };
 
+export const DELAY = {
+  /** A sombra repete tudo com este atraso. */
+  lag: 1000,
+  duration: 8000,
+  /** Parte do dano da arma que o golpe repetido tira. */
+  damage: 0.6,
+};
+
 export const POWERS: Record<PowerId, Power> = {
   visita: {
     name: 'Visita',
@@ -77,6 +85,13 @@ export const POWERS: Record<PowerId, Power> = {
     cost: 25,
     awakening: ['O gravador está sem pilha, e mesmo assim responde.', 'Você abre a boca e sai outra voz. A mata inteira vira a cabeça.'],
   },
+  atraso: {
+    name: 'Sombra Atrasada',
+    effect: 'Por oito segundos, a sua sombra faz tudo o que você fez, um segundo depois: golpeia e puxa alavancas no mesmo lugar.',
+    story: 'Toda sombra obedece. A sua só passou a pensar antes.',
+    cost: 35,
+    awakening: ['Há duas sombras no chão, e você está sozinho.', 'Você ergue o braço. Uma delas ergue também. A outra espera um segundo, como quem decide.'],
+  },
 };
-export const POWER_ORDER: PowerId[] = ['visita', 'sombra', 'voz'];
+export const POWER_ORDER: PowerId[] = ['visita', 'sombra', 'voz', 'atraso'];
 export const POWER_SLOTS = 2;

@@ -2,9 +2,9 @@ import type * as Phaser from 'phaser';
 import type { TrackName } from '../audio/music';
 import type { RoomId, TilePosition } from '../world/rooms';
 import type { EnemyKind } from './Kinds';
-import type { Player } from './Player';
+import type { Player, Striker } from './Player';
 
-export type BossId = 'vaqueiro' | 'carranca' | 'sentado' | 'coletor';
+export type BossId = 'vaqueiro' | 'carranca' | 'sentado' | 'coletor' | 'guia';
 
 /** O que a cena precisa saber de qualquer chefe. */
 export interface Boss {
@@ -18,7 +18,7 @@ export interface Boss {
   /** Devolve true se algum ataque tirou vida do jogador neste quadro. */
   tryHit(player: Player): boolean;
   /** Diz o que o golpe do jogador fez neste quadro, ou null se não acertou. */
-  tryTakeHit(player: Player, damage: number): 'hit' | 'critical' | null;
+  tryTakeHit(player: Striker, damage: number): 'hit' | 'critical' | null;
   /** Aparado e tonto: dá para entrar nele, por um instante só. */
   readonly canBeVisited: boolean;
   /** Ferido por um poder, e não pela arma. */
@@ -33,7 +33,7 @@ export interface Boss {
 export interface BossData {
   name: string;
   /** O que ele guarda, com a explicação mostrada ao vencer: um poder ou mais um Frasco de Luz. */
-  power: { key: 'doubleJump' | 'dive' | 'climb' | 'frasco'; name: string; text: string };
+  power: { key: 'doubleJump' | 'dive' | 'climb' | 'step' | 'frasco'; name: string; text: string };
   reward: number;
   /** Onde a luta recomeça quando o jogador pede para repetir. */
   arena: RoomId;
@@ -80,7 +80,16 @@ export const BOSSES: Record<BossId, BossData> = {
     music: 'coletor',
     again: 'O Coletor calou de novo',
   },
+  guia: {
+    name: 'A Guia de Duas Sombras',
+    power: { key: 'step', name: 'Passo Avesso', text: 'A esquiva ficou longa, vale no ar\ne atravessa golpes e grades' },
+    reward: 1000,
+    arena: 'clarao',
+    arrive: { col: 4, row: 8 },
+    music: 'guia',
+    again: 'A Guia soltou a onça de novo',
+  },
 };
-export const BOSS_ORDER: BossId[] = ['sentado', 'vaqueiro', 'carranca', 'coletor'];
+export const BOSS_ORDER: BossId[] = ['sentado', 'vaqueiro', 'carranca', 'coletor', 'guia'];
 /** Letra de cada chefe no desenho da sala. */
-export const BOSS_SYMBOLS: Record<BossId, string> = { vaqueiro: 'V', carranca: 'W', sentado: 'M', coletor: 'v' };
+export const BOSS_SYMBOLS: Record<BossId, string> = { vaqueiro: 'V', carranca: 'W', sentado: 'M', coletor: 'v', guia: 'U' };

@@ -86,6 +86,26 @@ export const MEMORIES: Record<string, { title: string; text: string }> = {
     title: 'Fita número 1',
     text: 'A gravação é de antes da Virada. Alguém ri, tropeça e pede desculpas. A voz é a sua, e você nunca esteve aqui.',
   },
+  'palafita:22,8': {
+    title: 'Foto na palafita',
+    text: 'Cinco cadeiras e quatro pessoas. A quinta sombra está na parede, com a mão no ombro de alguém.',
+  },
+  'tuiuiu:21,13': {
+    title: 'Lista de observação',
+    text: '“Tuiuiús no ninho: um. Sombras no chão: duas. Contei outra vez e a segunda sombra tinha virado a cabeça para mim.”',
+  },
+  'baia:44,20': {
+    title: 'Caderneta de pesca',
+    text: '“O pintado veio com duas sombras na linha. Devolvi o peixe. Uma delas ficou no barco.”',
+  },
+  'pousada:21,8': {
+    title: 'Caderno da guia',
+    text: '“A segunda sombra tem medo de água. Eu não tenho. De quem é esse medo?”',
+  },
+  'travessia:55,8': {
+    title: 'Rol da comitiva',
+    text: '“Bois: duzentos e doze. Peões: sete. Pratos na mesa: oito, e ninguém sabe dizer para quem é o outro.”',
+  },
   'mercado:28,3': {
     title: 'Lista de compras',
     text: '“Coentro, farinha, dois quilos de charque. Comprar sapato para...” O nome foi riscado por uma letra diferente.',

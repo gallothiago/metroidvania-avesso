@@ -3,7 +3,7 @@ import { PORTEIRO, PorteiroFrames } from '../art/sertaoArt';
 import { audio } from '../audio/engine';
 import { Enemy, type EnemySpot } from './Enemy';
 import { bodyArea } from './geometry';
-import type { Player } from './Player';
+import type { Player, Striker } from './Player';
 import { pauseOf } from '../systems/Difficulty';
 
 /** Todos os números do Porteiro. Tempos em milissegundos. */
@@ -121,7 +121,7 @@ export class Porteiro extends Enemy<State> {
   }
 
   /** A porta só cobre a frente, e só enquanto não está sendo usada para bater. */
-  protected override isGuarding(player: Player): boolean {
+  protected override isGuarding(player: Striker): boolean {
     const raised = ['patrol', 'chase', 'guard', 'turn'].includes(this.state);
     return raised && (player.sprite.x - this.sprite.x) * this.facing >= 0;
   }

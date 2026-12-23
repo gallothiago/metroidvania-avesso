@@ -5,6 +5,9 @@ import { Carranca } from '../entities/Carranca';
 import type { Enemy, EnemySpot } from '../entities/Enemy';
 import { Coletor } from '../entities/Coletor';
 import { Espinheiro } from '../entities/Espinheiro';
+import { Capivara } from '../entities/Capivara';
+import { Guia } from '../entities/Guia';
+import { Jacare } from '../entities/Jacare';
 import { Host } from '../entities/Host';
 import { Remeiro } from '../entities/Remeiro';
 import { Porteiro } from '../entities/Porteiro';
@@ -26,6 +29,7 @@ import { noise } from '../art/sheet';
 import { MaceioProps, NPC, NpcFrames, type NpcId } from '../art/maceioArt';
 import { GROUND_COLUMNS, SCENERY, SHALLOW_ROWS } from '../art/scenery';
 import { AmazoniaProps } from '../art/amazoniaArt';
+import { PantanalProps } from '../art/pantanalArt';
 import { ChicoProps } from '../art/chicoArt';
 import { BLOCKS, LANTERN, Props } from '../art/worldArt';
 import { DETAIL } from '../ui/view';
@@ -45,6 +49,20 @@ export interface Treasure extends Point {
   parts: (Phaser.GameObjects.Shape | Phaser.GameObjects.Image)[];
 }
 
+/** Alavanca de uma passagem selada. */
+interface SealLever extends Point {
+  image: Phaser.GameObjects.Image;
+  /** Quanto tempo ela ainda fica abaixada. */
+  left: number;
+}
+
+/** Folha que boia: afunda devagar com quem pisa nela. */
+interface Lily {
+  image: Phaser.GameObjects.Image;
+  body: Phaser.Physics.Arcade.Body;
+  top: number;
+}
+
 /** Passagem que só um poder abre. */
 interface ClosedSeal extends Point {
   data: Seal;
@@ -55,12 +73,20 @@ interface ClosedSeal extends Point {
   left: number;
 }
 
-const SEAL_ART: Record<Seal['kind'], string> = { visita: 'porta-dos-hospedeiros', sombra: Props.gate, voz: 'porta-que-escuta' };
+/** Regiões em que os inimigos comuns emendam um segundo golpe. */
+const FIERCE: Region[] = ['pantanal'];
+
+const SEAL_ART: Record<Seal['kind'], string> = { visita: 'porta-dos-hospedeiros', sombra: Props.gate, voz: 'porta-que-escuta', dupla: PantanalProps.sluice };
 
 const NPC_SYMBOLS: Record<string, NpcId> = { 1: 'ferreira', 2: 'mercador', 3: 'cartografa', 4: 'radio' };
 
 /** Cor do fundo dos abismos. */
-const PIT_SHADES: Record<Region, number> = { maceio: 0x0b0608, sertao: 0x0b0608, chico: 0x03181e, amazonia: 0x040a05 };
+const PIT_SHADES: Record<Region, number> = { maceio: 0x0b0608, sertao: 0x0b0608, chico: 0x03181e, amazonia: 0x040a05, pantanal: 0x050a14 };
+
+/** Folhas de vitória-régia. Tempos em milissegundos, velocidades em pixels por segundo. */
+const LILY = { width: 48, height: 8, sink: 17, rise: 30, grace: 260, deepest: 26 };
+/** Quanto cada alavanca da comporta fica abaixada antes de voltar sozinha. */
+const HELD_LEVER = 450;
 
 /** O chão tem espessura: quem pisa nele fica um pouco para dentro do desenho. */
 const PAVEMENT = 2;
@@ -82,7 +108,7 @@ export class Room {
   gate: Phaser.GameObjects.Image | null = null;
   /** Passagem ainda fechada, e a alavanca que a abre por um instante. */
   seal: ClosedSeal | null = null;
-  sealLever: Point | null = null;
+  readonly sealLevers: SealLever[] = [];
   /** Poder que desperta nesta sala. */
   power: (Point & { id: PowerId; parts: Phaser.GameObjects.Image[] }) | null = null;
   door: Point | null = null;
@@ -98,6 +124,10 @@ export class Room {
   readonly region: Region;
   readonly river: River;
 
+  private readonly lilies: Lily[] = [];
+  private readonly grates: Phaser.GameObjects.Image[] = [];
+  /** Há quanto tempo o jogador está na folha em que pisa. */
+  private standing = 0;
   private readonly map: string[];
   private readonly layer: Phaser.Tilemaps.TilemapLayer;
   private readonly tilemap: Phaser.Tilemaps.Tilemap;
@@ -140,6 +170,8 @@ export class Room {
       body !== player.sprite || !(tile instanceof Phaser.Tilemaps.Tile) || !player.isDroppingThrough(tile.pixelY);
     this.colliders.push(scene.physics.add.collider(bodies, this.layer, undefined, holds));
     for (const barrier of [this.gate, this.seal?.image]) if (barrier) this.colliders.push(scene.physics.add.collider(bodies, barrier));
+    if (this.grates.length > 0) this.colliders.push(scene.physics.add.collider(bodies, this.grates, undefined, (body) => body !== player.sprite || !player.isSlipping));
+    if (this.lilies.length > 0) this.colliders.push(scene.physics.add.collider(player.sprite, this.lilies.map((l) => l.image)));
   }
 
   /** Há chão (bloco ou plataforma) neste ponto? */
@@ -169,6 +201,9 @@ export class Room {
     this.time += delta;
     this.river.update(delta);
     this.updateSeal(delta);
+    this.updateLilies(delta);
+    const { x, y } = this.player.sprite;
+    this.player.inGrate = this.grates.some((g) => Math.abs(g.x - x) < 15 && Math.abs(g.y - y) < 36);
     this.mist?.setTilePosition(Math.round((this.time * MIST_SPEED) / 1000));
     for (const { id, image, x } of this.residents) {
       image.setFrame(NpcFrames[id][Math.floor(this.time / 700 + x) % 2]);
@@ -229,12 +264,41 @@ export class Room {
   get sealHint(): string {
     const data = this.seal?.data;
     if (!data) return '';
+    if (data.kind === 'dupla') return 'As duas alavancas têm que descer juntas';
     if (data.kind === 'voz') return `Ela só obedece à voz de ${LOANS[data.voice].name}`;
     return data.kind === 'visita' ? 'Ela só abre para Hospedeiros' : 'A alavanca fica longe daqui';
   }
 
+  /** Folhas vazias boiam; com alguém em cima, vão para baixo. */
+  private updateLilies(delta: number): void {
+    const { body: walker } = this.player;
+    const on = this.lilies.find(({ body }) => walker.velocity.y >= 0 && walker.right > body.left && walker.left < body.right && Math.abs(walker.bottom - body.top) < 3);
+    this.standing = on ? this.standing + delta : 0;
+    for (const lily of this.lilies) {
+      const { body, top } = lily;
+      const sunk = body.top - top;
+      const sinking = lily === on && this.standing > LILY.grace;
+      const bob = Math.sin(this.time / 620 + body.x) * 1.6;
+      if (sinking) body.setVelocityY(sunk < LILY.deepest ? LILY.sink : 0);
+      else body.setVelocityY(sunk > 2 ? -LILY.rise : bob - sunk * 2);
+    }
+  }
+
+  /** Puxa a alavanca que está neste ponto. */
+  pullSealLever(at: Point): void {
+    const { seal } = this;
+    const lever = this.sealLevers.find((l) => Math.abs(l.x - at.x) < 20 && Math.abs(l.y - at.y) < TILE * 2);
+    if (!seal || !lever) return;
+    if (seal.data.kind === 'dupla') {
+      lever.left = HELD_LEVER;
+      lever.image.setFlipX(true);
+      audio.play('guardaAberta', { x: lever.x, volume: 0.6 });
+      if (this.sealLevers.every((l) => l.left > 0)) this.openSeal();
+    } else this.raiseSeal();
+  }
+
   /** A alavanca ergue a passagem, que cai sozinha pouco depois. */
-  pullSealLever(): void {
+  private raiseSeal(): void {
     const { seal } = this;
     if (seal?.data.kind !== 'sombra' || seal.left > 0) return;
     seal.left = seal.data.time;
@@ -244,9 +308,13 @@ export class Room {
 
   private updateSeal(delta: number): void {
     const { seal, player } = this;
-    if (!seal || seal.left <= 0) return;
+    if (!seal) return;
+    for (const lever of this.sealLevers) {
+      if (lever.left > 0 && (lever.left -= delta) <= 0) lever.image.setFlipX(false);
+    }
+    if (seal.left <= 0) return;
     const { x } = player.sprite;
-    const across = (x - seal.x) * (this.sealLever!.x - seal.x) < 0;
+    const across = (x - seal.x) * (this.sealLevers[0].x - seal.x) < 0;
     // Quem passou não fica preso: do outro lado, ela não desce mais.
     if (across && Math.abs(player.body.bottom - seal.y) < TILE * 3) {
       this.openSeal();
@@ -390,11 +458,13 @@ export class Room {
       case 'H':
       case 'E':
       case 'P':
-      case 'R': {
+      case 'R':
+      case 'y':
+      case 'z': {
         const key = `${this.id}:${at.col},${at.row}`;
         if (defeated.has(key)) break;
-        const spot: EnemySpot = { x, floor, key, hasGround: this.hasGround, isWall: this.isWall };
-        const Kind = { H: Host, E: Espinheiro, P: Porteiro, R: Remeiro }[symbol];
+        const spot = this.spotAt(x, floor, key);
+        const Kind = { H: Host, E: Espinheiro, P: Porteiro, R: Remeiro, y: Capivara, z: Jacare }[symbol];
         this.enemies.push(new Kind(scene, spot));
         break;
       }
@@ -402,8 +472,7 @@ export class Room {
       case 'X': {
         const key = `${this.id}:${at.col},${at.row}`;
         if (defeated.has(key)) break;
-        const spot: EnemySpot = { x, floor, key, hasGround: this.hasGround, isWall: this.isWall };
-        this.enemies.push(new Voador(scene, spot, symbol === 'Z' ? 'arara' : 'piranha', this.isDeep));
+        this.enemies.push(new Voador(scene, this.spotAt(x, floor, key), symbol === 'Z' ? 'arara' : 'piranha'));
         break;
       }
       case 'T': {
@@ -445,6 +514,9 @@ export class Room {
       case 'v':
         if (!progress.defeatedBosses.includes('coletor')) this.boss = new Coletor(scene, x, floor, this.width);
         break;
+      case 'U':
+        if (!progress.defeatedBosses.includes('guia')) this.boss = new Guia(scene, x, floor, this.width);
+        break;
       case 'Q': {
         const { power } = ROOMS[this.id];
         if (!power || progress.powers.includes(power)) break;
@@ -455,8 +527,7 @@ export class Room {
         break;
       }
       case 'a':
-        this.sealLever = { x, y: floor };
-        prop(Props.lever);
+        this.sealLevers.push({ x, y: floor, image: prop(Props.lever), left: 0 });
         break;
       case 'S': {
         // Três linhas no desenho da sala, mas uma peça só.
@@ -468,6 +539,35 @@ export class Room {
         this.seal = { x, y: (at.row + 3) * TILE, data: seal, image, shutY: image.y, left: 0 };
         break;
       }
+      case 'i': {
+        const image = addImage(scene, x, floor - TILE, PantanalProps.lily).setOrigin(0.5, 0).setDepth(14);
+        scene.physics.add.existing(image);
+        const body = image.body as Phaser.Physics.Arcade.Body;
+        // Só segura quem vem de cima.
+        body.setSize(LILY.width * DETAIL, LILY.height * DETAIL, false).setOffset(4, 6).setAllowGravity(false).setImmovable(true);
+        body.checkCollision.down = body.checkCollision.left = body.checkCollision.right = false;
+        this.props.push(image);
+        this.lilies.push({ image, body, top: floor - TILE + 3 });
+        break;
+      }
+      case 'e': {
+        // Três linhas no desenho da sala, mas uma peça só.
+        if (this.map[at.row - 1]?.[at.col] === 'e') break;
+        const image = addImage(scene, x, at.row * TILE + 24, PantanalProps.grate).setDepth(6);
+        scene.physics.add.existing(image, true);
+        this.props.push(image, addLight(scene, x, at.row * TILE + 24, 0xa98cff, 0.6, 0.5));
+        this.grates.push(image);
+        break;
+      }
+      case 'w':
+        prop(PantanalProps.stork, mirrored).setDepth(-2);
+        break;
+      case 'l':
+        prop(PantanalProps.ipe, mirrored).setDepth(-3);
+        break;
+      case 'o':
+        prop(PantanalProps.sign).setDepth(-2);
+        break;
       case 'O': {
         const key = `${this.id}:${at.col},${at.row}`;
         if (progress.memories.includes(key)) break;
@@ -573,6 +673,10 @@ export class Room {
         prop(Props.door);
         break;
     }
+  }
+
+  private spotAt(x: number, floor: number, key: string): EnemySpot {
+    return { x, floor, key, hasGround: this.hasGround, isWall: this.isWall, isDeep: this.isDeep, fierce: FIERCE.includes(this.region) };
   }
 
   private addTreasure(treasure: Omit<Treasure, 'parts'>, color: number, shape: Treasure['parts'][number]): void {
